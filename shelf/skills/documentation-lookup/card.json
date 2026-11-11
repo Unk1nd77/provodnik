@@ -1,0 +1,18 @@
+{
+  "name": "documentation-lookup",
+  "kind": "skill",
+  "layer": "shelf",
+  "role": "Справка по документации",
+  "stages": [
+    "исследование",
+    "код"
+  ],
+  "does": "Достаёт свежую документацию библиотек и сервисов.",
+  "hire_when": "Нужен точный факт об API, версии, лимите.",
+  "not_when": "Факт уже есть в «Фактах» со свежей датой.",
+  "needs": "Название библиотеки или сервиса и вопрос.",
+  "returns": "Ответ со ссылкой на документацию.",
+  "status": "кандидат",
+  "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
+  "path": "shelf/skills/documentation-lookup/SKILL.md"
+}

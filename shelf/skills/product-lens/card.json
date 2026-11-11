@@ -1,0 +1,17 @@
+{
+  "name": "product-lens",
+  "kind": "skill",
+  "layer": "shelf",
+  "role": "Продуктовый разбор",
+  "stages": [
+    "исследование"
+  ],
+  "does": "Проверяет «зачем это и кому» до того, как что-то строить.",
+  "hire_when": "Фаза концепта нового продукта.",
+  "not_when": "Задача в готовом продукте с понятной целью.",
+  "needs": "Идея и аудитория.",
+  "returns": "Вопросы и вердикт о пользе.",
+  "status": "проверен в прогоне 2",
+  "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
+  "path": "shelf/skills/product-lens/SKILL.md"
+}

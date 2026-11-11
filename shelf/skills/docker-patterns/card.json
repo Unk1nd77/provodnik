@@ -1,0 +1,17 @@
+{
+  "name": "docker-patterns",
+  "kind": "skill",
+  "layer": "shelf",
+  "role": "Контейнеры",
+  "stages": [
+    "выкладка"
+  ],
+  "does": "Приёмы Dockerfile и compose: тома, перезапуск, размеры.",
+  "hire_when": "Проект упаковывается в контейнер.",
+  "not_when": "Выкладка без контейнеров.",
+  "needs": "Стек и что запускается.",
+  "returns": "Что учесть в Dockerfile и compose.",
+  "status": "кандидат",
+  "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
+  "path": "shelf/skills/docker-patterns/SKILL.md"
+}

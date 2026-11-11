@@ -1,0 +1,17 @@
+{
+  "name": "rust-reviewer",
+  "kind": "agent",
+  "layer": "shelf",
+  "role": "Ревьюер Rust",
+  "stages": [
+    "ревью"
+  ],
+  "does": "Ревью с прицелом на владение, времена жизни, ошибки и unsafe.",
+  "hire_when": "В проекте есть код на Rust и шаг меняет логику.",
+  "not_when": "Проект на другом языке; сборка чужого проекта без правок.",
+  "needs": "Изменённые файлы.",
+  "returns": "Находки с уровнем и исправлением.",
+  "status": "кандидат",
+  "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
+  "path": "shelf/agents/rust-reviewer/agent.md"
+}

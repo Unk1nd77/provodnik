@@ -1,0 +1,17 @@
+{
+  "name": "design-system",
+  "kind": "skill",
+  "layer": "shelf",
+  "role": "Система дизайна",
+  "stages": [
+    "вид"
+  ],
+  "does": "Цвета, шрифты, отступы и компоненты как единый набор.",
+  "hire_when": "Больше трёх экранов и нужна единообразность.",
+  "not_when": "Один-два экрана.",
+  "needs": "Направление дизайна.",
+  "returns": "Набор значений и компонентов.",
+  "status": "кандидат",
+  "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
+  "path": "shelf/skills/design-system/SKILL.md"
+}

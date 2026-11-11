@@ -1,0 +1,17 @@
+{
+  "name": "click-path-audit",
+  "kind": "skill",
+  "layer": "shelf",
+  "role": "Проход по кнопкам",
+  "stages": [
+    "проверка-руками"
+  ],
+  "does": "Проверяет, что каждая кнопка на пути пользователя делает то, что обещает.",
+  "hire_when": "Перед приёмкой сценария с несколькими экранами.",
+  "not_when": "Нет интерфейса.",
+  "needs": "Сценарий по шагам.",
+  "returns": "Список кнопок и что с ними не так.",
+  "status": "кандидат",
+  "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
+  "path": "shelf/skills/click-path-audit/SKILL.md"
+}

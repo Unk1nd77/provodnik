@@ -1,0 +1,17 @@
+{
+  "name": "frontend-design-direction",
+  "kind": "skill",
+  "layer": "shelf",
+  "role": "Направление дизайна",
+  "stages": [
+    "вид"
+  ],
+  "does": "Помогает выбрать и зафиксировать вид до вёрстки.",
+  "hire_when": "У продукта есть экран и направление не задано пользователем.",
+  "not_when": "Пользователь дал своё направление — следовать ему дословно.",
+  "needs": "Аудитория, настроение, ориентиры.",
+  "returns": "Настроение, цвета, шрифты, правила.",
+  "status": "проверен в прогоне 1",
+  "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
+  "path": "shelf/skills/frontend-design-direction/SKILL.md"
+}

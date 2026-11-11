@@ -1,0 +1,17 @@
+{
+  "name": "python-reviewer",
+  "kind": "agent",
+  "layer": "shelf",
+  "role": "Ревьюер Python",
+  "stages": [
+    "ревью"
+  ],
+  "does": "Ревью с прицелом на идиомы Python, типы и безопасность.",
+  "hire_when": "В проекте есть код на Python и шаг меняет логику.",
+  "not_when": "Проект на другом языке.",
+  "needs": "Изменённые файлы.",
+  "returns": "Находки с уровнем и исправлением.",
+  "status": "кандидат",
+  "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
+  "path": "shelf/agents/python-reviewer/agent.md"
+}

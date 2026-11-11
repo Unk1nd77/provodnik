@@ -1,0 +1,17 @@
+{
+  "name": "intent-driven-development",
+  "kind": "skill",
+  "layer": "shelf",
+  "role": "Требования и приёмка",
+  "stages": [
+    "требования"
+  ],
+  "does": "Превращает расплывчатую задачу в проверяемые критерии приёмки.",
+  "hire_when": "Фаза границ первой версии; рискованная переделка.",
+  "not_when": "Мелкая правка с очевидным результатом.",
+  "needs": "Главный сценарий, риски.",
+  "returns": "Критерии приёмки с проверками.",
+  "status": "проверен в прогонах 1 и 2",
+  "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
+  "path": "shelf/skills/intent-driven-development/SKILL.md"
+}

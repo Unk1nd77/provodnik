@@ -1,0 +1,17 @@
+{
+  "name": "verification-loop",
+  "kind": "skill",
+  "layer": "shelf",
+  "role": "Круг проверки кода",
+  "stages": [
+    "ревью"
+  ],
+  "does": "Сборка, типы, линтер, тесты, поиск секретов — одним кругом.",
+  "hire_when": "Перед коммитом кода и перед выкладкой.",
+  "not_when": "Бэкапы, серверы, документы — это не про них.",
+  "needs": "Проект с командами сборки и тестов.",
+  "returns": "Что прошло и что нет.",
+  "status": "кандидат",
+  "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
+  "path": "shelf/skills/verification-loop/SKILL.md"
+}

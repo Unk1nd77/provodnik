@@ -1,0 +1,17 @@
+{
+  "name": "typescript-reviewer",
+  "kind": "agent",
+  "layer": "shelf",
+  "role": "Ревьюер TypeScript и JavaScript",
+  "stages": [
+    "ревью"
+  ],
+  "does": "Ревью с прицелом на типы, асинхронность и типичные ошибки Node и браузера.",
+  "hire_when": "В проекте есть код на TypeScript или JavaScript и шаг меняет логику.",
+  "not_when": "Проект на другом языке; правка без логики.",
+  "needs": "Изменённые файлы.",
+  "returns": "Находки с уровнем и исправлением.",
+  "status": "кандидат",
+  "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
+  "path": "shelf/agents/typescript-reviewer/agent.md"
+}

@@ -1,0 +1,17 @@
+{
+  "name": "security-review",
+  "kind": "skill",
+  "layer": "shelf",
+  "role": "Чек-лист безопасности",
+  "stages": [
+    "безопасность"
+  ],
+  "does": "Чек-лист и приёмы для входа, ввода, секретов, загрузок, оплаты.",
+  "hire_when": "Пишется код про вход, оплату, загрузку файлов, внешние запросы.",
+  "not_when": "Нужен независимый взгляд — тогда агент security-reviewer.",
+  "needs": "Что пишем.",
+  "returns": "Что учесть и проверить.",
+  "status": "кандидат",
+  "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
+  "path": "shelf/skills/security-review/SKILL.md"
+}

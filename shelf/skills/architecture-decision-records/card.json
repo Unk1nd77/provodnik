@@ -1,0 +1,17 @@
+{
+  "name": "architecture-decision-records",
+  "kind": "skill",
+  "layer": "shelf",
+  "role": "Записи решений",
+  "stages": [
+    "устройство"
+  ],
+  "does": "Оформляет решение коротким документом: контекст, выбор, альтернативы, последствия.",
+  "hire_when": "Выбрана технология или устройство, которое дорого менять.",
+  "not_when": "Мелкое обратимое решение.",
+  "needs": "Решение и альтернативы.",
+  "returns": "Файлы в docs/adr/.",
+  "status": "проверен в прогоне 2",
+  "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
+  "path": "shelf/skills/architecture-decision-records/SKILL.md"
+}

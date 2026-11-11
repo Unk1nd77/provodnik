@@ -1,0 +1,588 @@
+{
+  "built": "2026-11-11",
+  "items": [
+    {
+      "name": "architect",
+      "kind": "agent",
+      "layer": "core",
+      "role": "Архитектор",
+      "stages": [
+        "устройство"
+      ],
+      "does": "Проектирует части системы, данные, связи и структуру папок.",
+      "hire_when": "Шаг «Как устроить»; развилка в устройстве, которую дорого менять потом.",
+      "not_when": "Мелкая задача в готовом проекте; выбор, который уже сделал пользователь.",
+      "needs": "Масштаб, бюджет, границы первой версии, собранные факты (сам в интернет не ходит).",
+      "returns": "Схема, таблица частей, данные, структура папок, раздел «не делаем сейчас», список непроверенного.",
+      "status": "проверен в прогонах 1 и 2",
+      "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
+      "path": "agents/architect.md",
+      "tools": [
+        "Read",
+        "Grep",
+        "Glob"
+      ],
+      "internet": false,
+      "writes": false,
+      "model": "opus",
+      "cost": "дорого"
+    },
+    {
+      "name": "code-reviewer",
+      "kind": "agent",
+      "layer": "core",
+      "role": "Ревьюер кода",
+      "stages": [
+        "ревью"
+      ],
+      "does": "Читает изменения и находит ошибки, дыры и запутанные места.",
+      "hire_when": "Перед коммитом заметного куска кода; в конце вехи.",
+      "not_when": "Правка в пару строк, текст, вёрстка без логики.",
+      "needs": "Что изменилось (ветка или файлы), критерии приёмки шага.",
+      "returns": "Находки с уровнем CRITICAL / HIGH / MEDIUM / LOW и способом исправить.",
+      "status": "кандидат: в прогонах не вызывался",
+      "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
+      "path": "agents/code-reviewer.md",
+      "tools": [
+        "Read",
+        "Grep",
+        "Glob",
+        "Bash"
+      ],
+      "internet": false,
+      "writes": false,
+      "model": "sonnet",
+      "cost": "средне"
+    },
+    {
+      "name": "critic",
+      "kind": "agent",
+      "layer": "core",
+      "role": "Критик",
+      "stages": [
+        "исследование",
+        "устройство"
+      ],
+      "does": "Свежим взглядом ищет слабые места, непроверенные утверждения и лишнее для названного масштаба.",
+      "hire_when": "Перед утверждением концепта и устройства; когда главный агент сам написал и сам же оценивает.",
+      "not_when": "Проверка кода (это ревьюер) и безопасность (это отдельная роль).",
+      "needs": "Документ, строки «Масштаб» и «Бюджет».",
+      "returns": "Список находок двух видов: «сломается» и «лишнее», каждая с основанием.",
+      "status": "роль проверена в прогонах 1 и 2 (исполнял агент общего назначения)",
+      "source": "свой",
+      "path": "agents/critic.md",
+      "tools": [
+        "Read",
+        "Grep",
+        "Glob"
+      ],
+      "internet": false,
+      "writes": false,
+      "model": "sonnet",
+      "cost": "средне"
+    },
+    {
+      "name": "planner",
+      "kind": "agent",
+      "layer": "core",
+      "role": "Планировщик",
+      "stages": [
+        "план"
+      ],
+      "does": "Режет работу на вехи и шаги с проверками и оценкой объёма.",
+      "hire_when": "Фаза «Вехи»; большой маршрут, который трудно разложить самому.",
+      "not_when": "Маршрут из 5–9 очевидных шагов — главный агент составит сам.",
+      "needs": "Утверждённые документы проектирования, бюджет, риски.",
+      "returns": "Таблица вех или шагов с зависимостями, объёмом и точкой пользы; что лишнее.",
+      "status": "проверен в прогонах 1 и 2",
+      "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
+      "path": "agents/planner.md",
+      "tools": [
+        "Read",
+        "Grep",
+        "Glob"
+      ],
+      "internet": false,
+      "writes": false,
+      "model": "opus",
+      "cost": "дорого"
+    },
+    {
+      "name": "security-reviewer",
+      "kind": "agent",
+      "layer": "core",
+      "role": "Проверка безопасности",
+      "stages": [
+        "безопасность"
+      ],
+      "does": "Ищет уязвимости: вход, права, секреты, ввод пользователя, внешние запросы.",
+      "hire_when": "Код про деньги, вход, секреты, чужие данные; перед выкладкой в интернет.",
+      "not_when": "Внешняя проверка сервера (порты, доступ снаружи) — её делает главный агент сам.",
+      "needs": "Файлы проекта и настройки; вывод команд с сервера, если проверяется сервер.",
+      "returns": "Находки с уровнем и способом исправить.",
+      "status": "кандидат: в прогонах не вызывался",
+      "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
+      "path": "agents/security-reviewer.md",
+      "tools": [
+        "Read",
+        "Grep",
+        "Glob",
+        "Bash"
+      ],
+      "internet": false,
+      "writes": false,
+      "model": "sonnet",
+      "cost": "средне"
+    },
+    {
+      "name": "build-error-resolver",
+      "kind": "agent",
+      "layer": "shelf",
+      "role": "Починка сборки",
+      "stages": [
+        "код"
+      ],
+      "does": "Чинит ошибки сборки и типов маленькими правками, не трогая устройство.",
+      "hire_when": "Сборка упала и причина не очевидна с первого взгляда.",
+      "not_when": "Ошибка в логике, а не в сборке; нужна переделка устройства.",
+      "needs": "Вывод ошибки, команда сборки.",
+      "returns": "Исправленные файлы и подтверждение, что сборка проходит.",
+      "status": "кандидат",
+      "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
+      "path": "shelf/agents/build-error-resolver/agent.md",
+      "tools": [
+        "Read",
+        "Write",
+        "Edit",
+        "Bash",
+        "Grep",
+        "Glob"
+      ],
+      "internet": false,
+      "writes": true,
+      "model": "sonnet",
+      "cost": "средне"
+    },
+    {
+      "name": "marketing-agent",
+      "kind": "agent",
+      "layer": "shelf",
+      "role": "Маркетолог",
+      "stages": [
+        "продвижение"
+      ],
+      "does": "Позиционирование, тексты, план запуска; сам ищет в интернете.",
+      "hire_when": "Продукт готов к показу людям и пользователь просит продвижение.",
+      "not_when": "До первой рабочей версии; продукт «для себя».",
+      "needs": "Концепт, аудитория, что уже готово.",
+      "returns": "Позиционирование, тексты, календарь публикаций.",
+      "status": "кандидат",
+      "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
+      "path": "shelf/agents/marketing-agent/agent.md",
+      "tools": [
+        "Read",
+        "Grep",
+        "Glob",
+        "WebSearch",
+        "WebFetch"
+      ],
+      "internet": true,
+      "writes": false,
+      "model": "sonnet",
+      "cost": "средне"
+    },
+    {
+      "name": "performance-optimizer",
+      "kind": "agent",
+      "layer": "shelf",
+      "role": "Оптимизация скорости",
+      "stages": [
+        "код"
+      ],
+      "does": "Находит, что именно тормозит, и чинит после замера.",
+      "hire_when": "Пользователь или проверка показали, что продукт медленный.",
+      "not_when": "«На вырост», без замеренной проблемы (закон малого).",
+      "needs": "Что медленно, как воспроизвести, целевое время.",
+      "returns": "Замер до и после, сделанные правки.",
+      "status": "кандидат",
+      "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
+      "path": "shelf/agents/performance-optimizer/agent.md",
+      "tools": [
+        "Read",
+        "Write",
+        "Edit",
+        "Bash",
+        "Grep",
+        "Glob"
+      ],
+      "internet": false,
+      "writes": true,
+      "model": "sonnet",
+      "cost": "средне"
+    },
+    {
+      "name": "python-reviewer",
+      "kind": "agent",
+      "layer": "shelf",
+      "role": "Ревьюер Python",
+      "stages": [
+        "ревью"
+      ],
+      "does": "Ревью с прицелом на идиомы Python, типы и безопасность.",
+      "hire_when": "В проекте есть код на Python и шаг меняет логику.",
+      "not_when": "Проект на другом языке.",
+      "needs": "Изменённые файлы.",
+      "returns": "Находки с уровнем и исправлением.",
+      "status": "кандидат",
+      "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
+      "path": "shelf/agents/python-reviewer/agent.md",
+      "tools": [
+        "Read",
+        "Grep",
+        "Glob",
+        "Bash"
+      ],
+      "internet": false,
+      "writes": false,
+      "model": "sonnet",
+      "cost": "средне"
+    },
+    {
+      "name": "rust-reviewer",
+      "kind": "agent",
+      "layer": "shelf",
+      "role": "Ревьюер Rust",
+      "stages": [
+        "ревью"
+      ],
+      "does": "Ревью с прицелом на владение, времена жизни, ошибки и unsafe.",
+      "hire_when": "В проекте есть код на Rust и шаг меняет логику.",
+      "not_when": "Проект на другом языке; сборка чужого проекта без правок.",
+      "needs": "Изменённые файлы.",
+      "returns": "Находки с уровнем и исправлением.",
+      "status": "кандидат",
+      "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
+      "path": "shelf/agents/rust-reviewer/agent.md",
+      "tools": [
+        "Read",
+        "Grep",
+        "Glob",
+        "Bash"
+      ],
+      "internet": false,
+      "writes": false,
+      "model": "sonnet",
+      "cost": "средне"
+    },
+    {
+      "name": "silent-failure-hunter",
+      "kind": "agent",
+      "layer": "shelf",
+      "role": "Охотник за молчаливыми ошибками",
+      "stages": [
+        "ревью"
+      ],
+      "does": "Ищет места, где ошибка проглочена и всё «как будто работает».",
+      "hire_when": "Код с деньгами, начислениями, очередями, внешними сервисами; баг «ничего не происходит».",
+      "not_when": "Вёрстка и тексты.",
+      "needs": "Файлы с логикой и обработкой ошибок.",
+      "returns": "Список мест с проглоченными ошибками и плохими запасными путями.",
+      "status": "кандидат",
+      "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
+      "path": "shelf/agents/silent-failure-hunter/agent.md",
+      "tools": [
+        "Read",
+        "Grep",
+        "Glob",
+        "Bash"
+      ],
+      "internet": false,
+      "writes": false,
+      "model": "sonnet",
+      "cost": "средне"
+    },
+    {
+      "name": "typescript-reviewer",
+      "kind": "agent",
+      "layer": "shelf",
+      "role": "Ревьюер TypeScript и JavaScript",
+      "stages": [
+        "ревью"
+      ],
+      "does": "Ревью с прицелом на типы, асинхронность и типичные ошибки Node и браузера.",
+      "hire_when": "В проекте есть код на TypeScript или JavaScript и шаг меняет логику.",
+      "not_when": "Проект на другом языке; правка без логики.",
+      "needs": "Изменённые файлы.",
+      "returns": "Находки с уровнем и исправлением.",
+      "status": "кандидат",
+      "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
+      "path": "shelf/agents/typescript-reviewer/agent.md",
+      "tools": [
+        "Read",
+        "Grep",
+        "Glob",
+        "Bash"
+      ],
+      "internet": false,
+      "writes": false,
+      "model": "sonnet",
+      "cost": "средне"
+    },
+    {
+      "name": "architecture-decision-records",
+      "kind": "skill",
+      "layer": "shelf",
+      "role": "Записи решений",
+      "stages": [
+        "устройство"
+      ],
+      "does": "Оформляет решение коротким документом: контекст, выбор, альтернативы, последствия.",
+      "hire_when": "Выбрана технология или устройство, которое дорого менять.",
+      "not_when": "Мелкое обратимое решение.",
+      "needs": "Решение и альтернативы.",
+      "returns": "Файлы в docs/adr/.",
+      "status": "проверен в прогоне 2",
+      "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
+      "path": "shelf/skills/architecture-decision-records/SKILL.md"
+    },
+    {
+      "name": "browser-qa",
+      "kind": "skill",
+      "layer": "shelf",
+      "role": "Проверка в браузере",
+      "stages": [
+        "проверка-руками"
+      ],
+      "does": "Порядок прохода сайта в браузере: сценарии, ширины, ошибки.",
+      "hire_when": "Перед итогом у сайта или веб-приложения (закон 5).",
+      "not_when": "Нет интерфейса.",
+      "needs": "Адрес и главный сценарий.",
+      "returns": "Что пройдено, что сломано.",
+      "status": "кандидат",
+      "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
+      "path": "shelf/skills/browser-qa/SKILL.md"
+    },
+    {
+      "name": "click-path-audit",
+      "kind": "skill",
+      "layer": "shelf",
+      "role": "Проход по кнопкам",
+      "stages": [
+        "проверка-руками"
+      ],
+      "does": "Проверяет, что каждая кнопка на пути пользователя делает то, что обещает.",
+      "hire_when": "Перед приёмкой сценария с несколькими экранами.",
+      "not_when": "Нет интерфейса.",
+      "needs": "Сценарий по шагам.",
+      "returns": "Список кнопок и что с ними не так.",
+      "status": "кандидат",
+      "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
+      "path": "shelf/skills/click-path-audit/SKILL.md"
+    },
+    {
+      "name": "deep-research",
+      "kind": "skill",
+      "layer": "shelf",
+      "role": "Глубокое исследование",
+      "stages": [
+        "исследование"
+      ],
+      "does": "Многоисточниковое исследование темы с отчётом.",
+      "hire_when": "Незнакомая область, высокая ставка, обстоятельная глубина.",
+      "not_when": "Нужны 3–5 фактов — быстрее найти напрямую.",
+      "needs": "Вопрос исследования.",
+      "returns": "Отчёт со ссылками.",
+      "status": "кандидат",
+      "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
+      "path": "shelf/skills/deep-research/SKILL.md"
+    },
+    {
+      "name": "deployment-patterns",
+      "kind": "skill",
+      "layer": "shelf",
+      "role": "Выкладка",
+      "stages": [
+        "выкладка"
+      ],
+      "does": "Приёмы выкладки: проверки, откат, здоровье сервиса.",
+      "hire_when": "Шаг «Выкладка» и подготовка к нему.",
+      "not_when": "Аренда сервера и оплата — это действие пользователя.",
+      "needs": "Куда выкладываем, из чего.",
+      "returns": "Порядок выкладки и отката.",
+      "status": "кандидат",
+      "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
+      "path": "shelf/skills/deployment-patterns/SKILL.md"
+    },
+    {
+      "name": "design-system",
+      "kind": "skill",
+      "layer": "shelf",
+      "role": "Система дизайна",
+      "stages": [
+        "вид"
+      ],
+      "does": "Цвета, шрифты, отступы и компоненты как единый набор.",
+      "hire_when": "Больше трёх экранов и нужна единообразность.",
+      "not_when": "Один-два экрана.",
+      "needs": "Направление дизайна.",
+      "returns": "Набор значений и компонентов.",
+      "status": "кандидат",
+      "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
+      "path": "shelf/skills/design-system/SKILL.md"
+    },
+    {
+      "name": "docker-patterns",
+      "kind": "skill",
+      "layer": "shelf",
+      "role": "Контейнеры",
+      "stages": [
+        "выкладка"
+      ],
+      "does": "Приёмы Dockerfile и compose: тома, перезапуск, размеры.",
+      "hire_when": "Проект упаковывается в контейнер.",
+      "not_when": "Выкладка без контейнеров.",
+      "needs": "Стек и что запускается.",
+      "returns": "Что учесть в Dockerfile и compose.",
+      "status": "кандидат",
+      "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
+      "path": "shelf/skills/docker-patterns/SKILL.md"
+    },
+    {
+      "name": "documentation-lookup",
+      "kind": "skill",
+      "layer": "shelf",
+      "role": "Справка по документации",
+      "stages": [
+        "исследование",
+        "код"
+      ],
+      "does": "Достаёт свежую документацию библиотек и сервисов.",
+      "hire_when": "Нужен точный факт об API, версии, лимите.",
+      "not_when": "Факт уже есть в «Фактах» со свежей датой.",
+      "needs": "Название библиотеки или сервиса и вопрос.",
+      "returns": "Ответ со ссылкой на документацию.",
+      "status": "кандидат",
+      "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
+      "path": "shelf/skills/documentation-lookup/SKILL.md"
+    },
+    {
+      "name": "frontend-design-direction",
+      "kind": "skill",
+      "layer": "shelf",
+      "role": "Направление дизайна",
+      "stages": [
+        "вид"
+      ],
+      "does": "Помогает выбрать и зафиксировать вид до вёрстки.",
+      "hire_when": "У продукта есть экран и направление не задано пользователем.",
+      "not_when": "Пользователь дал своё направление — следовать ему дословно.",
+      "needs": "Аудитория, настроение, ориентиры.",
+      "returns": "Настроение, цвета, шрифты, правила.",
+      "status": "проверен в прогоне 1",
+      "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
+      "path": "shelf/skills/frontend-design-direction/SKILL.md"
+    },
+    {
+      "name": "intent-driven-development",
+      "kind": "skill",
+      "layer": "shelf",
+      "role": "Требования и приёмка",
+      "stages": [
+        "требования"
+      ],
+      "does": "Превращает расплывчатую задачу в проверяемые критерии приёмки.",
+      "hire_when": "Фаза границ первой версии; рискованная переделка.",
+      "not_when": "Мелкая правка с очевидным результатом.",
+      "needs": "Главный сценарий, риски.",
+      "returns": "Критерии приёмки с проверками.",
+      "status": "проверен в прогонах 1 и 2",
+      "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
+      "path": "shelf/skills/intent-driven-development/SKILL.md"
+    },
+    {
+      "name": "market-research",
+      "kind": "skill",
+      "layer": "shelf",
+      "role": "Исследование рынка",
+      "stages": [
+        "исследование"
+      ],
+      "does": "Рынок, конкуренты, размер аудитории — с источниками.",
+      "hire_when": "Продукт для рынка или с деньгами; нужна численность и конкуренты.",
+      "not_when": "Продукт для себя и нескольких человек — хватает прямого поиска.",
+      "needs": "Идея, регион.",
+      "returns": "Отчёт с источниками.",
+      "status": "кандидат",
+      "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
+      "path": "shelf/skills/market-research/SKILL.md"
+    },
+    {
+      "name": "product-lens",
+      "kind": "skill",
+      "layer": "shelf",
+      "role": "Продуктовый разбор",
+      "stages": [
+        "исследование"
+      ],
+      "does": "Проверяет «зачем это и кому» до того, как что-то строить.",
+      "hire_when": "Фаза концепта нового продукта.",
+      "not_when": "Задача в готовом продукте с понятной целью.",
+      "needs": "Идея и аудитория.",
+      "returns": "Вопросы и вердикт о пользе.",
+      "status": "проверен в прогоне 2",
+      "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
+      "path": "shelf/skills/product-lens/SKILL.md"
+    },
+    {
+      "name": "search-first",
+      "kind": "skill",
+      "layer": "shelf",
+      "role": "Поиск готового",
+      "stages": [
+        "исследование"
+      ],
+      "does": "Порядок поиска готовых решений до написания своего.",
+      "hire_when": "Перед новой механикой или сервисом.",
+      "not_when": "Пользователь прямо сказал делать своё и готовое известно.",
+      "needs": "Что собираемся делать.",
+      "returns": "Найденные готовые решения и вывод: взять, доработать, писать.",
+      "status": "кандидат",
+      "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
+      "path": "shelf/skills/search-first/SKILL.md"
+    },
+    {
+      "name": "security-review",
+      "kind": "skill",
+      "layer": "shelf",
+      "role": "Чек-лист безопасности",
+      "stages": [
+        "безопасность"
+      ],
+      "does": "Чек-лист и приёмы для входа, ввода, секретов, загрузок, оплаты.",
+      "hire_when": "Пишется код про вход, оплату, загрузку файлов, внешние запросы.",
+      "not_when": "Нужен независимый взгляд — тогда агент security-reviewer.",
+      "needs": "Что пишем.",
+      "returns": "Что учесть и проверить.",
+      "status": "кандидат",
+      "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
+      "path": "shelf/skills/security-review/SKILL.md"
+    },
+    {
+      "name": "verification-loop",
+      "kind": "skill",
+      "layer": "shelf",
+      "role": "Круг проверки кода",
+      "stages": [
+        "ревью"
+      ],
+      "does": "Сборка, типы, линтер, тесты, поиск секретов — одним кругом.",
+      "hire_when": "Перед коммитом кода и перед выкладкой.",
+      "not_when": "Бэкапы, серверы, документы — это не про них.",
+      "needs": "Проект с командами сборки и тестов.",
+      "returns": "Что прошло и что нет.",
+      "status": "кандидат",
+      "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
+      "path": "shelf/skills/verification-loop/SKILL.md"
+    }
+  ]
+}
