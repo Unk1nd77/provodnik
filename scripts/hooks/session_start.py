@@ -1,0 +1,62 @@
+#!/usr/bin/env python3
+"""Хук начала сессии: коротко сообщает Claude, где оболочка и где остановилась работа.
+
+Что делает: читает ROUTE.md в папке сессии (если он есть) и печатает несколько
+строк для Claude. Что НЕ делает: ничего не пишет на диск, не ходит в сеть,
+не запускает другие программы, кроме `git` на чтение через rules.py.
+Любая ошибка — тихий выход: сессия не должна зависеть от хука.
+"""
+import json
+import os
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.join(ROOT, "scripts"))
+
+
+def main():
+    try:
+        event = json.load(sys.stdin)
+    except ValueError:
+        event = {}
+    project = event.get("cwd") or os.getcwd()
+
+    import rules  # noqa: E402  (после правки sys.path)
+
+    lines = [
+        "Оболочка «Проводник» установлена. Папка оболочки: " + ROOT,
+        "Когда пользователь описывает новый проект, продукт, заметную фичу или большую "
+        "переделку («хочу сделать / собрать / написать / запустить X») — до любого ответа "
+        "по существу загрузи скилл provodnik и следуй ему. Для вопроса или правки в пару "
+        "строк скилл не нужен.",
+    ]
+    info = rules.route_info(project)
+    if info:
+        where = info["current"] or info["milestone"] or "смотри ROUTE.md"
+        lines += [
+            "",
+            f"В этой папке уже идёт работа по маршруту: {info['title']}.",
+            f"Режим: {'Продукт' if info['product'] else 'Задача'}. Сейчас: {where}.",
+        ]
+        if info["budget"]:
+            lines.append(f"Бюджет: {info['budget'][:200]}")
+        if info["brigade"]:
+            lines.append(f"В бригаде нанято со склада: {info['brigade']}.")
+        lines.append("Если пользователь хочет продолжить — загрузи скилл provodnik, прочитай "
+                     "ROUTE.md целиком и продолжай с этого места, не начиная заново.")
+        problems = rules.quick_checks(project, only_fixable=True)
+        if problems:
+            lines.append("Нарушения законов Проводника, которые стоит исправить по ходу: "
+                         + "; ".join(problems[:3]) + ".")
+
+    print(json.dumps({"hookSpecificOutput": {
+        "hookEventName": "SessionStart",
+        "additionalContext": "\n".join(lines),
+    }}, ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception:  # хук никогда не должен ломать сессию
+        pass

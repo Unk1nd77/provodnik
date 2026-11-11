@@ -20,8 +20,8 @@ import re
 import subprocess
 import sys
 
-LIMITS = {"light_doc": 6000, "full_doc": 10000, "route": 10000}
-BAD_COMMIT = re.compile(r"\b(wip|temp|fixup)\b|черновик|ещё правк|еще правк", re.I)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from rules import BAD_COMMIT, LIMITS  # noqa: E402  (один источник пределов)
 
 
 def read(path):
