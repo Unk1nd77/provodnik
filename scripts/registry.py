@@ -8,6 +8,7 @@
   registry.py hire <имя> --project <папка>   нанять со склада в проект
   registry.py fire <имя> --project <папка>   убрать из проекта
   registry.py brigade --project <папка>      кто нанят в проект
+  registry.py brief <имя>                текст роли для задания агенту общего назначения
 
 Карточка (card.json рядом с файлом, для ядра — registry/core/<имя>.json)
 хранит то, что написано руками: роль, когда нанимать и когда нет, что нужно,
@@ -204,6 +205,25 @@ def main():
 
     if command == "show" and len(args) > 1:
         print(json.dumps(enrich(find(args[1])), ensure_ascii=False, indent=2))
+        return 0
+
+    if command == "brief" and len(args) > 1:
+        # Текст роли для вставки в задание агенту общего назначения: так нанятый
+        # работает в идущей сессии, которая новых агентов не видит.
+        card = enrich(find(args[1]))
+        if card["kind"] != "agent":
+            sys.exit(f"«{card['name']}» — скилл: прочитай его файл {card['path']} и действуй по нему.")
+        with open(os.path.join(ROOT, card["path"]), errors="ignore") as handle:
+            body = re.sub(r"\A---\n.*?\n---\n", "", handle.read(), flags=re.S).strip()
+        limits = []
+        if not card["writes"]:
+            limits.append("не создавай и не меняй файлы: только читай и докладывай")
+        if not card["internet"]:
+            limits.append("в интернет не ходи: работай только с тем, что дано в задании и в файлах проекта")
+        print(f"Ты работаешь в роли «{card['role']}» ({card['name']}).")
+        if limits:
+            print("Ограничения роли: " + "; ".join(limits) + ".")
+        print("\n" + body)
         return 0
 
     if command == "brigade":
