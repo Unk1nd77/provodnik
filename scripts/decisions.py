@@ -3,6 +3,7 @@
 
   decisions.py list <папка проекта>     # карточки и их вердикты
   decisions.py check <папка проекта>    # годны ли карточки; что в проекте ими не покрыто
+  decisions.py baseline <папка проекта> # режим «Оживление»: записать, что досталось в наследство
 
 Карточка лежит в <проект>/route/decisions/NNN-название.md, форма — в
 skills/provodnik/templates/decision.md. Годная карточка — это вердикт из пяти,
@@ -10,6 +11,7 @@ skills/provodnik/templates/decision.md. Годная карточка — это
 ссылок. Модуль ничего не пишет и не ходит в сеть; им пользуются ворота и проверялка.
 """
 import datetime
+import json
 import fnmatch
 import glob
 import os
@@ -106,11 +108,23 @@ def is_big_new_part(rel_path, content):
     return content.count("\n") + 1 >= BIG_FILE
 
 
+def baseline(project):
+    """Что досталось в наследство от чужого проекта: за это карточки не спрашиваются."""
+    try:
+        with open(os.path.join(project, "route", "baseline.json")) as handle:
+            data = json.load(handle)
+        return {"deps": set(data.get("deps") or []), "files": set(data.get("files") or [])}
+    except (OSError, ValueError):
+        return {"deps": set(), "files": set()}
+
+
 def uncovered(project, cards=None):
     """Зависимости и большие файлы с кодом, на которые нет годной карточки."""
     cards = load(project) if cards is None else cards
+    inherited = baseline(project)
     deps = [f"{d['eco']}:{d['name']}" for d in manifests.project_deps(project)
-            if not covered(cards, key=f"{d['eco']}:{d['name']}")]
+            if not covered(cards, key=f"{d['eco']}:{d['name']}")
+            and f"{d['eco']}:{d['name']}" not in inherited["deps"]]
     files = []
     for folder, dirs, names in os.walk(project):
         dirs[:] = [d for d in dirs if d not in manifests.SKIP_DIRS]
@@ -121,16 +135,28 @@ def uncovered(project, cards=None):
                     content = handle.read(400000)
             except OSError:
                 continue
-            if is_big_new_part(rel, content) and not covered(cards, path=rel):
+            if is_big_new_part(rel, content) and not covered(cards, path=rel) and rel not in inherited["files"]:
                 files.append(rel)
     return deps, sorted(files)
 
 
 def main():
-    if len(sys.argv) < 3 or sys.argv[1] not in ("list", "check"):
+    if len(sys.argv) < 3 or sys.argv[1] not in ("list", "check", "baseline"):
         print(__doc__)
         return 1
     project = os.path.realpath(os.path.expanduser(sys.argv[2]))
+    if sys.argv[1] == "baseline":
+        target = os.path.join(project, "route", "baseline.json")
+        if os.path.exists(target):
+            print(f"Наследство уже записано: {target}. Второй раз не переписывается — иначе новое сойдёт за старое.")
+            return 1
+        deps, files = uncovered(project, [])
+        os.makedirs(os.path.dirname(target), exist_ok=True)
+        with open(target, "w") as handle:
+            json.dump({"date": datetime.date.today().isoformat(), "deps": deps, "files": files},
+                      handle, ensure_ascii=False, indent=1)
+        print(f"Наследство записано: зависимостей {len(deps)}, крупных файлов с кодом {len(files)}. Файл: {target}")
+        return 0
     cards = load(project)
     for card in cards:
         state = "годна" if not card["problems"] else "НЕ ГОДНА"
