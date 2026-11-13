@@ -1,0 +1,197 @@
+{
+ "note": "Источники Радара. confirmed/checked — сколько тем источника подтвердилось из проверенных разведчиком; заполняется по ходу.",
+ "sources": [
+  {
+   "id": "tg:llm_under_hood",
+   "topic": "ии-агенты",
+   "checked": 0,
+   "confirmed": 0
+  },
+  {
+   "id": "tg:LLM4dev",
+   "topic": "ии-агенты",
+   "checked": 0,
+   "confirmed": 0
+  },
+  {
+   "id": "tg:seeallochnaya",
+   "topic": "ии",
+   "checked": 0,
+   "confirmed": 0
+  },
+  {
+   "id": "tg:ai_newz",
+   "topic": "ии",
+   "checked": 0,
+   "confirmed": 0
+  },
+  {
+   "id": "tg:tproger_official",
+   "topic": "разработка",
+   "checked": 0,
+   "confirmed": 0
+  },
+  {
+   "id": "tg:pythonl",
+   "topic": "python",
+   "checked": 0,
+   "confirmed": 0
+  },
+  {
+   "id": "tg:coding_python_development",
+   "topic": "python",
+   "checked": 0,
+   "confirmed": 0
+  },
+  {
+   "id": "tg:computer_science_and_programming",
+   "topic": "разработка",
+   "checked": 0,
+   "confirmed": 0
+  },
+  {
+   "id": "tg:addmeto",
+   "topic": "технологии",
+   "checked": 0,
+   "confirmed": 0
+  },
+  {
+   "id": "tg:architecton_tech",
+   "topic": "web3",
+   "checked": 0,
+   "confirmed": 0
+  },
+  {
+   "id": "gh:ai-agents",
+   "topic": "ии-агенты",
+   "checked": 0,
+   "confirmed": 0
+  },
+  {
+   "id": "gh:llm",
+   "topic": "ии",
+   "checked": 0,
+   "confirmed": 0
+  },
+  {
+   "id": "gh:mcp",
+   "topic": "ии-агенты",
+   "checked": 0,
+   "confirmed": 0
+  },
+  {
+   "id": "gh:python",
+   "topic": "python",
+   "checked": 0,
+   "confirmed": 0
+  },
+  {
+   "id": "gh:typescript",
+   "topic": "веб",
+   "checked": 0,
+   "confirmed": 0
+  },
+  {
+   "id": "gh:web3",
+   "topic": "web3",
+   "checked": 0,
+   "confirmed": 0
+  },
+  {
+   "id": "gh:ton",
+   "topic": "web3",
+   "checked": 0,
+   "confirmed": 0
+  },
+  {
+   "id": "gh:telegram-bot",
+   "topic": "боты",
+   "checked": 0,
+   "confirmed": 0
+  },
+  {
+   "id": "gh:self-hosted",
+   "topic": "сервисы",
+   "checked": 0,
+   "confirmed": 0
+  },
+  {
+   "id": "hn:",
+   "topic": "разработка",
+   "checked": 0,
+   "confirmed": 0
+  },
+  {
+   "id": "reddit:LocalLLaMA",
+   "topic": "ии",
+   "checked": 0,
+   "confirmed": 0
+  },
+  {
+   "id": "reddit:AI_Agents",
+   "topic": "ии-агенты",
+   "checked": 0,
+   "confirmed": 0
+  },
+  {
+   "id": "reddit:ExperiencedDevs",
+   "topic": "разработка",
+   "checked": 0,
+   "confirmed": 0
+  },
+  {
+   "id": "reddit:Python",
+   "topic": "python",
+   "checked": 0,
+   "confirmed": 0
+  },
+  {
+   "id": "reddit:webdev",
+   "topic": "веб",
+   "checked": 0,
+   "confirmed": 0
+  },
+  {
+   "id": "reddit:ethdev",
+   "topic": "web3",
+   "checked": 0,
+   "confirmed": 0
+  },
+  {
+   "id": "reddit:selfhosted",
+   "topic": "сервисы",
+   "checked": 0,
+   "confirmed": 0
+  },
+  {
+   "id": "so:fastapi",
+   "topic": "python",
+   "checked": 0,
+   "confirmed": 0
+  },
+  {
+   "id": "so:langchain",
+   "topic": "ии-агенты",
+   "checked": 0,
+   "confirmed": 0
+  },
+  {
+   "id": "so:pydantic",
+   "topic": "python",
+   "checked": 0,
+   "confirmed": 0
+  },
+  {
+   "id": "so:telegram-bot",
+   "topic": "боты",
+   "checked": 0,
+   "confirmed": 0
+  },
+  {
+   "id": "so:solidity",
+   "topic": "web3",
+   "checked": 0,
+   "confirmed": 0
+  }
+ ]
+}
