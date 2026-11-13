@@ -102,7 +102,12 @@ def main():
         return 1 if bad else 0
     elif mode == "put":
         try:
-            new = json.load(sys.stdin)
+            if len(sys.argv) > 2:          # строку дали прямо в команде
+                new = json.loads(sys.argv[2])
+            elif sys.stdin.isatty():       # ни файла, ни строки: не ждать ввода молча
+                raise ValueError
+            else:
+                new = json.load(sys.stdin)
         except ValueError:
             print("На вход нужен JSON: одна строка или список строк.")
             return 1
