@@ -14,6 +14,16 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 
 
+def looks_like_project(folder):
+    """В папке есть история гита или список зависимостей — похоже на проект с кодом."""
+    try:
+        names = set(os.listdir(folder))
+    except OSError:
+        return False
+    marks = {".git", "package.json", "pyproject.toml", "requirements.txt", "Cargo.toml", "go.mod"}
+    return bool(names & marks)
+
+
 def main():
     try:
         event = json.load(sys.stdin)
@@ -48,6 +58,16 @@ def main():
         if problems:
             lines.append("Нарушения законов Проводника, которые стоит исправить по ходу: "
                          + "; ".join(problems[:3]) + ".")
+
+    elif looks_like_project(project):
+        lines += [
+            "",
+            "В этой папке лежит проект с кодом, но без маршрута Проводника (ROUTE.md). Если пользователь "
+            "говорит, что хочет продолжить, доделать, оживить или привести этот проект в порядок, — "
+            "предложи одной строкой режим «Оживление»: ревизия, решение «оставить, заменить, удалить», "
+            "потом сборка. Предлагай один раз и только на такой запрос; для вопроса или обычной правки "
+            "не предлагай и не включай.",
+        ]
 
     print(json.dumps({"hookSpecificOutput": {
         "hookEventName": "SessionStart",
