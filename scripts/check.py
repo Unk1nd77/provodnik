@@ -22,6 +22,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from rules import BAD_COMMIT, LIMITS  # noqa: E402  (один источник пределов)
+import decisions  # noqa: E402
 
 
 def read(path):
@@ -150,6 +151,19 @@ def main():
     unverified = len(re.findall(r"не проверено", route + scope, re.I))
     add(4, "Непроверенное помечено", None, f"пометок «не проверено»: {unverified}")
 
+    cards = decisions.load(project)
+    no_card_deps, no_card_files = decisions.uncovered(project, cards)
+    broken = [c["file"] for c in cards if c["problems"]]
+    add(4, "Карточки решений годны", (not broken) if cards else None,
+        f"карточек {len(cards)}, негодных {len(broken)}")
+    add(4, "Зависимости покрыты карточками решений", not no_card_deps,
+        f"без карточки: {len(no_card_deps)}" + (f" ({', '.join(no_card_deps[:5])})" if no_card_deps else ""))
+    add(4, "Крупные части кода покрыты карточками решений", not no_card_files,
+        f"без карточки: {len(no_card_files)}" + (f" ({', '.join(no_card_files[:5])})" if no_card_files else ""))
+    add(4, "Вердикты «писать своё» / «по слову пользователя»", None,
+        f"{sum(c['verdict'] == 'писать своё' for c in cards)} / "
+        f"{sum(c['verdict'] == 'по слову пользователя' for c in cards)}")
+
     # Закон 5 — отчёт не доказательство
     route_dir = glob.glob(os.path.join(project, "route", "*.md"))
     add(5, "Задания и ответы агентов сохранены в route/", None, f"файлов: {len(route_dir)}")
@@ -209,8 +223,8 @@ def main():
 
     if "--save" in sys.argv:
         target = os.path.expanduser("~/.claude/ecc-local/provodnik-scores.jsonl")
-        version = re.search(r"версия (\d+)", read(os.path.join(os.path.dirname(
-            os.path.abspath(__file__)), "SKILL.md")))
+        version = re.search(r"версия (\d+)", read(os.path.join(os.path.dirname(os.path.dirname(
+            os.path.abspath(__file__))), "skills", "provodnik", "SKILL.md")))
         row = {"date": datetime.date.today().isoformat(), "project": project,
                "skill_version_now": version.group(1) if version else None,
                "passed": passed, "failed": [c[1] for c in failed], **summary}

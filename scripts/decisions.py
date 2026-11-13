@@ -1,0 +1,155 @@
+#!/usr/bin/env python3
+"""Карточки решений: одна на каждый поворот в разработке. Читает и проверяет.
+
+  decisions.py list <папка проекта>     # карточки и их вердикты
+  decisions.py check <папка проекта>    # годны ли карточки; что в проекте ими не покрыто
+
+Карточка лежит в <проект>/route/decisions/NNN-название.md, форма — в
+skills/provodnik/templates/decision.md. Годная карточка — это вердикт из пяти,
+дата, строка «Покрывает», не меньше двух рассмотренных вариантов и не меньше двух
+ссылок. Модуль ничего не пишет и не ходит в сеть; им пользуются ворота и проверялка.
+"""
+import datetime
+import fnmatch
+import glob
+import os
+import re
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import manifests  # noqa: E402
+
+VERDICTS = ("взять готовое", "взять и подогнать", "писать своё", "не решена", "по слову пользователя")
+UNSOLVED = ("никто не сталкивался", "решают иначе", "трудно")
+CODE = {".py", ".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx", ".rs", ".go", ".java", ".kt", ".swift",
+        ".rb", ".php", ".cs", ".vue", ".svelte", ".astro"}
+NOT_OURS = re.compile(r"(^|/)(tests?|__tests__|spec|migrations|alembic|docs|route|scripts|node_modules"
+                      r"|\.claude|dist|build|vendor)(/|$)|\.(test|spec)\.|(^|/)test_|_test\.|\.d\.ts$|\.config\.")
+BIG_FILE = 150  # строк: новый файл такого размера — уже отдельная часть системы
+
+
+def field(text, label):
+    match = re.search(r"(?mi)^\*{0,2}" + re.escape(label) + r":?\*{0,2}:?[ \t]*(.+)$", text)
+    return match.group(1).strip() if match else ""
+
+
+def table_rows(text, title):
+    block = re.search(r"(?ms)^## " + re.escape(title) + r"[^\n]*\n(.*?)(?=^## |\Z)", text)
+    rows = [r for r in (block.group(1) if block else "").splitlines() if r.lstrip().startswith("|")]
+    return [r for r in rows[2:] if re.sub(r"[|\s<>…—-]", "", r)]  # без шапки и пустых строк шаблона
+
+
+def load(project):
+    cards = []
+    for path in sorted(glob.glob(os.path.join(project, "route", "decisions", "*.md"))):
+        try:
+            with open(path, errors="ignore") as handle:
+                text = handle.read()
+        except OSError:
+            continue
+        verdict = field(text, "Вердикт").lower().replace("писать свое", "писать своё")
+        verdict = next((v for v in VERDICTS if verdict.startswith(v)), verdict)
+        covers = [c.strip(" `") for c in re.split(r"[,;]", field(text, "Покрывает")) if c.strip(" `—-")]
+        card = {"file": os.path.relpath(path, project), "job": field(text, "Работа"),
+                "verdict": verdict, "covers": covers, "checked": field(text, "Проверено")[:10],
+                "removes": field(text, "Убираем"), "text": text}
+        card["problems"] = problems(card)
+        cards.append(card)
+    return cards
+
+
+def problems(card):
+    found, text = [], card["text"]
+    if card["verdict"] not in VERDICTS:
+        found.append("вердикт должен быть одним из: " + ", ".join(VERDICTS))
+    if not card["covers"]:
+        found.append("пустая строка «Покрывает»")
+    if card["verdict"] == "по слову пользователя":
+        if len(field(text, "Слова пользователя")) < 5:
+            found.append("нет строки «Слова пользователя» с его словами")
+        return found
+    try:
+        datetime.date.fromisoformat(card["checked"])
+    except ValueError:
+        found.append("нет даты «Проверено» вида ГГГГ-ММ-ДД")
+    if len(set(re.findall(r"https?://[^\s)|>\]]+", text))) < 2:
+        found.append("меньше двух ссылок на источники")
+    if len(table_rows(text, "Что смотрел")) < 2:
+        found.append("в таблице «Что смотрел» меньше двух вариантов")
+    if card["verdict"] != "не решена" and not table_rows(text, "Чужие грабли"):
+        found.append("таблица «Чужие грабли» пуста: на чём обожглись другие")
+    if card["verdict"] == "не решена" and not any(u in field(text, "Почему не решена").lower() for u in UNSOLVED):
+        found.append("«Почему не решена» — одно из: " + ", ".join(UNSOLVED))
+    if not card["removes"]:
+        found.append("нет строки «Убираем» (что удаляется из проекта; если ничего — «ничего»)")
+    return found
+
+
+def covered(cards, key=None, path=None):
+    """Покрыта ли зависимость (eco:имя) или файл годной карточкой."""
+    for card in cards:
+        if card["problems"]:
+            continue
+        for item in card["covers"]:
+            if key and item.lower() == key.lower():
+                return True
+            if path and ":" not in item and (fnmatch.fnmatch(path, item) or path == item
+                                             or path.startswith(item.rstrip("/") + "/")):
+                return True
+    return False
+
+
+def is_big_new_part(rel_path, content):
+    """Новый файл с кодом, достаточно большой, чтобы считаться отдельной частью системы."""
+    if os.path.splitext(rel_path)[1].lower() not in CODE or NOT_OURS.search(rel_path):
+        return False
+    return content.count("\n") + 1 >= BIG_FILE
+
+
+def uncovered(project, cards=None):
+    """Зависимости и большие файлы с кодом, на которые нет годной карточки."""
+    cards = load(project) if cards is None else cards
+    deps = [f"{d['eco']}:{d['name']}" for d in manifests.project_deps(project)
+            if not covered(cards, key=f"{d['eco']}:{d['name']}")]
+    files = []
+    for folder, dirs, names in os.walk(project):
+        dirs[:] = [d for d in dirs if d not in manifests.SKIP_DIRS]
+        for name in names:
+            rel = os.path.relpath(os.path.join(folder, name), project)
+            try:
+                with open(os.path.join(folder, name), errors="ignore") as handle:
+                    content = handle.read(400000)
+            except OSError:
+                continue
+            if is_big_new_part(rel, content) and not covered(cards, path=rel):
+                files.append(rel)
+    return deps, sorted(files)
+
+
+def main():
+    if len(sys.argv) < 3 or sys.argv[1] not in ("list", "check"):
+        print(__doc__)
+        return 1
+    project = os.path.realpath(os.path.expanduser(sys.argv[2]))
+    cards = load(project)
+    for card in cards:
+        state = "годна" if not card["problems"] else "НЕ ГОДНА"
+        print(f"[{state}] {card['file']} — {card['job'] or '?'} → {card['verdict'] or '?'}"
+              f" · покрывает: {', '.join(card['covers']) or '—'}")
+        for problem in card["problems"]:
+            print(f"         {problem}")
+    if not cards:
+        print("Карточек решений нет.")
+    if sys.argv[1] == "check":
+        deps, files = uncovered(project, cards)
+        own = sum(1 for c in cards if c["verdict"] == "писать своё")
+        word = sum(1 for c in cards if c["verdict"] == "по слову пользователя")
+        print(f"\nКарточек: {len(cards)}, из них «писать своё»: {own}, «по слову пользователя»: {word}")
+        print(f"Зависимостей без карточки: {len(deps)}" + (": " + ", ".join(deps[:12]) if deps else ""))
+        print(f"Больших файлов с кодом без карточки: {len(files)}" + (": " + ", ".join(files[:12]) if files else ""))
+        return 1 if deps or files or any(c["problems"] for c in cards) else 0
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

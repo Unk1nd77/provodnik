@@ -1,5 +1,5 @@
 {
-  "description": "Проводник: два коротких хука. В начале сессии — где оболочка и где остановилась работа. В конце хода — проверка измеримых законов в папке с ROUTE.md.",
+  "description": "Проводник: три коротких хука. В начале сессии — где оболочка и где остановилась работа. Перед записью файла и командой — ворота: новая зависимость или новая крупная часть кода только с карточкой решения. В конце хода — проверка измеримых законов. Все три работают только в папке с ROUTE.md (первый ещё сообщает, где оболочка).",
   "hooks": {
     "SessionStart": [
       {
@@ -18,6 +18,18 @@
           {
             "type": "command",
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/hooks/stop_check.py\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Write|Edit|MultiEdit|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/hooks/gate.py\"",
             "timeout": 10
           }
         ]
