@@ -1,0 +1,111 @@
+{
+ "rows": [
+  {
+   "id": "jwt-python",
+   "job": "Подписывать и проверять токены входа в Python-сервисе",
+   "now": [
+    "pypi:pyjwt"
+   ],
+   "was": [
+    "pypi:python-jose"
+   ],
+   "why": "python-jose подолгу не закрывает уязвимости; учебник FastAPI перешёл на PyJWT",
+   "not_when": "Нужны JWE/JWK целиком — тогда смотреть joserfc/authlib (не проверено)",
+   "checked": "2026-11-13",
+   "sources": [
+    "https://fastapi.tiangolo.com/tutorial/security/oauth2-jwt/",
+    "https://www.github.com/mealie-recipes/mealie/pull/3521"
+   ]
+  },
+  {
+   "id": "llm-agent-loop-python",
+   "job": "Цикл ИИ-агента в Python: вызовы модели с инструментами, лимиты ходов, проверка ответа по схеме с повтором",
+   "now": [
+    "pypi:pydantic-ai-slim",
+    "pypi:pydantic-ai"
+   ],
+   "was": [
+    "свой цикл на httpx с ручным разбором JSON"
+   ],
+   "why": "Готовый цикл даёт лимиты запросов и вызовов инструментов, повторы и трассировку без своего кода",
+   "not_when": "Один вызов модели без инструментов — хватит response_format json_schema у провайдера. Сравнение с другими готовыми циклами (LangGraph и прочие) не проводилось",
+   "checked": "2026-11-13",
+   "sources": [
+    "https://pydantic.dev/docs/ai/core-concepts/agent/",
+    "https://pydantic.dev/docs/ai/core-concepts/output/",
+    "https://openrouter.ai/docs/features/structured-outputs"
+   ]
+  },
+  {
+   "id": "llm-tracing-small",
+   "job": "Видеть, что делал ИИ-агент: запросы, ответы, вызовы инструментов, токены — на малом проекте",
+   "now": [
+    "pypi:logfire",
+    "OpenTelemetry"
+   ],
+   "was": [
+    "логи в stdout"
+   ],
+   "why": "Бесплатный облачный тариф покрывает малый проект; свой сервер Langfuse требует Postgres, ClickHouse, Redis и S3",
+   "not_when": "Данные нельзя отдавать наружу — тогда свой сервер Langfuse. Бесплатный тариф облачного Langfuse не проверен",
+   "checked": "2026-11-13",
+   "sources": [
+    "https://pydantic.dev/pricing",
+    "https://langfuse.com/self-hosting"
+   ]
+  },
+  {
+   "id": "password-hash-python",
+   "job": "Хранить пароли пользователей в Python-сервисе",
+   "now": [
+    "pypi:pwdlib",
+    "pypi:bcrypt"
+   ],
+   "was": [
+    "pypi:passlib"
+   ],
+   "why": "passlib без выпусков с октября 2020; учебник FastAPI рекомендует pwdlib с Argon2, passlib — только для старых хешей",
+   "not_when": "bcrypt напрямую уже стоит и работает — менять не обязательно",
+   "checked": "2026-11-13",
+   "sources": [
+    "https://fastapi.tiangolo.com/tutorial/security/oauth2-jwt/",
+    "https://pypi.org/project/passlib/"
+   ]
+  },
+  {
+   "id": "recipe-html-parse",
+   "job": "Достать рецепт (состав, шаги) из HTML страницы кулинарного сайта",
+   "now": [
+    "pypi:recipe-scrapers"
+   ],
+   "was": [
+    "свои регулярные выражения по HTML"
+   ],
+   "why": "Сотни сайтов и разбор schema.org из коробки; регулярки по CSS-классам ломаются при смене вёрстки",
+   "not_when": "Сайта нет в списке и режим для незнакомых сайтов на нём не сработал — проверить пробой на сохранённой странице",
+   "checked": "2026-11-13",
+   "sources": [
+    "https://github.com/hhursev/recipe-scrapers",
+    "https://docs.recipe-scrapers.com/getting-started/supported-sites/"
+   ]
+  },
+  {
+   "id": "task-queue-async-python-small",
+   "job": "Фоновые задачи в асинхронном Python-сервисе на малом масштабе, когда уже есть Postgres",
+   "now": [
+    "pypi:procrastinate"
+   ],
+   "was": [
+    "pypi:arq"
+   ],
+   "why": "arq с октября 2025 только на поддержке; Procrastinate хранит очередь в уже имеющемся Postgres, отдельный брокер не нужен. Celery жив, но не асинхронный и требует брокер",
+   "not_when": "Postgres нет, либо нужен большой парк воркеров; Celery уже стоит и не мешает — не трогать",
+   "checked": "2026-11-13",
+   "sources": [
+    "https://encore.dev/articles/celery-alternatives",
+    "https://github.com/python-arq/arq/issues/510",
+    "https://procrastinate.readthedocs.io/en/stable/"
+   ]
+  }
+ ]
+}
