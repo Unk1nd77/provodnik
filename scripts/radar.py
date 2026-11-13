@@ -5,6 +5,8 @@
   radar.py pull [--days 30] [источник ...]   # собрать всё из списка (или названные источники)
   radar.py digest [--days 30]          # сложить собранное в файлы для чтения моделью
   radar.py topics                      # свести темы, найденные моделью: кто о чём говорит
+  radar.py keep                        # переложить найденные темы в постоянный запас
+  radar.py match <слово> [слово ...]   # что в запасе есть по этой работе (слова на русском и английском)
 
 Источники (etalon/sources.json), запись вида «вид:имя»:
   tg:<канал>      открытый телеграм-канал, веб-страница t.me/s/<канал>
@@ -271,6 +273,55 @@ def main():
             where = ", ".join(sorted({r.get("source", "") for r in rows}))[:90]
             print(f"{key:30} видов {kinds} · источников {sources} · упоминаний {count} · "
                   f"{'/'.join(k for k, _ in trend)}\n    {rows[0].get('claim', '')[:150]}\n    [{where}]")
+    elif mode == "keep":
+        store = os.path.join(DATA, "store.jsonl")
+        known = {}
+        if os.path.exists(store):
+            with open(store) as handle:
+                for line in handle:
+                    row = json.loads(line)
+                    known[(row.get("source"), str(row.get("id")), row.get("key"))] = row
+        dates = {(r["source"], str(r["id"])): r["date"] for r in stored()}
+        before = len(known)
+        for name in sorted(os.listdir(DATA)):
+            if name.startswith("topics-") and name.endswith(".json"):
+                with open(os.path.join(DATA, name)) as handle:
+                    for row in json.load(handle):
+                        row["key"] = str(row.get("key", "")).lower().strip()
+                        row["date"] = dates.get((row.get("source"), str(row.get("id"))), NOW.date().isoformat())
+                        row.setdefault("seen", NOW.date().isoformat())
+                        known.setdefault((row.get("source"), str(row.get("id")), row["key"]), row)
+        with open(store, "w") as handle:
+            for row in known.values():
+                handle.write(json.dumps(row, ensure_ascii=False) + "\n")
+        print(f"В запасе тем: {len(known)} (новых {len(known) - before}). Файл: {store}")
+    elif mode == "match":
+        words = [w.lower() for w in args[1:] if not w.startswith("--")]
+        store = os.path.join(DATA, "store.jsonl")
+        rows = [json.loads(line) for line in open(store)] if os.path.exists(store) else []
+        weight = collections.Counter()
+        for row in rows:
+            weight[row["key"]] += 1
+        hits = collections.defaultdict(list)
+        for row in rows:
+            text = " ".join(str(row.get(k, "")) for k in ("key", "name", "claim")).lower()
+            score = sum(1 for w in words if w in text)
+            if score:
+                hits[row["key"]].append((score, row))
+        ranked = sorted(hits.items(), key=lambda kv: (-max(s for s, _ in kv[1]), -len(kv[1])))
+        if not ranked:
+            print("В запасе Радара по этим словам ничего нет. Это не значит, что нового нет: запас — "
+                  "только то, что собрано.")
+        for key, found in ranked[:8]:
+            kinds = {r["source"].split(":")[0] for _, r in found if r.get("source")}
+            mark = "названо с разных сторон" if len(kinds) > 1 else (
+                "один источник — НЕ ПРОВЕРЕНО" if weight[key] == 1 else "один вид источников — не проверено")
+            print(f"{key}  [{mark}; упоминаний в запасе {weight[key]}]")
+            for _, row in sorted(found, key=lambda x: -x[0])[:2]:
+                print(f"    {row.get('date', '?')} · {row.get('source')} · {row.get('kind')}: {row.get('claim', '')[:220]}")
+        if ranked:
+            print("\nЭто сигналы, а не факты. По умолчанию в работу не идут: предлагаются пользователю как "
+                  "вариант «новое, не проверено» рядом с проверенным.")
     else:
         print(__doc__)
         return 1
