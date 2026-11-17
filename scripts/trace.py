@@ -90,10 +90,13 @@ def prices(cfg):
         os.makedirs(HOME, exist_ok=True)
         json.dump(table, open(path, "w"))
         return table
-    try:
-        return json.load(open(path))
-    except (OSError, ValueError):
-        return {}
+    for fallback in (path, os.path.join(ROOT, "etalon", "prices.json")):  # старый кэш, затем снимок из оболочки
+        try:
+            data = json.load(open(fallback))
+            return data.get("models", data)
+        except (OSError, ValueError):
+            continue
+    return {}
 
 
 # ---------- разбор записи разговора ----------
@@ -201,17 +204,15 @@ def project_of(turns):
     votes = collections.Counter()
     for turn in turns:
         for tool in turn["tools"]:
-            target = tool["input"].get("file_path") or ""
-            if not target:
-                found = re.search(r"(?:cd|-C)\s+(~?/[^\s;&|\"']+)", str(tool["input"].get("command", "")))
-                target = os.path.expanduser(found.group(1)) + "/x" if found else ""
-            folder = os.path.dirname(target)
+            if tool["name"] not in ("Write", "Edit", "MultiEdit", "NotebookEdit"):
+                continue  # читать чужой проект — не значит в нём работать
+            folder = os.path.dirname(tool["input"].get("file_path") or "")
             while folder and folder != "/":
                 if os.path.exists(os.path.join(folder, "ROUTE.md")):
                     votes[folder] += 1
                     break
                 folder = os.path.dirname(folder)
-    if votes:
+    if votes and votes.most_common(1)[0][1] >= 3:
         return votes.most_common(1)[0][0]
     cwd = next((t["cwd"] for t in turns if t.get("cwd")), "")
     return cwd if cwd and os.path.exists(os.path.join(cwd, "ROUTE.md")) else ""
@@ -250,7 +251,11 @@ def counts(path, table=None):
                 c["ошибки инструментов"] += tool["error"]
                 if tool["name"] in WEB and "scout" in kind:
                     web[-1] += 1
-                for url in FETCH.findall(str(tool["input"].get("command", ""))):
+                command = str(tool["input"].get("command", ""))
+                if ROOT + "/scripts/" in command or "provodnik/scripts/" in command:  # инструменты самой оболочки
+                    c["скрипты оболочки: с ошибкой"] += tool["error"]
+                    c["скрипты оболочки: дольше 30 с"] += (stamp(tool["end"]) - stamp(tool["start"])).total_seconds() > 30
+                for url in FETCH.findall(command):
                     fetched[url.rstrip("/.")] += 1
                 if tool["output"] is not None and SECRET.search(
                         tool["output"] if isinstance(tool["output"], str) else json.dumps(tool["output"])):
@@ -260,7 +265,8 @@ def counts(path, table=None):
     out.update({"ходов": len(turns), "субагентов": len(subs), "разведчиков": scouts,
                 "повторные скачивания": sum(n - 1 for n in fetched.values() if n > 1),
                 "ключи в выводе": leaked})
-    for key in ("ответы не по-русски", "ошибки инструментов", "цена"):
+    for key in ("ответы не по-русски", "ошибки инструментов", "цена", "скрипты оболочки: с ошибкой",
+                "скрипты оболочки: дольше 30 с"):
         out.setdefault(key, 0)
     if web:  # худший разведчик: сколько раз он сходил в сеть
         out["разведчик: меньше всего страниц и поисков"] = min(web)
@@ -450,7 +456,10 @@ def tasks(cfg, path):
             "задача": task["task"], "режим": task.get("mode")}, "expectedOutput": task.get("done"),
             "metadata": {"заметка": task.get("note")}})
         for played in task.get("runs", []):
-            first = uid(os.path.expanduser(played["file"]), "1")
+            source = os.path.expanduser(played["file"])
+            first = uid(source, "1")
+            turns = parse(source)
+            played.setdefault("shell", "оболочка " + (shell_commit(turns[0]["start"]) if turns else "?"))
             got = call(cfg, "POST", "dataset-run-items", {"runName": played["shell"], "datasetItemId": task["id"],
                                                           "traceId": first, "metadata": {"run": played.get("run")}})
             print(f"{task['id']} <- {played['shell']}: {'привязан' if got else 'не привязан'}")
