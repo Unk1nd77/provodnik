@@ -339,7 +339,8 @@ def send_turns(sender, path, turns, session, run, agent=None, first=1):
         name = (f"агент {agent}" if agent else "ход") + f" {turn['n']}"
         common = {"langfuse.trace.name": name, "langfuse.session.id": session,
                   "langfuse.trace.tags": [run] + (["субагент"] if agent else []),
-                  "langfuse.trace.metadata.run": run, "langfuse.release": shell_commit(turn["start"])}
+                  "langfuse.trace.metadata.run": run, "langfuse.release": shell_commit(turn["start"]),
+                  "langfuse.version": shell_commit(turn["start"])}
         sender.span(trace, root, None, name, turn["start"], turn["end"], {
             **common, "langfuse.observation.input": cut(turn["prompt"]) if turn["prompt"] else None,
             "langfuse.observation.output": cut(turn["said"]) if turn["said"] else None,
