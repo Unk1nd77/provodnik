@@ -34,6 +34,11 @@ def load():
         return []
 
 
+def many(value):
+    """Поле «чем делают» бывает списком пакетов или одной фразой — дальше везде список."""
+    return [value] if isinstance(value, str) else list(value or [])
+
+
 def age_days(row):
     try:
         return (datetime.date.today() - datetime.date.fromisoformat(row.get("checked", ""))).days
@@ -61,9 +66,9 @@ def problems(row):
 def show(row):
     old = age_days(row) > STALE_DAYS
     print(f"{row['id']}  —  {row['job']}" + ("   [НЕ ПРОВЕРЕНО: старше 90 дней]" if old else ""))
-    print(f"    сегодня: {', '.join(row['now'])}")
+    print(f"    сегодня: {', '.join(many(row['now']))}")
     if row.get("was"):
-        print(f"    раньше:  {', '.join(row['was'])}")
+        print(f"    раньше:  {', '.join(many(row['was']))}")
     print(f"    почему:  {row['why']}")
     if row.get("not_when"):
         print(f"    не нужно, когда: {row['not_when']}")
@@ -81,7 +86,8 @@ def main():
             show(row)
         print(f"\nСтрок: {len(picked)} из {len(rows)}. Нет нужной работы — её ищет разведчик и дописывает.")
     elif mode == "find" and len(args) > 1:
-        hits = [(k, r) for r in rows for k in ("now", "was") if args[1] in r.get(k, [])]
+        hits = [(k, r) for r in rows for k in ("now", "was")
+                if args[1] in many(r.get(k)) or any(args[1].split(":")[-1] in text.split() for text in many(r.get(k)))]
         for kind, row in hits:
             print("НЫНЕШНИЙ СТАНДАРТ" if kind == "now" else "УЖЕ ЗАМЕНЁН")
             show(row)
