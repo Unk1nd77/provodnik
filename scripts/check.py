@@ -23,6 +23,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from rules import BAD_COMMIT, LIMITS  # noqa: E402  (один источник пределов)
 import decisions  # noqa: E402
+import rules as rules_mod  # noqa: E402
 
 
 def read(path):
@@ -180,6 +181,12 @@ def main():
         add(8, "Рабочая папка чистая", git(project, "status", "--porcelain") == "")
     add(8, ".gitignore есть", os.path.exists(os.path.join(project, ".gitignore")))
     add(8, "Журнал ведётся", "## Журнал" in route)
+
+    # Закон 5 — переходы шагов: «готово» только после записанной проверки
+    moves = rules_mod.gate_checks(project)
+    needed = sum(len(step["need"]) for step in rules_mod.steps_table(project))
+    add(5, "Шаги закрыты после проверки, без лишних возвратов", (not moves) if needed else None,
+        "; ".join(moves)[:200] if moves else (f"проверок назначено: {needed}" if needed else "колонки «Проверка» нет"))
 
     # Закон 9 — разбор
     add(9, "Раздел «Разборы» заполнен", bool(re.search(r"## Разборы\s+\S", route)))

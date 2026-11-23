@@ -310,6 +310,12 @@ def counts(path, table=None):
                 if tool["output"] is not None and SECRET.search(
                         tool["output"] if isinstance(tool["output"], str) else json.dumps(tool["output"])):
                     leaked += 1
+    accepted = sum(1 for turn in turns if ACCEPT[0][1].search(turn["prompt"] or ""))
+    accepted += sum(1 for turn in turns for tool in turn["tools"]  # приёмка кнопкой приходит ответом на вопрос
+                    if tool["name"] == "AskUserQuestion" and re.search(r"=\s*\"?(веха принята|утверждаю)", str(tool["output"]), re.I))
+    checkers = sorted({f"{kind.split(':')[-1]}: {answer['model']}" for kind, part in everything
+                       if any(word in kind for word in ("review", "audit", "critic", "observer"))
+                       for turn in part for answer in turn["answers"] if answer["model"]})
     scouts = sum(1 for kind, _ in subs if "scout" in kind)
     out = {k: (round(v, 2) if k == "цена" else round(v)) for k, v in c.items()}
     out.update({"ходов": len(turns), "субагентов": len(subs), "разведчиков": scouts,
@@ -318,6 +324,9 @@ def counts(path, table=None):
     for key in ("ответы не по-русски", "ошибки инструментов", "цена", "скрипты оболочки: с ошибкой",
                 "скрипты оболочки: дольше 30 с"):
         out.setdefault(key, 0)
+    out["принято вех в этом разговоре"] = accepted  # больше одной — следующую веху начали не в новом разговоре
+    if checkers:
+        out["модели проверяющих"] = checkers
     if unpriced:  # цена без этих моделей — нижняя граница, а не итог
         out["цена не посчитана для моделей"] = sorted(unpriced)
     if BROKEN.get(path):

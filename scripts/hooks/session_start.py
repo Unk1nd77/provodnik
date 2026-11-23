@@ -69,6 +69,20 @@ def main():
             "не предлагай и не включай.",
         ]
 
+    try:  # общий список «ждёт человека»: проект запоминается, открытое называется
+        known = rules.projects()
+        if rules.route_info(project) is not None and os.path.realpath(project) not in known:
+            known.add(os.path.realpath(project))
+            rules.projects(save=known)
+        waits = {p: rules.waiting(p) for p in known}
+        total = sum(len(v) for v in waits.values() if v)
+        if total:
+            names = ", ".join(sorted(os.path.basename(p) for p, v in waits.items() if v)[:5])
+            lines += ["", f"Ждёт слова пользователя: {total} (проекты: {names}). Полный список: "
+                          f"python3 {os.path.join(ROOT, 'scripts', 'steps.py')} need. Если он спрашивает, что от него нужно, — покажи."]
+    except Exception:  # noqa: BLE001
+        pass
+
     try:  # хуки, упавшие за сутки, не должны выглядеть как «нарушений нет»
         sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
         import journal

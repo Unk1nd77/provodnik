@@ -4,6 +4,7 @@
 Модуль ничего не меняет на диске и никуда не ходит по сети.
 """
 import glob
+import json
 import os
 import re
 import subprocess
@@ -11,6 +12,9 @@ import subprocess
 LIMITS = {"light_doc": 6000, "full_doc": 10000, "route": 10000}
 BAD_COMMIT = re.compile(r"\b(wip|temp|fixup)\b|черновик|ещё правк|еще правк", re.I)
 OPEN = ("в работе", "ждёт")
+CHECKS = ("ревью", "аудит", "наблюдатель")   # что может требовать колонка «Проверка» у шага
+MAX_RETURNS = 3                                # столько возвратов подряд — и дальше решает человек
+STATE = os.path.expanduser("~/.claude/provodnik")
 
 
 def read(path):
@@ -102,6 +106,12 @@ def quick_checks(project, only_fixable=False):
         if size > limit:
             found.append(f"{name} — {size} знаков при пределе {limit}: "
                          "оставить решения, убрать рассуждения (закон 2)")
+    route = read(os.path.join(project, "ROUTE.md"))
+    new_style = "Порог цены разговора" in route or any(step["need"] for step in steps_table(project))
+    if new_style and not line_after(route, "Хорошо, когда"):
+        found.append("в ROUTE.md нет строки «Хорошо, когда»: кто этим пользуется и по чему человек поймёт, "
+                     "что результат хороший, а не просто работает (закон 5)")
+    found += gate_checks(project)
     depth = "-1" if only_fixable else "-20"
     bad = [s for s in git(project, "log", depth, "--format=%s").splitlines() if BAD_COMMIT.search(s)]
     if bad:
@@ -112,3 +122,99 @@ def quick_checks(project, only_fixable=False):
     if secrets:
         found.append(f"в репозитории лежит файл с секретами: {secrets[0]} (закон 8)")
     return found
+
+
+# ---------- переходы шагов ----------
+
+def steps_table(project):
+    """Строки таблиц шагов из ROUTE.md: номер, название, кто, статус, требуемые проверки."""
+    out, head = [], None
+    for row in read(os.path.join(project, "ROUTE.md")).splitlines():
+        if not row.lstrip().startswith("|"):
+            head = None
+            continue
+        cells = [c.strip() for c in row.strip().strip("|").split("|")]
+        if "Статус" in cells and cells[0] in ("№", "#"):
+            head = {name: i for i, name in enumerate(cells)}
+            continue
+        if head is None or set(cells[0]) <= set("-: ") or len(cells) < len(head):
+            continue
+        need = cells[head["Проверка"]].lower() if "Проверка" in head else ""
+        out.append({"id": cells[0], "name": cells[1] if len(cells) > 1 else "",
+                    "who": cells[head["Кто"]] if "Кто" in head else "",
+                    "status": cells[head["Статус"]],
+                    "need": [k for k in CHECKS if k in need]})
+    return out
+
+
+def gates(project):
+    """Записанные проверки шагов. Файла нет — пусто; файл битый — ошибка, а не «проверок не было»."""
+    path = os.path.join(project, "route", "gates.json")
+    if not os.path.exists(path):
+        return {}
+    try:
+        with open(path) as handle:
+            data = json.load(handle)
+    except ValueError as error:
+        raise ValueError(f"route/gates.json не читается ({error}) — восстанови файл из гита") from error
+    return data if isinstance(data, dict) else {}
+
+
+def returns_in_a_row(history):
+    count = 0
+    for row in reversed(history):
+        if row.get("result") != "return":
+            break
+        count += 1
+    return count
+
+
+def gate_checks(project):
+    """Шаг «готово» без записанной проверки; проверка, вернувшая работу MAX_RETURNS раз подряд."""
+    try:
+        done = gates(project).get("steps", {})
+    except (OSError, ValueError):
+        return ["route/gates.json не читается — записи о проверках шагов потеряны, восстанови файл из гита"]
+    found = []
+    for step in steps_table(project):
+        for kind in step["need"]:
+            history = done.get(step["id"], {}).get(kind, [])
+            if returns_in_a_row(history) >= MAX_RETURNS:
+                found.append(f"шаг {step['id']}: {kind} вернуло работу {MAX_RETURNS} раза подряд — не чини дальше, "
+                             "вынеси человеку с вариантами (steps.py)")
+            elif step["status"].lower().startswith("готово") and not (history and history[-1].get("result") == "pass"):
+                found.append(f"шаг {step['id']} отмечен «готово», но {kind} не пройдено: проведи и запиши "
+                             f"`steps.py pass <проект> {step['id']} {kind} …` или верни статус «в работе»")
+    return found
+
+
+# ---------- что ждёт человека ----------
+
+def projects(save=None):
+    """Проекты, в которых работал Проводник (их запоминает хук начала сессии)."""
+    path = os.path.join(STATE, "projects.json")
+    if save is not None:
+        os.makedirs(STATE, exist_ok=True)
+        with open(path, "w") as handle:
+            json.dump(sorted(save), handle, ensure_ascii=False, indent=1)
+        return set(save)
+    try:
+        with open(path) as handle:
+            return {p for p in json.load(handle) if isinstance(p, str)}
+    except (OSError, ValueError):
+        return set()
+
+
+def waiting(project):
+    """Что в проекте ждёт человека. None — проекта больше нет."""
+    route = read(os.path.join(project, "ROUTE.md"))
+    if not route:
+        return None
+    out = [re.sub(r"^- \[ \]\s*", "", line.strip()) for line in section(route, "Понадобится от тебя").splitlines()
+           if line.strip().startswith("- [ ]") and "<" not in line]
+    for step in steps_table(project):
+        status = step["status"].lower()
+        if "ждёт приёмки" in status or "need me" in status or "нужен ты" in status:
+            out.append(f"шаг {step['id']} «{step['name'][:60]}» ждёт твоей приёмки")
+    out += [p for p in gate_checks(project) if "вынеси человеку" in p]
+    return out
