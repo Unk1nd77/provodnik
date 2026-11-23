@@ -1,6 +1,58 @@
 {
  "rows": [
   {
+   "id": "bigquery-free-limits",
+   "job": "цена и бесплатный предел BigQuery",
+   "now": "запросы $6,25/ТиБ, 1 ТиБ в месяц бесплатно; хранение ≈$0,023/ГиБ-мес, 10 ГиБ бесплатно; песочница: 60 дней, без DML",
+   "was": "—",
+   "why": "страницы Google 2026-11-17",
+   "not_when": "данных мало и запросов меньше терабайта в месяц",
+   "checked": "2026-11-17",
+   "sources": [
+    "https://cloud.google.com/bigquery/pricing",
+    "https://docs.cloud.google.com/bigquery/docs/sandbox"
+   ]
+  },
+  {
+   "id": "embed-local-ru",
+   "job": "локальные эмбеддинги для русского и английского на Apple Silicon",
+   "now": "bge-m3 через sentence-transformers 6.3.0 на mps fp32: 51,6 текста/с (M2, 8 ГБ); fastembed не ставится на 3.15",
+   "was": "fastembed/onnxruntime",
+   "why": "проба 2026-11-17; ruMTEB bge-m3 61,58, mE5-large 61,41",
+   "not_when": "длинные тексты или другой чип: перемерить",
+   "checked": "2026-11-17",
+   "sources": [
+    "https://huggingface.co/BAAI/bge-m3",
+    "https://arxiv.org/html/2408.12503v1"
+   ]
+  },
+  {
+   "id": "gdelt-russian-coverage",
+   "job": "брать русские СМИ из GDELT",
+   "now": "не годится: в 5 файлах GKG 0 доменов .ru; для английской ленты — файлы gdeltv2 каждые 15 минут",
+   "was": "BigQuery и DOC API",
+   "why": "пробы 2026-11-17",
+   "not_when": "нужна только английская лента",
+   "checked": "2026-11-17",
+   "sources": [
+    "https://gdeltproject.org/data.html",
+    "https://data.gdeltproject.org/gdeltv2/lastupdate.txt"
+   ]
+  },
+  {
+   "id": "haiku-captions",
+   "job": "короткие подписи на ИИ раз в час",
+   "now": "claude-haiku-5-5: $0,10/$0,50 за млн токенов (до 100 тыс. в запросе), пакетный режим вдвое дешевле",
+   "was": "Haiku 4.5 ($1/$5)",
+   "why": "страницы Anthropic 2026-11-17",
+   "not_when": "запрос длиннее 100 тыс. токенов",
+   "checked": "2026-11-17",
+   "sources": [
+    "https://platform.claude.com/docs/en/about-claude/models/overview",
+    "https://platform.claude.com/docs/en/about-claude/pricing"
+   ]
+  },
+  {
    "id": "jwt-python",
    "job": "Подписывать и проверять токены входа в Python-сервисе",
    "now": [
@@ -73,6 +125,32 @@
    ]
   },
   {
+   "id": "py315-ml-wheels",
+   "job": "какие ML-пакеты ставятся на Python 3.15 (uv, macOS arm64)",
+   "now": "ставятся: torch 2.15.0, sentence-transformers 6.3.0, scikit-learn 1.9.1, hdbscan 0.8.44, datasketch 2.0.0, qdrant-client 1.20.0, telethon 1.45.0, feedparser 6.0.14; не ставятся: onnxruntime 1.32.0, fastembed 0.9.1, lingua 2.2.0",
+   "was": "—",
+   "why": "uv pip install и импорт 2026-11-17",
+   "not_when": "выйдет колесо cp315",
+   "checked": "2026-11-17",
+   "sources": [
+    "https://pypi.org/project/onnxruntime/",
+    "https://pypi.org/project/lingua-language-detector/"
+   ]
+  },
+  {
+   "id": "python-stt-mac",
+   "job": "слова по временам из аудио на Mac",
+   "now": "mlx-whisper 0.4.3 (2025-08-29) на Apple Silicon; faster-whisper 1.2.1 (2025-10-31) на CPU",
+   "was": "whisper-timestamped 1.15.9",
+   "why": "pypi, fresh.py 2026-11-13; источники слабые: только страницы PyPI, оба пакета давно без выпусков — перед опорой перепроверить",
+   "not_when": "не Apple Silicon",
+   "checked": "2026-11-13",
+   "sources": [
+    "https://pypi.org/project/mlx-whisper/",
+    "https://pypi.org/project/faster-whisper/"
+   ]
+  },
+  {
    "id": "recipe-html-parse",
    "job": "Достать рецепт (состав, шаги) из HTML страницы кулинарного сайта",
    "now": [
@@ -87,6 +165,45 @@
    "sources": [
     "https://github.com/hhursev/recipe-scrapers",
     "https://docs.recipe-scrapers.com/getting-started/supported-sites/"
+   ]
+  },
+  {
+   "id": "reddit-access",
+   "job": "получать посты Reddit без договора",
+   "now": "публичного пути нет: .json 403, RSS 403/429, robots Disallow /",
+   "was": "praw/asyncpraw с ключом приложения",
+   "why": "пробы 2026-11-17; сторонние статьи о закрытии доступа",
+   "not_when": "есть одобренная заявка или договор",
+   "checked": "2026-11-17",
+   "sources": [
+    "https://www.reddit.com/robots.txt",
+    "https://decrypt.co/379892"
+   ]
+  },
+  {
+   "id": "rss-ru-news",
+   "job": "читать ленты новостей на русском",
+   "now": "feedparser 6.0.14 на Python 3.15; Google News RSS (429 после ~7 запросов подряд, ссылки зашифрованы), Пикабу xmlfeeds.php?cmd=popular, у Дзена ленты нет",
+   "was": "—",
+   "why": "пробы 2026-11-17",
+   "not_when": "нужен прямой адрес статьи из Google News",
+   "checked": "2026-11-17",
+   "sources": [
+    "https://pypi.org/project/feedparser/",
+    "https://news.google.com/rss?hl=ru&gl=RU&ceid=RU:ru"
+   ]
+  },
+  {
+   "id": "ru-name-normalization",
+   "job": "нормализация русских фамилий для склейки",
+   "now": "словарь алиасов + pymorphy3 как подсказка",
+   "was": "доверять лемме",
+   "why": "pymorphy3 2.0.6 ломает фамилии (Навального→навальный), natasha без выпусков с 2023",
+   "not_when": "нужна только лемма обычных слов",
+   "checked": "2026-11-17",
+   "sources": [
+    "https://pypi.org/project/pymorphy3/",
+    "https://deeppavlov.readthedocs.io/en/0.12.0/_modules/deeppavlov/models/morpho_tagger/lemmatizer.html"
    ]
   },
   {
@@ -105,6 +222,71 @@
     "https://encore.dev/articles/celery-alternatives",
     "https://github.com/python-arq/arq/issues/510",
     "https://procrastinate.readthedocs.io/en/stable/"
+   ]
+  },
+  {
+   "id": "tg-public-preview",
+   "job": "читать публичный Telegram-канал без входа",
+   "now": "свой разбор t.me/s/<handle> (selectolax)",
+   "was": "Telethon с входом",
+   "why": "просмотры есть везде, реакции у части каналов, счётчика пересылок нет; готовые парсеры малоподдержаны",
+   "not_when": "нужны пересылки, комментарии, закрытые каналы",
+   "checked": "2026-11-17",
+   "sources": [
+    "https://t.me/s/durov",
+    "https://github.com/aIligat0r/tpm"
+   ]
+  },
+  {
+   "id": "tiktok-instagram-access",
+   "job": "законно получить публичные цифры TikTok и Instagram",
+   "now": "oEmbed без метрик; Research API TikTok только учреждениям; правила обоих запрещают автоматический сбор",
+   "was": "скрейпинг",
+   "why": "страницы правил 2026-11-17",
+   "not_when": "есть разрешение платформы",
+   "checked": "2026-11-17",
+   "sources": [
+    "https://developers.tiktok.com/products/research-api/",
+    "https://developers.facebook.com/docs/development/terms-and-policies/automated-data-collection/"
+   ]
+  },
+  {
+   "id": "vector-window-72h",
+   "job": "онлайн-поиск ближайших за 72 часа на ноутбуке",
+   "now": "матрица numpy в памяти; qdrant-client local предупреждает при >20 000 точек",
+   "was": "Qdrant local, sqlite-vec",
+   "why": "исходник qdrant-client 1.20.0; расчёт размера",
+   "not_when": "окно растёт на порядок или нужен общий доступ: тогда сервер",
+   "checked": "2026-11-17",
+   "sources": [
+    "https://github.com/qdrant/qdrant-client",
+    "https://github.com/asg017/sqlite-vec"
+   ]
+  },
+  {
+   "id": "vk-wall-search",
+   "job": "читать стены сообществ ВК и поиск новостей со счётчиками",
+   "now": "dev.vk.ru wall.get и newsfeed.search с сервисным ключом приложения; лимит 10 000 вызовов/мес без подтверждения бизнес-профиля с 2026-09-07",
+   "was": "vk-api и vkbottle как обёртки",
+   "why": "оба метода принимают сервисный ключ; библиотеки лишний слой",
+   "not_when": "нужно больше 13 вызовов в час без подтверждения бизнес-профиля",
+   "checked": "2026-11-17",
+   "sources": [
+    "https://dev.vk.ru/en/method/wall.get",
+    "https://dev.vk.ru/en/api/overview"
+   ]
+  },
+  {
+   "id": "yt-public-metrics",
+   "job": "свежие ролики YouTube-канала и публичные числа без бана IP",
+   "now": "RSS канала (точные просмотры 15 последних, ссылка /shorts/) + YouTube Data API по ключу для старых роликов и лайков",
+   "was": "парсинг страниц канала (yt-dlp по ролику)",
+   "why": "RSS даёт точные просмотры одним запросом на канал; flat-playlist округляет до 2 знаков (проба 2026-11-17)",
+   "not_when": "нужны лайки и комментарии сотен роликов в час без ключа",
+   "checked": "2026-11-17",
+   "sources": [
+    "https://developers.google.com/youtube/v3/determine_quota_cost",
+    "https://github.com/yt-dlp/yt-dlp/issues/13831"
    ]
   }
  ]
