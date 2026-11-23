@@ -122,4 +122,9 @@ if __name__ == "__main__":
     try:
         main()
     except Exception:  # хук никогда не должен ломать работу
-        pass
+        try:
+            sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+            import journal
+            journal.crashed("gate")
+        except Exception:  # noqa: BLE001
+            pass

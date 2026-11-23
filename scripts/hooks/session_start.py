@@ -69,6 +69,17 @@ def main():
             "не предлагай и не включай.",
         ]
 
+    try:  # хуки, упавшие за сутки, не должны выглядеть как «нарушений нет»
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import journal
+        count, last = journal.recent()
+        if count:
+            lines += ["", f"Хуки Проводника за последние сутки падали {count} раз — в это время ворота и проверки "
+                          f"могли не работать. Последний сбой: {last[:200]}. Журнал: {journal.PATH}. "
+                          "Скажи об этом пользователю одной строкой, если работаешь по маршруту."]
+    except Exception:  # noqa: BLE001
+        pass
+
     print(json.dumps({"hookSpecificOutput": {
         "hookEventName": "SessionStart",
         "additionalContext": "\n".join(lines),
@@ -79,4 +90,9 @@ if __name__ == "__main__":
     try:
         main()
     except Exception:  # хук никогда не должен ломать сессию
-        pass
+        try:
+            sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+            import journal
+            journal.crashed("session_start")
+        except Exception:  # noqa: BLE001
+            pass

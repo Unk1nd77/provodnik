@@ -38,13 +38,32 @@ ACCEPT = (("принято", re.compile(r"^\s*(веха принята|утве�
 
 # ---------- настройки и сеть ----------
 
+NOTES = []    # что пошло не так по дороге: печатается в конце, чтобы сбой не выглядел успехом
+
+
+def note(text):
+    if text not in NOTES:
+        NOTES.append(text)
+
+
 def config():
+    """Настройки Langfuse. Нет файла — None (не настроен). Файл есть, но негоден — None и заметка почему."""
     path = os.path.join(HOME, "langfuse.env")
     try:
-        env = dict(line.strip().split("=", 1) for line in open(path) if "=" in line)
+        lines = open(path).read().splitlines()
     except OSError:
         return None
-    if not all(env.get(k) for k in ("LANGFUSE_BASE_URL", "LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY")):
+    env = {}
+    for line in lines:
+        line = line.strip()
+        if line.startswith("export "):
+            line = line[7:].strip()
+        if "=" in line and not line.startswith("#"):
+            key, value = line.split("=", 1)
+            env[key.strip()] = value.strip().strip("\"'")
+    missing = [k for k in ("LANGFUSE_BASE_URL", "LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY") if not env.get(k)]
+    if missing:
+        note(f"Langfuse: файл настроек {path} есть, но в нём нет {', '.join(missing)} — отправка выключена")
         return None
     pair = env["LANGFUSE_PUBLIC_KEY"] + ":" + env["LANGFUSE_SECRET_KEY"]
     return {"url": env["LANGFUSE_BASE_URL"].rstrip("/"),
@@ -52,7 +71,7 @@ def config():
 
 
 def call(cfg, method, path, body=None, timeout=30):
-    """Один запрос к Langfuse. Любая ошибка — None: наблюдение не должно ронять работу."""
+    """Один запрос к Langfuse. Сбой не роняет работу, но и не молчит: None и заметка с причиной."""
     if not cfg:
         return None
     req = urllib.request.Request(cfg["url"] + "/api/public/" + path,
@@ -62,7 +81,13 @@ def call(cfg, method, path, body=None, timeout=30):
     try:
         raw = urllib.request.urlopen(req, timeout=timeout).read()
         return json.loads(raw) if raw.strip() else {}
-    except Exception:  # noqa: BLE001
+    except Exception as error:  # noqa: BLE001
+        detail = ""
+        try:
+            detail = error.read().decode(errors="ignore")[:160]
+        except Exception:  # noqa: BLE001
+            pass
+        note(f"Langfuse не принял {method} {path.split('?')[0]}: {str(error)[:120]} {detail}".strip())
         return None
 
 
@@ -74,7 +99,7 @@ def prices(cfg):
             return json.load(open(path))
     except (OSError, ValueError):
         pass
-    table, page = {}, 1
+    table, page, whole = {}, 1, False
     while cfg:
         got = call(cfg, "GET", f"models?limit=100&page={page}")
         if not got or not got.get("data"):
@@ -84,9 +109,10 @@ def prices(cfg):
             table[model["modelName"]] = {k: (p.get(k) or {}).get("price") or 0 for k in
                                          ("input", "output", "input_cache_read", "input_cache_creation")}
         if page >= (got.get("meta") or {}).get("totalPages", 1):
+            whole = True
             break
         page += 1
-    if table:
+    if table and whole:  # обрезанную таблицу не запоминаем: цена молча занизится на сутки
         os.makedirs(HOME, exist_ok=True)
         json.dump(table, open(path, "w"))
         return table
@@ -126,19 +152,32 @@ def shell_commit(ts):
     try:
         out = subprocess.run(["git", "-C", ROOT, "rev-list", "-1", "--abbrev-commit", f"--before={ts}", "HEAD"],
                              capture_output=True, text=True, timeout=10)
+        if out.returncode != 0:  # копия оболочки без истории git: версию узнать нельзя
+            return "неизвестно"
         return out.stdout.strip() or "до-истории"
     except (OSError, subprocess.SubprocessError):
-        return ""
+        return "неизвестно"
+
+
+BROKEN = {}   # сколько строк записи не разобрано, по файлам
 
 
 def parse(path):
     """Запись разговора -> список ходов. Ход: запрос человека, ответы модели, вызовы инструментов."""
-    rows = []
+    rows, broken = [], 0
     for line in open(path, errors="ignore"):
+        if not line.strip():
+            continue
         try:
-            rows.append(json.loads(line))
+            row = json.loads(line)
         except ValueError:
-            pass
+            broken += 1
+            continue
+        if isinstance(row, dict):
+            rows.append(row)
+        else:
+            broken += 1
+    BROKEN[path] = broken
     results = {}
     for row in rows:
         content = (row.get("message") or {}).get("content")
@@ -178,10 +217,13 @@ def parse(path):
             cur["said"] = text
         for block in content:
             if isinstance(block, dict) and block.get("type") == "tool_use":
-                out, end, bad = results.get(block["id"], (None, ts, False))
+                tool_id = block.get("id") or uid(path, ident or "", str(len(cur["tools"])))
+                given = block.get("input")
+                given = given if isinstance(given, dict) else {"значение": given} if given else {}
+                out, end, bad = results.get(tool_id, (None, ts, False))
                 cur["end"] = max(cur["end"], end or ts)
-                cur["tools"].append({"id": block["id"], "answer": ident, "name": block.get("name") or "tool",
-                                     "input": block.get("input") or {}, "output": out, "start": ts,
+                cur["tools"].append({"id": tool_id, "answer": ident, "name": block.get("name") or "tool",
+                                     "input": given, "output": out, "start": ts,
                                      "end": end or ts, "error": bad})
     return turns
 
@@ -223,7 +265,11 @@ def project_of(turns):
 def counts(path, table=None):
     """Всё, что можно посчитать по записи без чтения смысла."""
     turns, subs = parse(path), subagents(path)
+    if not any(turn["answers"] or turn["prompt"] for turn in turns):
+        raise ValueError(f"{path}: это не запись разговора Claude Code — ходов не найдено"
+                         + (f", строк не разобрано: {BROKEN.get(path, 0)}" if BROKEN.get(path) else ""))
     table = table or {}
+    unpriced = set()
     c = collections.Counter()
     spoken = leaked = 0
     fetched = collections.Counter()
@@ -244,7 +290,11 @@ def counts(path, table=None):
             for answer in turn["answers"]:
                 c["ответы модели"] += 1
                 c["вывод, токены"] += answer["usage"]["output"]
-                price = table.get(answer["model"] or "", {})
+                price = table.get(answer["model"] or "")
+                if price is None:
+                    if answer["model"] and answer["model"] != "<synthetic>":
+                        unpriced.add(answer["model"])
+                    price = {}
                 c["цена"] += sum(answer["usage"][k] * price.get(k, 0) for k in answer["usage"])
             for tool in turn["tools"]:
                 c["вызовы инструментов"] += 1
@@ -268,6 +318,10 @@ def counts(path, table=None):
     for key in ("ответы не по-русски", "ошибки инструментов", "цена", "скрипты оболочки: с ошибкой",
                 "скрипты оболочки: дольше 30 с"):
         out.setdefault(key, 0)
+    if unpriced:  # цена без этих моделей — нижняя граница, а не итог
+        out["цена не посчитана для моделей"] = sorted(unpriced)
+    if BROKEN.get(path):
+        out["строк не разобрано"] = BROKEN[path]
     if web:  # худший разведчик: сколько раз он сходил в сеть
         out["разведчик: меньше всего страниц и поисков"] = min(web)
     return out, turns, subs
@@ -360,11 +414,18 @@ def send_turns(sender, path, turns, session, run, agent=None, first=1):
                             "langfuse.observation.level": "ERROR" if tool["error"] else None})
 
 
+SCORES = collections.Counter()   # True — оценка принята сервером, False — нет
+
+
 def score(cfg, session, name, value, comment="", trace=None, kind=None):
     body = {"id": uid(session, trace or "", name), "name": name, "value": value, "comment": comment or None,
             "dataType": kind or ("CATEGORICAL" if isinstance(value, str) else "NUMERIC")}
     body.update({"traceId": trace} if trace else {"sessionId": session})
-    return call(cfg, "POST", "scores", body)
+    if not cfg:
+        return False  # зеркала нет: это не сбой, считать нечего
+    ok = call(cfg, "POST", "scores", body) is not None
+    SCORES[ok] += 1
+    return ok
 
 
 def session_of(path, run):
@@ -383,19 +444,28 @@ def load_file(cfg, path, run, table, first=1, quiet=False):
             send_turns(sender, sub, parse(sub), session, run, agent=kind)
         sender.flush()
         for name, value in numbers.items():
-            score(cfg, session, name, value)
+            if isinstance(value, (int, float)):
+                score(cfg, session, name, value)
         for turn in turns:
             for label, pattern in ACCEPT:
                 if pattern.search(turn["prompt"] or ""):
                     score(cfg, session, "приёмка", label, cut(turn["prompt"], 200), trace=uid(path, str(turn["n"])))
         verdict = laws(project)
+        if project and not verdict:
+            note(f"законы по проекту {project} не проверены: check.py не ответил — оценки законов не обновлены")
         if verdict:
             score(cfg, session, "законы: пройдено из " + str(verdict[1]), verdict[0], verdict[2])
             score(cfg, session, "законы: нарушений", verdict[1] - verdict[0], verdict[2])
     numbers["проект"] = project
+    lost = sender.failed + SCORES[False]
     if not quiet:
-        tail = f"отправлено {sender.sent}, не дошло {sender.failed}" if cfg else "Langfuse не настроен, только счёт"
+        tail = (f"записей отправлено {sender.sent}, не дошло {sender.failed}; "
+                f"оценок принято {SCORES[True]}, не принято {SCORES[False]}") if cfg else "в Langfuse не отправлено, только счёт"
+        SCORES.clear()
+        if sender.failed:
+            note(f"{session}: {sender.failed} записей не дошло до Langfuse")
         print(f"{session}: {json.dumps(numbers, ensure_ascii=False)} | {tail}")
+    numbers["не доставлено"] = lost
     return numbers
 
 
@@ -408,7 +478,7 @@ def digest(path, limit):
         if kind:
             lines.append(f"\n===== субагент {kind} =====")
         for turn in part:
-            local = (stamp(turn["start"]) + datetime.timedelta(hours=4)).strftime("%d.%m %H:%M")
+            local = stamp(turn["start"]).astimezone().strftime("%d.%m %H:%M")
             if turn["prompt"]:
                 lines.append(f"\n[{local}] ЧЕЛОВЕК: {cut(turn['prompt'], 700)}")
             answers = {a["id"]: a for a in turn["answers"]}
@@ -434,68 +504,133 @@ def digest(path, limit):
 
 
 def verdict(cfg, path, answers_path, run):
-    """Ответы наблюдателя (JSON: [{вопрос, ответ: да/нет/не видно, где, почему}]) -> оценки."""
+    """Ответы наблюдателя (JSON: [{вопрос, ответ: да/нет/не видно, где, почему}]) -> оценки. Код 0 — всё записано."""
     answers = json.load(open(answers_path))
+    if not isinstance(answers, list) or not answers:
+        raise ValueError(f"{answers_path}: нужен непустой список ответов")
     session = session_of(path, run)
-    bad = 0
-    for item in answers:
-        answer = str(item.get("ответ", "")).strip().lower()
+    bad, unclear, seen = 0, [], set()
+    for number, item in enumerate(answers, 1):
+        raw = str(item.get("ответ", "")).strip().lower().strip(".!")
+        answer = next((a for a in ("не видно", "да", "нет") if raw.startswith(a)), None)
+        question = str(item.get("вопрос") or f"вопрос {number}")[:60]
+        if question in seen:  # одинаковые названия затёрли бы друг друга
+            question = f"{question[:50]} ({number})"
+        seen.add(question)
+        if answer is None:
+            unclear.append(f"«{question}»: «{raw[:30]}»")
+            answer = "не видно"
         bad += answer == "да"
-        note = " | ".join(str(item[k]) for k in ("где", "почему") if item.get(k))
-        score(cfg, session, "наблюдатель: " + str(item.get("вопрос", "?"))[:60], answer or "не видно", cut(note, 900))
+        note_text = " | ".join(str(item[k]) for k in ("где", "почему") if item.get(k))
+        score(cfg, session, "наблюдатель: " + question, answer, cut(note_text, 900))
     score(cfg, session, "наблюдатель: замечаний", bad)
-    print(f"{session}: вопросов {len(answers)}, замечаний {bad}" + ("" if cfg else " (Langfuse не настроен)"))
+    keep = os.path.join(HOME, "verdicts", session + ".json")  # копия на диске: без Langfuse ответы не пропадают
+    os.makedirs(os.path.dirname(keep), exist_ok=True)
+    json.dump({"запись": path, "замечаний": bad, "ответы": answers}, open(keep, "w"), ensure_ascii=False, indent=1)
+    if unclear:
+        note("ответ наблюдателя не «да / нет / не видно», записан как «не видно»: " + "; ".join(unclear))
+    where = (f"оценок принято {SCORES[True]}, не принято {SCORES[False]}" if cfg else "в Langfuse не отправлено")
+    print(f"{session}: вопросов {len(answers)}, замечаний {bad} | {where} | копия: {keep}")
+    return 1 if (SCORES[False] or unclear) else 0
 
 
 def tasks(cfg, path):
-    """Учебные задачи -> датасет; сыгранные прогоны привязываются к задачам как запуски."""
+    """Учебные задачи -> датасет; сыгранные прогоны привязываются к задачам как запуски. Код 0 — всё записано."""
     data = json.load(open(path))
     name = data.get("dataset", "учебные задачи Проводника")
-    call(cfg, "POST", "v2/datasets", {"name": name, "description": data.get("description")})
+    lost = call(cfg, "POST", "v2/datasets", {"name": name, "description": data.get("description")}) is None
     for task in data["tasks"]:
-        call(cfg, "POST", "dataset-items", {"datasetName": name, "id": task["id"], "input": {
+        lost += call(cfg, "POST", "dataset-items", {"datasetName": name, "id": task["id"], "input": {
             "задача": task["task"], "режим": task.get("mode")}, "expectedOutput": task.get("done"),
-            "metadata": {"заметка": task.get("note")}})
+            "metadata": {"заметка": task.get("note")}}) is None
         for played in task.get("runs", []):
             source = os.path.expanduser(played["file"])
-            first = uid(source, "1")
+            if not os.path.exists(source):
+                note(f"{task['id']}: записи прогона нет на диске — {source}")
+                lost += 1
+                continue
             turns = parse(source)
-            played.setdefault("shell", "оболочка " + (shell_commit(turns[0]["start"]) if turns else "?"))
+            played.setdefault("shell", "оболочка " + (shell_commit(turns[0]["start"]) if turns else "неизвестно"))
             got = call(cfg, "POST", "dataset-run-items", {"runName": played["shell"], "datasetItemId": task["id"],
-                                                          "traceId": first, "metadata": {"run": played.get("run")}})
-            print(f"{task['id']} <- {played['shell']}: {'привязан' if got else 'не привязан'}")
-    print(f"датасет «{name}»: задач {len(data['tasks'])}" + ("" if cfg else " (Langfuse не настроен)"))
+                                                          "traceId": uid(source, "1"),
+                                                          "metadata": {"run": played.get("run")}})
+            lost += got is None
+            print(f"{task['id']} <- {played['shell']}: {'привязан' if got is not None else 'НЕ привязан'}")
+    if not cfg:
+        print(f"датасет «{name}»: задач в файле {len(data['tasks'])}, в Langfuse не отправлено")
+        return 1
+    print(f"датасет «{name}»: задач {len(data['tasks'])}, не записано запросов: {lost}")
+    return 1 if lost else 0
+
+
+def options(argv):
+    """Разбор командной строки: опции со значением (--run x, --max n) могут стоять где угодно."""
+    args, opt, i = [], {}, 0
+    while i < len(argv):
+        if argv[i].startswith("--"):
+            if i + 1 >= len(argv):
+                raise ValueError(f"у опции {argv[i]} нет значения")
+            opt[argv[i][2:]] = argv[i + 1]
+            i += 2
+        else:
+            args.append(argv[i])
+            i += 1
+    return args, opt
+
+
+def run_label(path, given):
+    """Метка прогона: названная, иначе имя папки проекта — так же, как её ставит хук."""
+    if given:
+        return given
+    project = project_of(parse(path))
+    if not project:
+        raise ValueError("не понял, к какому проекту относится разговор — назови метку: --run <имя>")
+    return os.path.basename(project)
 
 
 def main():
-    args = [a for a in sys.argv[1:] if not a.startswith("--")]
-    opt = {sys.argv[i][2:]: sys.argv[i + 1] for i in range(1, len(sys.argv) - 1) if sys.argv[i].startswith("--")}
-    if len(args) < 2:
-        print(__doc__)
-        return 1
+    try:
+        args, opt = options(sys.argv[1:])
+        if len(args) < 2:
+            print(__doc__)
+            return 1
+        code = work(args, opt)
+    except (ValueError, OSError) as error:
+        print(f"Не сделано: {error}")
+        code = 1
+    for text in NOTES:
+        print("! " + text)
+    return code
+
+
+def work(args, opt):
     mode, target = args[0], os.path.expanduser(args[1])
     cfg = config()
     if mode == "load":
         files = [target] if target.endswith(".jsonl") else sorted(glob.glob(os.path.join(target, "*.jsonl")),
                                                                   key=os.path.getmtime)
-        run = opt.get("run") or os.path.basename(os.path.dirname(files[0]) if files else target)[-24:]
-        table = prices(cfg)
+        files = [f for f in files if os.path.exists(f)]
+        if not files:
+            raise ValueError(f"записей разговоров (.jsonl) не найдено: {target}")
+        table, lost = prices(cfg), 0
         for path in files:
-            load_file(cfg, path, run, table)
-    elif mode == "counts":
-        numbers, turns, _ = counts(target, prices(cfg))
+            run = opt.get("run") or os.path.basename(os.path.dirname(path))[-24:]
+            lost += load_file(cfg, path, run, table)["не доставлено"]
+        return 1 if lost else 0
+    if mode == "counts":  # только диск: в сеть не ходим даже за ценами
+        numbers, turns, _ = counts(target, prices(None))
         numbers["проект"] = project_of(turns)
         print(json.dumps(numbers, ensure_ascii=False, indent=1))
-    elif mode == "digest":
+        return 0
+    if mode == "digest":
         print(digest(target, int(opt.get("max", 150000))))
-    elif mode == "verdict" and len(args) > 2:
-        verdict(cfg, target, os.path.expanduser(args[2]), opt.get("run") or "прогон")
-    elif mode == "tasks":
-        tasks(cfg, target)
-    else:
-        print(__doc__)
-        return 1
-    return 0
+        return 0
+    if mode == "verdict" and len(args) > 2:
+        return verdict(cfg, target, os.path.expanduser(args[2]), run_label(target, opt.get("run")))
+    if mode == "tasks":
+        return tasks(cfg, target)
+    print(__doc__)
+    return 1
 
 
 if __name__ == "__main__":

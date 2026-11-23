@@ -169,11 +169,15 @@ def main():
     add(5, "Задания и ответы агентов сохранены в route/", None, f"файлов: {len(route_dir)}")
 
     # Закон 8 — состояние в файлах, порядок в гите
-    log = [line for line in git(project, "log", "--format=%s").splitlines() if line]
-    bad = [line for line in log if BAD_COMMIT.search(line)]
-    add(8, "Коммиты без черновиков и мусорных названий", not bad,
-        f"всего {len(log)}, плохих {len(bad)}" + (f": «{bad[0][:50]}»" if bad else ""))
-    add(8, "Рабочая папка чистая", git(project, "status", "--porcelain") == "")
+    if git(project, "rev-parse", "--is-inside-work-tree") != "true":  # сбой git — не «пройдено»
+        add(8, "Коммиты без черновиков и мусорных названий", None, "не проверено: здесь нет git")
+        add(8, "Рабочая папка чистая", False, "не проверено: здесь нет git — работа не сохраняется")
+    else:
+        log = [line for line in git(project, "log", "--format=%s").splitlines() if line]
+        bad = [line for line in log if BAD_COMMIT.search(line)]
+        add(8, "Коммиты без черновиков и мусорных названий", not bad,
+            f"всего {len(log)}, плохих {len(bad)}" + (f": «{bad[0][:50]}»" if bad else ""))
+        add(8, "Рабочая папка чистая", git(project, "status", "--porcelain") == "")
     add(8, ".gitignore есть", os.path.exists(os.path.join(project, ".gitignore")))
     add(8, "Журнал ведётся", "## Журнал" in route)
 

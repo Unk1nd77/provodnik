@@ -34,15 +34,19 @@ def main():
         return
     import trace  # noqa: E402
 
-    numbers, turns, _ = trace.counts(path, trace.prices(None))
+    try:
+        numbers, turns, _ = trace.counts(path, trace.prices(None))
+    except ValueError:
+        return  # не запись разговора — не наше дело
     project = trace.project_of(turns)
     if not project:
         return
     run = os.path.basename(project)
     if trace.config():
+        os.makedirs(trace.HOME, exist_ok=True)
+        log = open(os.path.join(trace.HOME, "trace-send.log"), "w")  # итог последней отправки: что дошло, что нет
         subprocess.Popen([sys.executable, os.path.join(ROOT, "scripts", "trace.py"), "load", path, "--run", run],
-                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL,
-                         start_new_session=True)
+                         stdout=log, stderr=log, stdin=subprocess.DEVNULL, start_new_session=True)
     if event.get("stop_hook_active"):
         return
     try:
@@ -75,4 +79,9 @@ if __name__ == "__main__":
     try:
         main()
     except Exception:  # noqa: BLE001
-        pass
+        try:
+            sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+            import journal
+            journal.crashed("trace_hook")
+        except Exception:  # noqa: BLE001
+            pass
