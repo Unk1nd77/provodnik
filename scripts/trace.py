@@ -28,7 +28,8 @@ import urllib.request
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HOME = os.path.expanduser("~/.claude/provodnik")
 MAX = 6000
-SECRET = re.compile(r"\b((?:sk|pk|rk|xi|ghp|gho)[-_][A-Za-z0-9_-]{4})[A-Za-z0-9_-]{16,}")
+# ключ — с цифрами; адрес вида pk-xbox-series-… ключом не считается
+SECRET = re.compile(r"\b((?:sk|pk|rk|xi|ghp|gho)[-_](?=[A-Za-z_-]*\d)[A-Za-z0-9_-]{4})[A-Za-z0-9_-]{16,}")
 CYR = re.compile(r"[а-яё]", re.I)
 FETCH = re.compile(r"\b(?:git clone|curl|wget|yt-dlp)\b[^|;&]*?(https?://[^\s'\"]+)")
 WEB = {"WebFetch", "WebSearch"}

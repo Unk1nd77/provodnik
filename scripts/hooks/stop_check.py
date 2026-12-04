@@ -19,6 +19,34 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 
 
+def nearest_route(path, stop):
+    folder = path if os.path.isdir(path) else os.path.dirname(path)
+    while True:
+        if os.path.exists(os.path.join(folder, "ROUTE.md")):
+            return folder
+        if folder == stop or os.path.dirname(folder) == folder or not folder.startswith(stop):
+            return None
+        folder = os.path.dirname(folder)
+
+
+def touched_routes(rules, cwd):
+    """Маршрут папки разговора и вложенные маршруты, чьи файлы менялись (рабочая папка и последний коммит).
+
+    Иначе работа в mods/<x>/ с собственным ROUTE.md из корня репозитория не проверяется вовсе.
+    """
+    top = rules.git(cwd, "rev-parse", "--show-toplevel") or cwd
+    found = []
+    if rules.route_info(cwd) is not None:
+        found.append(cwd)
+    changed = [line[3:] for line in rules.git(top, "status", "--porcelain").splitlines()]
+    changed += rules.git(top, "log", "-1", "--format=", "--name-only").splitlines()
+    for rel in changed:
+        route = nearest_route(os.path.join(top, rel.strip().strip('"')), top)
+        if route and route not in found and route.startswith(cwd):
+            found.append(route)
+    return found
+
+
 def main():
     try:
         event = json.load(sys.stdin)
@@ -26,15 +54,18 @@ def main():
         return
     if event.get("stop_hook_active"):
         return  # Claude уже продолжает работу из-за хука: второй раз не останавливаем
-    project = event.get("cwd") or os.getcwd()
+    cwd = event.get("cwd") or os.getcwd()
 
     import rules  # noqa: E402
 
-    if rules.route_info(project) is None:
-        return
-    problems = rules.quick_checks(project, only_fixable=True)
+    problems = []
+    for project in touched_routes(rules, cwd):
+        found = rules.quick_checks(project, only_fixable=True)
+        rel = os.path.relpath(project, cwd)
+        problems += [f"[{rel}] {p}" if rel != "." else p for p in found]
     if not problems:
         return
+    project = cwd if rules.route_info(cwd) is not None else next(iter(touched_routes(rules, cwd)))
 
     state_path = os.path.join(project, ".claude", "provodnik-state.json")
     mark = hashlib.sha256("\n".join(sorted(problems)).encode()).hexdigest()[:16]

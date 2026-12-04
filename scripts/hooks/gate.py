@@ -12,6 +12,7 @@
 Любая ошибка — тихий пропуск: работа не должна зависеть от хука.
 """
 import json
+import re
 import os
 import sys
 
@@ -61,11 +62,56 @@ def written_by_command(command, cwd):
     found = re.findall(r"(?<![0-9&])>>?\s*['\"]?([\w./~-]+\.\w+)", command)
     found += re.findall(r"\btee\s+(?:-a\s+)?['\"]?([\w./~-]+\.\w+)", command)
     found += re.findall(r"open\(\s*['\"]([\w./~-]+\.\w+)['\"]\s*,\s*['\"][wax]", command)
+    # правка на месте: sed -i, perl -pi — последний путь в сегменте команды
+    for segment in re.findall(r"(?:sed\s+(?:-[a-zA-Z]*\s+)*-i|perl\s+-[a-z]*p[a-z]*i)[^;&|\n]*", command):
+        found += re.findall(r"\s['\"]?((?:[~/.]|\w)[\w./~-]*\.\w+)['\"]?\s*$", segment)
     paths = []
     for item in found:
         path = os.path.expanduser(item)
         paths.append(os.path.normpath(path if os.path.isabs(path) else os.path.join(base, path)))
     return [p for p in paths if not p.startswith("/dev/")]
+
+
+DEP_DIRS = re.compile(r"(^|/)(node_modules|vendor|site-packages|\.venv|venv|\.cargo/registry)(/|$)")
+SAFE_ROOTS = ("/tmp/", "/private/tmp/", "/private/var/folders/", "/var/folders/", "/dev/",
+              os.path.expanduser("~/.claude/"), os.path.expanduser("~/.provodnik/"), ROOT + os.sep)
+
+
+def foreign_gate(home, path):
+    """Чужой код — папка вне проекта или зависимость внутри него — правится только по записи в route/patches.md.
+
+    home — проект, из которого идёт работа. Заплатка по месту в чужом коде пропадает при обновлении
+    и прячет поворот от ворот: сначала ищут готовое (новая версия, настройка, issue), потом пишут строку.
+    """
+    import decisions  # noqa: E402
+    if os.path.splitext(path)[1].lower() not in decisions.CODE:
+        return
+    own = find_project(path)
+    inside = own and not os.path.relpath(path, own).startswith("..")
+    if inside and not DEP_DIRS.search(os.path.relpath(path, own)):
+        return  # свой код своего проекта — дальше обычные ворота
+    if not inside and path.startswith(SAFE_ROOTS):
+        return  # черновики, настройки Claude, сам Проводник
+    patches = read(os.path.join(home, "route", "patches.md")) or ""
+    for line in patches.splitlines():
+        for item in re.findall(r"[`\"']?((?:~|/|node_modules|vendor)[^\s`\"']*)", line):
+            base = os.path.normpath(os.path.expanduser(item) if item.startswith(("~", "/"))
+                                    else os.path.join(home, item))
+            if path == base or path.startswith(base.rstrip("/") + "/"):
+                return
+    where = "зависимость внутри проекта" if inside else "код вне проекта"
+    print(json.dumps({"hookSpecificOutput": {
+        "hookEventName": "PreToolUse",
+        "permissionDecision": "deny",
+        "permissionDecisionReason": (
+            f"Ворота Проводника: правка чужого кода ({where}): {path}. Заплатка по месту пропадёт при "
+            "обновлении и прячет поворот. Сначала поищи готовое: новая версия, настройка, issue/PR в апстриме, "
+            "отличие в нашей стороне (сервер, конфиг). Если править всё же надо — строка в "
+            f"{os.path.join(home, 'route', 'patches.md')}: «`<папка>` — что правим — где искал готовое — "
+            "как переживёт обновление (patch-package, форк, PR)». Вторая заплатка в той же папке — "
+            "повод остановиться и вынести человеку смену подхода (закон 9)."),
+    }}, ensure_ascii=False))
+    sys.exit(0)
 
 
 def craft_gate(project, rel, content):
@@ -101,7 +147,10 @@ def main():
     new_deps, new_part, project = [], "", None
     if tool == "Bash":
         command = data.get("command") or ""
+        home = find_project(cwd)
         for path in written_by_command(command, cwd):  # cat > x.py, tee, open(..., "w") — тоже запись кода
+            if home:
+                foreign_gate(home, path)
             target_project = find_project(path)
             if target_project:
                 rel = os.path.relpath(path, target_project)
@@ -115,17 +164,21 @@ def main():
     elif tool in ("Write", "Edit", "MultiEdit"):
         path = data.get("file_path") or ""
         path = path if os.path.isabs(path) else os.path.join(cwd, path)
+        home = find_project(cwd)
+        if home:
+            foreign_gate(home, os.path.normpath(path))
         project = find_project(path)
         if not project:
             return
         old = read(path)
         rel = os.path.relpath(path, project)
+        new_text = after_edit(tool, data, old)
         if manifests.is_manifest(path):
             before = {(d["eco"], d["name"]) for d in manifests.parse(path, old or "")}
-            new_deps = [d for d in manifests.parse(path, after_edit(tool, data, old))
+            new_deps = [d for d in manifests.parse(path, new_text)
                         if (d["eco"], d["name"]) not in before]
-        elif tool == "Write" and old is None and decisions.is_big_new_part(rel, data.get("content") or ""):
-            new_part = rel
+        elif decisions.is_big_new_part(rel, new_text) and (old is None or not decisions.is_big_new_part(rel, old)):
+            new_part = rel  # новый большой файл или старый, выросший через порог, — новая часть системы
         if not rel.startswith(("route" + os.sep, ".claude" + os.sep)):
             craft_gate(project, rel, after_edit(tool, data, old))
     if not project or not (new_deps or new_part):

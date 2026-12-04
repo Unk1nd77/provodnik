@@ -112,6 +112,7 @@ def quick_checks(project, only_fixable=False):
         found.append("в ROUTE.md нет строки «Хорошо, когда»: кто этим пользуется и по чему человек поймёт, "
                      "что результат хороший, а не просто работает (закон 5)")
     found += gate_checks(project)
+    found += work_checks(project, route)
     depth = "-1" if only_fixable else "-20"
     bad = [s for s in git(project, "log", depth, "--format=%s").splitlines() if BAD_COMMIT.search(s)]
     if bad:
@@ -121,6 +122,53 @@ def quick_checks(project, only_fixable=False):
     secrets = [f for f in tracked if re.search(r"(^|/)\.env$|\.pem$|\.key$", f)]
     if secrets:
         found.append(f"в репозитории лежит файл с секретами: {secrets[0]} (закон 8)")
+    return found
+
+
+CODE_EXT = re.compile(r"\.(py|js|mjs|cjs|ts|tsx|jsx|rs|go|java|kt|swift|rb|php|cs|vue|svelte|astro|sh)$")
+PATCH_LOOP = (5, 12)
+STEP_REF = re.compile(r"шаг\s*\d|\bAC-\d", re.IGNORECASE)   # файл кода в 5 из последних 12 коммитов — латание, а не работа
+
+
+def nested_route(project, rel):
+    """Файл принадлежит вложенному проекту со своим ROUTE.md — его проверяют по его маршруту."""
+    folder = os.path.dirname(rel)
+    while folder:
+        if os.path.exists(os.path.join(project, folder, "ROUTE.md")):
+            return True
+        folder = os.path.dirname(folder)
+    return False
+
+
+def work_checks(project, route):
+    """Работа, которую не видно по шагам: таблица без проверок, код без открытого шага, латание одного файла."""
+    found = []
+    tables = re.findall(r"(?m)^\|\s*(?:№|#)\s*\|\s*Шаг\s*\|.*Статус.*$", route)
+    if any("Проверка" not in head for head in tables):
+        found.append("в ROUTE.md таблица шагов без колонки «Проверка»: такие шаги закрываются без ревью и "
+                     "аудита и невидимы для хуков — добавь колонку «Кто» и «Проверка» (закон 5)")
+    log = git(project, "log", f"-{PATCH_LOOP[1]}", "--format=tformat:__C__%s", "--name-only", "--relative", "--", ".")
+    blocks = [block.split("\n") for block in log.split("__C__")[1:]]
+    subjects = [b[0] for b in blocks]
+    commits = [[f for f in b[1:] if f.strip() and not nested_route(project, f)] for b in blocks]
+    if (commits and any(CODE_EXT.search(f) and not f.startswith("route/") for f in commits[0])
+            and not any(s["status"].lower().startswith("в работе") for s in steps_table(project))):
+            found.append("код меняется, а ни один шаг в ROUTE.md не «в работе»: работа идёт вне маршрута — "
+                         "заведи шаг с проверкой или скажи человеку, что это вне маршрута и сколько стоит (закон 8)")
+    counts = {}
+    if any("route/gates.json" in files for files in commits):
+        return found  # шаги проходят проверки — частые правки одного файла здесь обычная работа
+    for subject, files in zip(subjects, commits):
+        if STEP_REF.search(subject):
+            continue  # правка по шагу маршрута — не заплатка
+        for name in set(files):
+            if CODE_EXT.search(name):
+                counts[name] = counts.get(name, 0) + 1
+    hot = sorted((n for n, c in counts.items() if c >= PATCH_LOOP[0]), key=lambda n: -counts[n])
+    if hot:
+        found.append(f"{hot[0]} правился в {counts[hot[0]]} из последних {len(commits)} коммитов — это латание: "
+                     "остановись, разбери, почему заплатки не держатся, и вынеси человеку смену подхода "
+                     "или разведку готового (закон 9)")
     return found
 
 

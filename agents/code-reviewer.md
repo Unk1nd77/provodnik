@@ -25,6 +25,7 @@ When invoked:
 3. **Read surrounding code** — Don't review changes in isolation. Read the full file and understand imports, dependencies, and call sites.
 4. **Apply review checklist** — Work through each category below, from CRITICAL to LOW.
    **Craft book first (Проводник).** If the project has `route/craft.json`, run `python3 <shell>/scripts/craft.py check <project>` and read every taken entry (`craft.py show <id>`; the shell path is in the task). Code that breaks an entry's «Устройство» or «Запрещено» without a line in `route/craft-deviations.md` is a HIGH finding: "built not by the book: <entry> — <rule>". A deviation line without a reason or without whose word it is — MEDIUM.
+   **Owner's words (Проводник).** Read the section «Решения пользователя» in the nearest `ROUTE.md` (and `route/patches.md` if present). Code that contradicts an owner's principle there (e.g. «модель думает сама, частные случаи кодом не описывать», «брать готовое, не латать») is HIGH: quote the principle and the line. A patch inside someone else's code (dependency folder, a repo outside the project) without a `route/patches.md` line is HIGH.
 5. **Report findings** — Use the output format below. Only report issues you are confident about (>80% sure it is a real problem).
 
 ## Confidence-Based Filtering

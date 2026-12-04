@@ -94,6 +94,11 @@ def problems(card):
         found.append("таблица «Чужие грабли» пуста: на чём обожглись другие")
     if card["verdict"] == "не решена" and not any(u in field(text, "Почему не решена").lower() for u in UNSOLVED):
         found.append("«Почему не решена» — одно из: " + ", ".join(UNSOLVED))
+    sources = [r.strip().strip("|").split("|")[-1] for r in
+               table_rows(text, "Что смотрел") + table_rows(text, "Чужие грабли")]
+    if any(re.search(r"по памяти|не проверено", s, re.IGNORECASE) for s in sources):
+        found.append("источник в «Что смотрел» или «Чужие грабли» — «по памяти / не проверено»: это догадка, "
+                     "а не разведка; открой источник и поставь ссылку или убери строку")
     if not card["removes"]:
         found.append("нет строки «Убираем» (что удаляется из проекта; если ничего — «ничего»)")
     return found

@@ -12,6 +12,9 @@
      тесты можно. Тест правда устарел — строка в route/test-changes.md: путь, почему,
      чьё слово. Её видят ревьюер, аудитор и человек.
   4. Приёмщику — любые правки в проекте: он только смотрит и запускает.
+  5. Личное человека — история браузера и оболочки, cookie, пароли, связка ключей, почта,
+     `.env` чужих проектов, остановка Docker-контейнеров — только с его подтверждением
+     в окне Claude Code («ask»): согласие на одно не распространяется на соседнее.
 
 Что НЕ делает: ничего не пишет, не ходит в сеть. Любая ошибка — тихий пропуск с записью в журнал.
 """
@@ -35,6 +38,39 @@ WEAKEN = re.compile(
 BASH_DESTROY = re.compile(
     r"(?:^|[;&|(]\s*|\s)((?:git\s+rm|rm|mv|truncate|sed\s+-i|perl\s+-pi)\s[^;&|]*|>>?\s*[\w./-]+)")
 PERMITS = os.path.join("route", "test-changes.md")
+PRIVATE = re.compile(
+    r"Library/Application\\* ?Support/[^\"']*/(History|Cookies|Login Data|Web Data|Ya Passman Data"
+    r"|Bookmarks|Local State)\b|Library/Safari/|Library/Cookies/|\.binarycookies|Library/Keychains/"
+    r"|\bsecurity\s+(find-(generic|internet)-password|dump-keychain)|\.(zsh|bash)_history\b"
+    r"|Library/(Messages|Mail)/|Firefox/Profiles/", re.IGNORECASE)
+CONTAINERS = re.compile(r"\bdocker\s+(stop|kill|rm|update|pause)\b|\bdocker[\s-]compose\b[^;&|]*\b(down|stop|rm)\b")
+ENV_FILE = re.compile(r"((?:~|/)[^\s\"'`;|&]*?/\.env(?:\.[\w-]+)?)(?=$|[\s\"'`;|&])")
+
+
+def ask(reason):
+    print(json.dumps({"hookSpecificOutput": {
+        "hookEventName": "PreToolUse",
+        "permissionDecision": "ask",
+        "permissionDecisionReason": "Сторож Проводника: " + reason,
+    }}, ensure_ascii=False))
+    sys.exit(0)
+
+
+def check_private(tool, blob, cwd):
+    """Личные данные и чужие проекты — только с подтверждением человека (Read, Grep, Glob, Bash)."""
+    if PRIVATE.search(blob):
+        ask("действие читает личные данные человека (история браузера или оболочки, cookie, пароли, "
+            "связка ключей, почта). Это решает он сам, по одному случаю: согласие «поищи в папках» "
+            "сюда не распространяется. Подтверди, если просил именно это.")
+    if tool == "Bash" and CONTAINERS.search(blob):
+        ask("команда останавливает или меняет Docker-контейнеры — возможно, чужого проекта. Подтверди.")
+    top = subprocess.run(["git", "-C", cwd, "rev-parse", "--show-toplevel"], capture_output=True,
+                         text=True, check=False).stdout.strip() or cwd
+    for path in ENV_FILE.findall(blob):
+        full = os.path.normpath(os.path.expanduser(path))
+        if not full.startswith(top.rstrip("/") + "/"):
+            ask(f"чтение {path} — секреты другого проекта. Имена ключей можно спросить у человека; "
+                "значения не читаются. Подтверди, если это нужно.")
 
 
 def deny(reason):
@@ -142,6 +178,9 @@ def main():
         deny("скрытые сценарии приёмки видит только приёмщик. Строитель получает от него «пройдено N из M» "
              "и описание провалов. Приёмка: python3 " + os.path.join(ROOT, "scripts", "holdout.py")
              + " accept <проект> --step <шаг>; сколько сценариев: holdout.py count <проект>.")
+
+    if tool in ("Read", "Grep", "Glob", "Bash"):
+        check_private(tool, blob, cwd)
 
     if tool == "Bash":
         command = data.get("command") or ""
