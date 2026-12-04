@@ -11,7 +11,8 @@
 Поставить шагу «готово» без записанной здесь пройденной проверки нельзя: это увидят хук конца
 хода и проверялка. Три возврата одной проверки — эскалация: дальше решает человек.
 
-Запись — в `<проект>/route/gates.json`. `--report` — сохранённый ответ проверяющего (закон 8);
+Отчёт ревью, аудита и приёмки принимается только подписанным (sign.py, holdout.py) и не
+изменённым после подписи. Запись — в `<проект>/route/gates.json`. `--report` — сохранённый ответ проверяющего (закон 8);
 для аудита обязателен `--show`: файл, который можно показать человеку (снимок, ролик, вывод команды).
 """
 import datetime
@@ -21,6 +22,9 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import rules  # noqa: E402
+import sign  # noqa: E402
+
+SIGNED_KINDS = ("ревью", "аудит", "приёмка")  # их отчёт пишет не строитель, а подписанный процесс
 
 
 def inside(project, path, label):
@@ -47,6 +51,10 @@ def record(project, result, step, kind, opt):
         if not opt.get("report"):
             raise ValueError("нужен сохранённый ответ проверяющего: --report <файл в папке проекта>")
         row["report"] = inside(project, opt["report"], "--report")
+        if kind in SIGNED_KINDS and not sign.verified(project, row["report"]):
+            raise ValueError(f"отчёт {row['report']} не подписан или изменён после подписи. Проверку запускает "
+                             f"программа: sign.py run <проект> <роль> --task … --step {step} (ревью, аудит) "
+                             "или holdout.py accept --step (приёмка). Решение человека — --by человек --note")
         if kind == "аудит" and result == "pass":
             if not opt.get("show"):
                 raise ValueError("аудит принят только с тем, что можно показать человеку: --show <файл>")

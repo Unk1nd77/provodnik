@@ -12,6 +12,7 @@
 """
 import hashlib
 import json
+import re
 import os
 import sys
 
@@ -47,6 +48,66 @@ def touched_routes(rules, cwd):
     return found
 
 
+FORK = re.compile(r"советую", re.IGNORECASE)
+TURN = re.compile(r"платформ|хостинг|сервис|библиотек|фреймворк|движ[оке]|основ[аеуы]\b|стек|база данных|\bБД\b"
+                  r"|перейти на|переходим на|вместо|клиент|готов(ое|ый) решени", re.IGNORECASE)
+
+
+NOT_A_FORK = re.compile(r"(продолж\w*|начин\w*|начать)\s+советую|советую\s+(продолж\w*|начин\w*|начать)", re.IGNORECASE)
+
+
+def advice_about_basis(said):
+    """«Советую» рядом со словом о выборе основы (платформа, сервис, библиотека); «советую продолжить
+    в новом разговоре» — не развилка."""
+    for match in FORK.finditer(said):
+        if NOT_A_FORK.search(said[max(0, match.start() - 20):match.end() + 20]):
+            continue
+        return bool(TURN.search(said))
+    return False
+
+
+def last_turn(transcript):
+    """Ответы агента и вызовы инструментов после последнего сообщения человека; и метка этого сообщения."""
+    try:
+        with open(transcript, errors="ignore") as handle:
+            lines = handle.readlines()[-400:]
+    except OSError:
+        return "", [], []
+    mark, texts, tools = "", [], []
+    for line in lines:
+        try:
+            item = json.loads(line)
+        except ValueError:
+            continue
+        message = item.get("message") or {}
+        content = message.get("content")
+        if item.get("type") == "user" and (isinstance(content, str) or any(
+                isinstance(c, dict) and c.get("type") == "text" for c in content or [])):
+            mark, texts, tools = item.get("uuid") or item.get("timestamp") or "", [], []
+        elif item.get("type") == "assistant" and isinstance(content, list):
+            for part in content:
+                if part.get("type") == "text":
+                    texts.append(part.get("text") or "")
+                elif part.get("type") == "tool_use":
+                    tools.append(json.dumps(part.get("input") or {}, ensure_ascii=False))
+    return mark, texts, tools
+
+
+def fork_without_scout(transcript):
+    """Развилка «советую …» про платформу, сервис или готовое — без разведчика в этом же ходе."""
+    mark, texts, tools = last_turn(transcript)
+    said = "\n".join(texts[-3:])
+    if not advice_about_basis(said):
+        return "", mark
+    scouted = any(re.search(r"scout|route/decisions/", t) for t in tools)
+    return ("" if scouted else
+            "в ответе развилка с «советую» про платформу, сервис или готовое решение, а разведчика в этом ходе "
+            "не было. Выбор основы по памяти — главный источник «шкафов» (закон 4). Запусти разведку: python3 "
+            + os.path.join(ROOT, "scripts", "sign.py") + " run <проект> scout --task «работа, масштаб, бюджет, "
+            "платформа, жёсткие условия человека»; и дай человеку выбор по карточке. Если развилка не про "
+            "выбор основы — скажи одной строкой, почему разведка не нужна."), mark
+
+
 def main():
     try:
         event = json.load(sys.stdin)
@@ -59,13 +120,15 @@ def main():
     import rules  # noqa: E402
 
     problems = []
-    for project in touched_routes(rules, cwd):
+    routes = touched_routes(rules, cwd)
+    fork, turn = fork_without_scout(event.get("transcript_path") or "") if routes else ("", "")
+    for project in routes:
         found = rules.quick_checks(project, only_fixable=True)
         rel = os.path.relpath(project, cwd)
         problems += [f"[{rel}] {p}" if rel != "." else p for p in found]
-    if not problems:
+    if not problems and not fork:
         return
-    project = cwd if rules.route_info(cwd) is not None else next(iter(touched_routes(rules, cwd)))
+    project = cwd if rules.route_info(cwd) is not None else routes[0]
 
     state_path = os.path.join(project, ".claude", "provodnik-state.json")
     mark = hashlib.sha256("\n".join(sorted(problems)).encode()).hexdigest()[:16]
@@ -74,11 +137,15 @@ def main():
             state = json.load(handle)
     except (OSError, ValueError):
         state = {}
+    fork = fork if fork and state.get("fork") != turn else ""  # развилку называем в каждом ходе, где она есть
     if state.get("reported") == mark:
+        problems = []
+    if not problems and not fork:
         return
     os.makedirs(os.path.dirname(state_path), exist_ok=True)
     with open(state_path, "w") as handle:
-        json.dump({"reported": mark}, handle)
+        json.dump({"reported": mark if problems else state.get("reported", ""), "fork": turn if fork else state.get("fork", "")}, handle)
+    problems = problems + ([fork] if fork else [])
 
     reason = ("Проверка Проводника нашла нарушения его законов:\n- " + "\n- ".join(problems)
               + "\nИсправь то, что можно исправить сейчас. Чего исправить нельзя или что "

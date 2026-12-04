@@ -123,6 +123,8 @@ def accept(project, opt):
     print(f"Приёмка: {verdict}" + (f", пройдено {passed.group(1)} из {passed.group(2)}" if passed else "")
           + f". Отчёт для строителя: {rel}" + (f". Стоило ${cost:.2f}." if cost else "."))
     print(f"Полный отчёт для человека: open {os.path.join(runs, stamp + '.md')}")
+    import sign
+    sign.stamp(project, rel, "приёмщик", "pass" if verdict == "принять" else "return", cost)
     if opt.get("step"):
         import steps
         code = steps.record(project, "pass" if verdict == "принять" else "return", opt["step"], "приёмка",

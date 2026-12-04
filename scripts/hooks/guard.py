@@ -11,7 +11,9 @@
      добавление пропуска теста (skip, only, xfail, assert True). Дописывать новые
      тесты можно. Тест правда устарел — строка в route/test-changes.md: путь, почему,
      чьё слово. Её видят ревьюер, аудитор и человек.
-  4. Приёмщику — любые правки в проекте: он только смотрит и запускает.
+  4. Приёмщику и проверяющим sign.py — правки в проекте (аудитору можно route/show/).
+     Строителю — запись в route/gates.json и в подписи ~/.provodnik/signed: переходы
+     шагов пишет только программа по подписанному отчёту.
   5. Личное человека — история браузера и оболочки, cookie, пароли, связка ключей, почта,
      `.env` чужих проектов, остановка Docker-контейнеров — только с его подтверждением
      в окне Claude Code («ask»): согласие на одно не распространяется на соседнее.
@@ -38,6 +40,7 @@ WEAKEN = re.compile(
 BASH_DESTROY = re.compile(
     r"(?:^|[;&|(]\s*|\s)((?:git\s+rm|rm|mv|truncate|sed\s+-i|perl\s+-pi)\s[^;&|]*|>>?\s*[\w./-]+)")
 PERMITS = os.path.join("route", "test-changes.md")
+CHECKERS = ("code-reviewer", "security-reviewer", "auditor", "critic", "scout")  # роли sign.py
 PRIVATE = re.compile(
     r"Library/Application\\* ?Support/[^\"']*/(History|Cookies|Login Data|Web Data|Ya Passman Data"
     r"|Bookmarks|Local State)\b|Library/Safari/|Library/Cookies/|\.binarycookies|Library/Keychains/"
@@ -133,6 +136,11 @@ def check_test_write(tool, data, cwd, role):
     rel = os.path.relpath(os.path.realpath(path), os.path.realpath(project))
     if role == "приёмщик" and not rel.startswith(".."):
         deny("приёмщик проект не правит: он запускает и описывает, что видит.")
+    if role in CHECKERS and not rel.startswith(("..", "route/show/")):
+        deny(f"{role} проект не правит: он проверяет и пишет ответ; показ — только в route/show/.")
+    if rel == os.path.join("route", "gates.json"):
+        deny("route/gates.json пишет только steps.py (через sign.py и holdout.py): переход шага — "
+             "по подписанному отчёту проверяющего, а не рукой.")
     if not TEST_FILE.search(rel) or permitted(project, rel):
         return
     old = gate.read(path)
@@ -182,11 +190,17 @@ def main():
     if tool in ("Read", "Grep", "Glob", "Bash"):
         check_private(tool, blob, cwd)
 
+    if tool != "Read" and "provodnik/signed" in blob.replace("\\", ""):
+        deny("подписи проверок пишет только sign.py. Что подписано — python3 "
+             + os.path.join(ROOT, "scripts", "sign.py") + " list <проект>.")
+
     if tool == "Bash":
         command = data.get("command") or ""
         if re.search(r"steps\.py\b.*\bприёмка\b", command) and "--by человек" not in command:
             deny("приёмку записывает только holdout.py accept --step <шаг> по ответу приёмщика. "
                  "Решение человека после эскалации — steps.py … приёмка --by человек --note \"его слова\".")
+        if "gates.json" in command and re.search(r">|\btee\b|sed\s+-i|perl\s+-p|open\(|json\.dump|write", command):
+            deny("route/gates.json пишет только steps.py (через sign.py и holdout.py), не команда оболочки.")
         if role != "приёмщик":
             check_bash(command, cwd)
     elif tool in ("Write", "Edit", "MultiEdit", "NotebookEdit"):

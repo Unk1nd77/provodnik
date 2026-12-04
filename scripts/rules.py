@@ -153,8 +153,9 @@ def work_checks(project, route):
     commits = [[f for f in b[1:] if f.strip() and not nested_route(project, f)] for b in blocks]
     if (commits and any(CODE_EXT.search(f) and not f.startswith("route/") for f in commits[0])
             and not any(s["status"].lower().startswith("в работе") for s in steps_table(project))):
-            found.append("код меняется, а ни один шаг в ROUTE.md не «в работе»: работа идёт вне маршрута — "
-                         "заведи шаг с проверкой или скажи человеку, что это вне маршрута и сколько стоит (закон 8)")
+        found.append("код меняется, а ни один шаг в ROUTE.md не «в работе»: работа идёт вне маршрута — "
+                     "заведи шаг с проверкой или скажи человеку, что это вне маршрута и сколько стоит (закон 8)")
+    found += check_drift(project, route)
     counts = {}
     if any("route/gates.json" in files for files in commits):
         return found  # шаги проходят проверки — частые правки одного файла здесь обычная работа
@@ -169,6 +170,43 @@ def work_checks(project, route):
         found.append(f"{hot[0]} правился в {counts[hot[0]]} из последних {len(commits)} коммитов — это латание: "
                      "остановись, разбери, почему заплатки не держатся, и вынеси человеку смену подхода "
                      "или разведку готового (закон 9)")
+    return found
+
+
+DRIFT = 15  # коммитов с кодом без единой записанной проверки — работа ушла из-под контроля
+
+
+def check_drift(project, route):
+    """Проверки не зависят от того, закрывается ли веха: последний шаг — с аудитом и приёмкой,
+    и долгая работа без записанной проверки видна сама по себе."""
+    found = []
+    for table in re.findall(r"(?ms)^\|\s*(?:№|#)\s*\|\s*Шаг\s*\|.*?(?=^[^|]|\Z)", route):
+        lines = table.strip().splitlines()
+        head = [c.strip() for c in lines[0].strip().strip("|").split("|")]
+        rows = [r for r in lines[2:] if r.strip().startswith("|")]
+        if not rows or "Проверка" not in head:
+            continue
+        last = [c.strip() for c in rows[-1].strip().strip("|").split("|")]
+        col = head.index("Проверка")
+        need = last[col].lower() if len(last) > col else ""
+        if not ("аудит" in need and "приёмка" in need):
+            found.append(f"последний шаг таблицы («{last[1][:40]}») без «аудит+приёмка» в «Проверке»: итог вехи или "
+                         "задачи пройдёт без независимой сверки (закон 5)")
+    try:
+        records = gates(project).get("steps", {})
+    except ValueError:
+        records = {}
+    dates = [row.get("date", "") for kinds in records.values() for rows in kinds.values() for row in rows]
+    since = max(dates) if dates else ""
+    args = ["log", "--format=tformat:__C__", "--name-only", "--relative"] + (
+        [f"--since={since}"] if since else ["--since=30.days"]) + ["--", "."]
+    blocks = git(project, *args).split("__C__")[1:]
+    coded = sum(1 for b in blocks if any(CODE_EXT.search(f) and not nested_route(project, f)
+                                         for f in b.split("\n")))
+    if coded >= DRIFT:
+        found.append(f"{coded} коммитов с кодом " + (f"после последней записанной проверки ({since[:10]})"
+                     if since else "за 30 дней без единой записанной проверки")
+                     + " — проведи ревью или аудит через sign.py, не дожидаясь конца вехи (закон 5)")
     return found
 
 
@@ -217,6 +255,17 @@ def returns_in_a_row(history):
     return count
 
 
+def unsigned(project, kind, row):
+    """Запись проверки с даты подписей, у которой нет подписанного отчёта (решение человека — не в счёт)."""
+    import sign
+    if kind not in ("ревью", "аудит", "приёмка") or row.get("by") == "человек":
+        return False
+    report = row.get("report") or ""
+    if report in sign.signatures(project):  # подписывали — значит, правка после подписи видна при любой дате
+        return not sign.verified(project, report)
+    return row.get("date", "") >= sign.SINCE
+
+
 def gate_checks(project):
     """Шаг «готово» без записанной проверки; проверка, вернувшая работу MAX_RETURNS раз подряд."""
     try:
@@ -230,6 +279,10 @@ def gate_checks(project):
             if returns_in_a_row(history) >= MAX_RETURNS:
                 found.append(f"шаг {step['id']}: {kind} вернуло работу {MAX_RETURNS} раза подряд — не чини дальше, "
                              "вынеси человеку с вариантами (steps.py)")
+            elif history and unsigned(project, kind, history[-1]):
+                found.append(f"шаг {step['id']}: запись «{kind}» в route/gates.json без подписанного отчёта "
+                             f"({history[-1].get('report') or 'нет файла'}) — проверка записана рукой или отчёт "
+                             "правлен после подписи; проведи её заново через sign.py / holdout.py")
             elif step["status"].lower().startswith("готово") and not (history and history[-1].get("result") == "pass"):
                 found.append(f"шаг {step['id']} отмечен «готово», но {kind} не пройдено: проведи и запиши "
                              f"`steps.py pass <проект> {step['id']} {kind} …` или верни статус «в работе»")
@@ -248,7 +301,8 @@ def projects(save=None):
         return set(save)
     try:
         with open(path) as handle:
-            return {p for p in json.load(handle) if isinstance(p, str)}
+            return {p for p in json.load(handle) if isinstance(p, str)
+                    and not p.startswith(("/tmp/", "/private/tmp/", "/private/var/folders/", "/var/folders/"))}
     except (OSError, ValueError):
         return set()
 

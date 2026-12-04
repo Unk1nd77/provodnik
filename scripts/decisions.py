@@ -55,7 +55,7 @@ def load(project):
         card = {"file": os.path.relpath(path, project), "job": field(text, "Работа"),
                 "verdict": verdict, "covers": covers, "checked": field(text, "Проверено")[:10],
                 "removes": field(text, "Убираем"), "text": text}
-        card["problems"] = problems(card)
+        card["problems"] = problems(card) + signature(project, card)
         cards.append(card)
     return cards + craft_cards(project)
 
@@ -70,6 +70,18 @@ def craft_cards(project):
     return [{"file": f"craft:{rid}", "job": entries[rid]["kind"], "verdict": "взять готовое",
              "covers": entries[rid]["covers"], "checked": entries[rid]["checked"], "removes": "",
              "text": "", "problems": []} for rid in have if rid in entries]
+
+
+def signature(project, card):
+    """С даты подписей карточку пишет разведчик через sign.py, а не строитель; правка после — снимает подпись."""
+    import sign
+    if card["verdict"] == "по слову пользователя" or card["checked"] < sign.SINCE:
+        return []
+    if sign.verified(project, card["file"]):
+        return []
+    return ["карточка не подписана разведчиком или изменена после подписи: разведку запускает программа — "
+            f"python3 {os.path.join(os.path.dirname(os.path.abspath(__file__)), 'sign.py')} run <проект> scout "
+            "--task «работа, масштаб, бюджет, платформа, какие файлы или пакеты покрыть»"]
 
 
 def problems(card):
