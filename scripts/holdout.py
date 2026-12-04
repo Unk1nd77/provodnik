@@ -1,0 +1,160 @@
+#!/usr/bin/env python3
+"""Скрытые сценарии приёмки: строитель их не видит, приёмщик проверяет по ним.
+
+  holdout.py write  <проект> [--words <файл со словами человека>]   # пишет сценарии (отдельный процесс)
+  holdout.py count  <проект>                                         # сколько сценариев, без содержания
+  holdout.py accept <проект> [--step <шаг>] [--budget <долларов>]    # приёмка (отдельный процесс)
+
+Сценарии лежат вне проекта: ~/.provodnik/holdout/<проект>-<отпечаток>/scenarios.md.
+Пишет и читает их только отдельный процесс `claude -p` с переменной PROVODNIK_ROLE
+(сценарист или приёмщик). Хук guard.py не пускает к этой папке никого другого: ни главного
+агента, ни его помощников. Так строитель не может подогнать работу под проверку.
+
+Что строитель получает назад: только «пройдено N из M» и описание провалов словами
+пользователя, без текста сценариев. Полный отчёт приёмщика — рядом со сценариями, для человека.
+С --step результат сам записывается в route/gates.json как проверка «приёмка».
+"""
+import datetime
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+sys.path.insert(0, HERE)
+import rules  # noqa: E402
+
+HOLDOUT = os.path.expanduser("~/.provodnik/holdout")  # не в ~/.claude: туда Claude Code не пишет из claude -p
+ROLE_VAR = "PROVODNIK_ROLE"
+ROLES = ("сценарист", "приёмщик")
+CUT = "=== ДЛЯ СТРОИТЕЛЯ ==="
+
+
+def folder(project):
+    real = os.path.realpath(project)
+    tag = hashlib.sha1(real.encode()).hexdigest()[:8]
+    return os.path.join(HOLDOUT, f"{os.path.basename(real)}-{tag}")
+
+
+def scenarios_path(project):
+    return os.path.join(folder(project), "scenarios.md")
+
+
+def count(project):
+    text = rules.read(scenarios_path(project))
+    return len(re.findall(r"^##\s", text, re.M))
+
+
+def run_claude(project, role, prompt, tools, budget):
+    """Отдельный процесс Claude с ролью: только у него хук открывает папку сценариев."""
+    os.makedirs(folder(project), exist_ok=True)
+    env = dict(os.environ, **{ROLE_VAR: role, "PROVODNIK_HOLDOUT": folder(project)})
+    cmd = ["claude", "-p", prompt, "--model", "sonnet", "--output-format", "json",
+           "--allowedTools", ",".join(tools), "--add-dir", folder(project),
+           "--max-budget-usd", str(budget)]
+    out = subprocess.run(cmd, cwd=project, env=env, capture_output=True, text=True, timeout=1800)
+    try:
+        data = json.loads(out.stdout)
+    except ValueError:
+        raise RuntimeError(f"{role} не ответил: {(out.stderr or out.stdout)[-400:]}")
+    if data.get("is_error"):
+        raise RuntimeError(f"{role} завершился с ошибкой: {str(data.get('result'))[-400:]}")
+    return data.get("result") or "", data.get("total_cost_usd")
+
+
+def prompt_file(name):
+    return rules.read(os.path.join(ROOT, "prompts", name))
+
+
+def write(project, opt):
+    words = ""
+    if opt.get("words"):
+        given = os.path.expanduser(opt["words"])
+        if not os.path.isabs(given) and not os.path.exists(given):
+            given = os.path.join(project, given)  # путь от папки проекта
+        words = rules.read(given).strip()
+        if not words:
+            raise ValueError(f"файл со словами человека пустой или не найден: {opt['words']}")
+    before = count(project)
+    prompt = (prompt_file("scenario-writer.md")
+              + f"\n\n## Задание\nПроект: {project}\nФайл сценариев: {scenarios_path(project)}\n"
+              + f"Сценариев уже есть: {before}.\n"
+              + (f"Слова человека:\n\n{words}\n" if words else "Слов человека отдельно нет: бери ROUTE.md.\n"))
+    reply, cost = run_claude(project, "сценарист", prompt, ["Read", "Grep", "Glob", "Write", "Edit"],
+                             opt.get("budget", "2"))
+    after = count(project)
+    if after <= before:
+        raise ValueError("сценарист ничего не записал. Его ответ: " + reply.strip()[-300:])
+    # содержание не печатаем: его видит только приёмщик и человек
+    print(f"Скрытых сценариев: {after} (добавлено {after - before}). Текст строителю не показывается."
+          + (f" Стоило ${cost:.2f}." if cost else ""))
+    print(f"Человек может прочитать их сам: open {scenarios_path(project)}")
+    return 0
+
+
+def accept(project, opt):
+    total = count(project)
+    if not total:
+        raise ValueError("скрытых сценариев нет — сначала holdout.py write")
+    prompt = (prompt_file("acceptor.md")
+              + f"\n\n## Задание\nПроект: {project}\nФайл сценариев: {scenarios_path(project)}\n"
+              + f"Сценариев: {total}.\n")
+    result, cost = run_claude(project, "приёмщик", prompt, ["Read", "Grep", "Glob", "Bash"],
+                              opt.get("budget", "3"))
+    full, _, public = result.partition(CUT)
+    if not public.strip():
+        raise ValueError("приёмщик не отделил часть для строителя — отчёт не сохранён, повтори приёмку")
+    passed = re.search(r"Пройдено:\s*(\d+)\s*из\s*(\d+)", public)
+    verdict = "принять" if re.search(r"Вердикт:\s*принять", public, re.I) else "вернуть"
+    stamp = datetime.datetime.now().strftime("%Y-%m-%d-%H%M")
+
+    runs = os.path.join(folder(project), "runs")
+    os.makedirs(runs, exist_ok=True)
+    with open(os.path.join(runs, f"{stamp}.md"), "w") as handle:
+        handle.write(result)
+    rel = os.path.join("route", "acceptance", f"{stamp}.md")
+    os.makedirs(os.path.join(project, "route", "acceptance"), exist_ok=True)
+    with open(os.path.join(project, rel), "w") as handle:
+        handle.write("# Приёмка по скрытым сценариям\n\n" + public.strip() + "\n")
+
+    print(f"Приёмка: {verdict}" + (f", пройдено {passed.group(1)} из {passed.group(2)}" if passed else "")
+          + f". Отчёт для строителя: {rel}" + (f". Стоило ${cost:.2f}." if cost else "."))
+    print(f"Полный отчёт для человека: open {os.path.join(runs, stamp + '.md')}")
+    if opt.get("step"):
+        import steps
+        code = steps.record(project, "pass" if verdict == "принять" else "return", opt["step"], "приёмка",
+                            {"by": "приёмщик", "report": rel})
+        return code or (0 if verdict == "принять" else 1)
+    return 0 if verdict == "принять" else 1
+
+
+def main():
+    argv, args, opt, i = sys.argv[1:], [], {}, 0
+    while i < len(argv):
+        if argv[i].startswith("--") and i + 1 < len(argv):
+            opt[argv[i][2:]] = argv[i + 1]
+            i += 2
+        else:
+            args.append(argv[i])
+            i += 1
+    if len(args) != 2 or args[0] not in ("write", "count", "accept"):
+        print(__doc__)
+        return 1
+    project = os.path.realpath(os.path.expanduser(args[1]))
+    try:
+        if rules.route_info(project) is None:
+            raise ValueError(f"в {project} нет ROUTE.md")
+        if args[0] == "count":
+            print(f"Скрытых сценариев: {count(project)}.")
+            return 0
+        return write(project, opt) if args[0] == "write" else accept(project, opt)
+    except (ValueError, RuntimeError, subprocess.TimeoutExpired, OSError) as error:
+        print(f"Не сделано: {error}")
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -12,7 +12,7 @@ import subprocess
 LIMITS = {"light_doc": 6000, "full_doc": 10000, "route": 10000}
 BAD_COMMIT = re.compile(r"\b(wip|temp|fixup)\b|черновик|ещё правк|еще правк", re.I)
 OPEN = ("в работе", "ждёт")
-CHECKS = ("ревью", "аудит", "наблюдатель")   # что может требовать колонка «Проверка» у шага
+CHECKS = ("ревью", "аудит", "приёмка", "наблюдатель")   # что может требовать колонка «Проверка» у шага
 MAX_RETURNS = 3                                # столько возвратов подряд — и дальше решает человек
 STATE = os.path.expanduser("~/.claude/provodnik")
 
