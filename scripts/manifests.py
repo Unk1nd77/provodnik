@@ -114,7 +114,8 @@ def from_command(command):
     found = []
     for match in INSTALL.finditer(command or ""):
         eco = "npm" if match.group(1) else ("cargo" if match.group(4) else "pypi")
-        words = match.group(5).split()
+        # перенаправления (2>&1, > log.txt, < in) — не пакеты
+        words = re.sub(r"\d*(?:>>?|<)&?\s*(?:\d\b|[^\s;&|]+)?", " ", match.group(5)).split()
         skip = False
         for word in words:
             if skip:

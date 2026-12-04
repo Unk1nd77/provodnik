@@ -57,7 +57,19 @@ def load(project):
                 "removes": field(text, "Убираем"), "text": text}
         card["problems"] = problems(card)
         cards.append(card)
-    return cards
+    return cards + craft_cards(project)
+
+
+def craft_cards(project):
+    """Взятая запись книги крафта — уже решение: её стек («покрывает») не требует отдельной карточки."""
+    try:
+        import craft  # noqa: E402
+        entries, have = craft.book(), craft.taken(project)
+    except Exception:  # noqa: BLE001 — книга не должна ломать карточки
+        return []
+    return [{"file": f"craft:{rid}", "job": entries[rid]["kind"], "verdict": "взять готовое",
+             "covers": entries[rid]["covers"], "checked": entries[rid]["checked"], "removes": "",
+             "text": "", "problems": []} for rid in have if rid in entries]
 
 
 def problems(card):

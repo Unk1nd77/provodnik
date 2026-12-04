@@ -51,6 +51,45 @@ def after_edit(tool, data, old):
     return text
 
 
+def written_by_command(command, cwd):
+    """Файлы, которые команда оболочки создаёт или перезаписывает: перенаправление, tee, open(…, "w")."""
+    import re
+    base = cwd
+    lead = re.match(r"\s*cd\s+([^\s;&|]+)\s*&&", command)
+    if lead:
+        base = os.path.join(cwd, os.path.expanduser(lead.group(1).strip("'\"")))
+    found = re.findall(r"(?<![0-9&])>>?\s*['\"]?([\w./~-]+\.\w+)", command)
+    found += re.findall(r"\btee\s+(?:-a\s+)?['\"]?([\w./~-]+\.\w+)", command)
+    found += re.findall(r"open\(\s*['\"]([\w./~-]+\.\w+)['\"]\s*,\s*['\"][wax]", command)
+    paths = []
+    for item in found:
+        path = os.path.expanduser(item)
+        paths.append(os.path.normpath(path if os.path.isabs(path) else os.path.join(base, path)))
+    return [p for p in paths if not p.startswith("/dev/")]
+
+
+def craft_gate(project, rel, content):
+    """Код без взятой записи книги крафта не пишется: ворота отдают агенту её «Коротко»."""
+    import craft  # noqa: E402
+    missing = craft.missing_for_file(project, rel, content)
+    if not missing:
+        return
+    script = os.path.join(ROOT, "scripts", "craft.py")
+    parts = [f"— «{e['id']}» ({os.path.relpath(e['path'], ROOT)}). Коротко:\n{e['short']}\n"
+             f"Взять: python3 {script} take {project} {e['id']}" for e in missing]
+    print(json.dumps({"hookSpecificOutput": {
+        "hookEventName": "PreToolUse",
+        "permissionDecision": "deny",
+        "permissionDecisionReason": (
+            f"Ворота Проводника: {rel} пишется без инструкции из книги крафта. Не изобретай устройство — "
+            "собирай по записи. Возьми её (команда ниже напечатает запись целиком и отметит в route/craft.json), "
+            "прочитай и повтори действие по ней.\n\n" + "\n\n".join(parts)
+            + "\n\nОтступить от записи — только строкой в route/craft-deviations.md: «<id>: что иначе — почему — "
+            "чьё слово»; «<id>: не применяем — почему» снимает запись целиком."),
+    }}, ensure_ascii=False))
+    sys.exit(0)
+
+
 def main():
     event = json.load(sys.stdin)
     tool, data = event.get("tool_name"), event.get("tool_input") or {}
@@ -61,7 +100,14 @@ def main():
 
     new_deps, new_part, project = [], "", None
     if tool == "Bash":
-        asked = manifests.from_command(data.get("command"))
+        command = data.get("command") or ""
+        for path in written_by_command(command, cwd):  # cat > x.py, tee, open(..., "w") — тоже запись кода
+            target_project = find_project(path)
+            if target_project:
+                rel = os.path.relpath(path, target_project)
+                if not rel.startswith(("..", "route" + os.sep, ".claude" + os.sep)):
+                    craft_gate(target_project, rel, command)
+        asked = manifests.from_command(command)
         project = find_project(cwd) if asked else None
         if project:
             known = {(d["eco"], d["name"]) for d in manifests.project_deps(project)}
@@ -80,6 +126,8 @@ def main():
                         if (d["eco"], d["name"]) not in before]
         elif tool == "Write" and old is None and decisions.is_big_new_part(rel, data.get("content") or ""):
             new_part = rel
+        if not rel.startswith(("route" + os.sep, ".claude" + os.sep)):
+            craft_gate(project, rel, after_edit(tool, data, old))
     if not project or not (new_deps or new_part):
         return
 
