@@ -1,0 +1,27 @@
+name: check
+
+# Быстрая проверка оболочки: все скрипты Python компилируются, все JSON читаются.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Python компилируется
+        run: git ls-files -z '*.py' | xargs -0 python3 -m py_compile
+      - name: JSON читается
+        run: git ls-files -z '*.json' | xargs -0 -n1 python3 -m json.tool > /dev/null
