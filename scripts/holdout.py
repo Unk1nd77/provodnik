@@ -95,6 +95,24 @@ def write(project, opt):
     return 0
 
 
+def mismatch(public, total):
+    """Почему «принять» не сходится со счётом; пусто — сходится. Принять можно, только если каждый сценарий
+    пройден или назван «не проверено», и не проверено не больше половины."""
+    passed = re.search(r"Пройдено:\s*(\d+)\s*из\s*(\d+)", public)
+    if not passed:
+        return "нет строки «Пройдено: N из M»"
+    done, of = int(passed.group(1)), int(passed.group(2))
+    skipped = re.search(r"Не проверено:\s*(\d+)", public)
+    skipped = int(skipped.group(1)) if skipped else 0
+    if of != total:
+        return f"посчитано {of} сценариев, а их {total}"
+    if done + skipped < of:
+        return f"пройдено {done} из {of}, не проверено {skipped} — остальные провалены"
+    if skipped * 2 > of:
+        return f"не проверено {skipped} из {of} — больше половины"
+    return ""
+
+
 def accept(project, opt):
     total = count(project)
     if not total:
@@ -109,6 +127,10 @@ def accept(project, opt):
         raise ValueError("приёмщик не отделил часть для строителя — отчёт не сохранён, повтори приёмку")
     passed = re.search(r"Пройдено:\s*(\d+)\s*из\s*(\d+)", public)
     verdict = "принять" if re.search(r"Вердикт:\s*принять", public, re.I) else "вернуть"
+    why = mismatch(public, total) if verdict == "принять" else ""
+    if why:  # слово «принять» не сходится со счётом — решает счёт (В1: 5 из 16 принятых были при N < M)
+        verdict = "вернуть"
+        public = public.rstrip() + f"\n\nВердикт «принять» не засчитан: {why}.\n"
     import sign
     when = datetime.datetime.now().strftime("%Y-%m-%d-%H%M")
     name = sign.new_file(os.path.join(project, "route", "acceptance"), when)  # две приёмки в одну минуту — два файла

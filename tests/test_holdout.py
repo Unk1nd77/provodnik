@@ -193,6 +193,23 @@ class AcceptTests(Stand):
         with open(full) as handle:
             self.assertIn("qwerty-тайна", handle.read(), "полного отчёта для человека нет")
 
+    def test_accept_word_is_checked_against_the_count(self):
+        """Найдено в В1: приёмщик писал «принять» при «Пройдено: 6 из 10» — решает счёт, а не слово."""
+        two = SECRET + "## Сценарий 2: выйти\n"
+        cases = {"Пройдено: 2 из 2\n": 0, "Пройдено: 1 из 2\nНе проверено: 1 (нужен телефон)\n": 0,
+                 "Пройдено: 1 из 2\n": 1, "Пройдено: 1 из 2\nНе проверено: 0\n": 1, "": 1,
+                 "Пройдено: 1 из 1\n": 1, "Пройдено: 0 из 2\nНе проверено: 2\n": 1}
+        self.scenarios(two)
+        for counts, code in cases.items():
+            with self.subTest(counts=counts):
+                self.reply(acceptor_reply("Вердикт: принять\n" + counts))
+                out = self.holdout("accept", self.p)
+                self.assertEqual(out.returncode, code, out.stdout)
+                if code:
+                    self.assertIn("Приёмка: вернуть", out.stdout)
+                    with open(max(self.acceptance(), key=os.path.getmtime)) as handle:
+                        self.assertIn("не засчитан", handle.read())
+
     def test_acceptance_report_is_signed(self):
         self.scenarios(SECRET)
         self.reply(acceptor_reply("Вердикт: вернуть\nПройдено: 0 из 1\n"))
