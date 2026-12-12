@@ -517,6 +517,29 @@ class FilesTest(Base):
                 self.assertEqual([str(w.message)[:60] for w in caught if w.category is ResourceWarning], [])
 
 
+class MemoryTest(Base):
+    def test_big_record_is_not_held_whole(self):
+        """Найдено в В1: parse держал в памяти все строки записи сразу; cost.py по 5 ГБ записей на 8 ГБ ОЗУ
+        увёл машину в своп на 26 ГБ. Строки, которые в ход не попадают, память не занимают."""
+        import tracemalloc
+        junk = "x" * 100_000
+        rows = [{"type": "user", "timestamp": "2026-01-01T00:00:00Z", "message": {"content": "сделай"}}]
+        rows += [{"type": "progress", "timestamp": "2026-01-01T00:00:01Z", "data": junk} for _ in range(200)]
+        rows.append({"type": "garbage"})
+        path = self.session(rows)
+        with open(path, "a") as handle:
+            handle.write("не json\n")
+        tracemalloc.start()
+        try:
+            turns = trace.parse(path)
+            peak = tracemalloc.get_traced_memory()[1]
+        finally:
+            tracemalloc.stop()
+        self.assertEqual(len(turns), 1)
+        self.assertEqual(trace.BROKEN[path], 1)
+        self.assertLess(peak, os.path.getsize(path) // 4, f"пик {peak} при файле {os.path.getsize(path)}")
+
+
 class ObserverTest(Base):
     def answers(self, items):
         path = os.path.join(self.base, "answers.json")

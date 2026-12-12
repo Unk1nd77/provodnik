@@ -91,8 +91,8 @@ def touches(turn, found):
 
 def mentions(path, found):
     try:
-        with open(path, errors="ignore") as handle:
-            return bool(found.search(handle.read()))
+        with open(path, errors="ignore") as handle:  # по строке: файл бывает в сотни мегабайт
+            return any(found.search(line) for line in handle)
     except OSError:
         return False
 

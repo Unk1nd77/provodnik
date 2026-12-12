@@ -188,34 +188,42 @@ def message_of(row):
     return message if isinstance(message, dict) else {}
 
 
-def parse(path):
-    """Запись разговора -> список ходов. Ход: запрос человека, ответы модели, вызовы инструментов."""
-    rows, broken = [], 0
+def rows_of(path, broken=None):
+    """Строки записи по одной, не читая файл целиком: записи бывают по сотне мегабайт и больше.
+    broken — список: в него кладётся число испорченных строк, когда чтение дошло до конца."""
+    bad = 0
     with open(path, errors="ignore") as handle:
-        lines = handle.readlines()
-    for line in lines:
-        if not line.strip():
-            continue
-        try:
-            row = json.loads(line)
-        except ValueError:
-            broken += 1
-            continue
-        if isinstance(row, dict):
-            rows.append(row)
-        else:
-            broken += 1
-    BROKEN[path] = broken
-    results = {}
-    for row in rows:
+        for line in handle:
+            if not line.strip():
+                continue
+            try:
+                row = json.loads(line)
+            except ValueError:
+                bad += 1
+                continue
+            if isinstance(row, dict):
+                yield row
+            else:
+                bad += 1
+    if broken is not None:
+        broken.append(bad)
+
+
+def parse(path):
+    """Запись разговора -> список ходов. Ход: запрос человека, ответы модели, вызовы инструментов.
+    Два прохода по строке: все строки разом в памяти не держатся (В1: записи по 400 МБ на 8 ГБ ОЗУ
+    уводили машину в своп)."""
+    results, broken = {}, []
+    for row in rows_of(path, broken):
         content = message_of(row).get("content")
         if row.get("type") == "user" and isinstance(content, list):
             for block in content:
                 if isinstance(block, dict) and block.get("type") == "tool_result":
                     results[block.get("tool_use_id")] = (block.get("content"), row.get("timestamp"),
                                                          bool(block.get("is_error")))
+    BROKEN[path] = broken[0] if broken else 0
     turns, seen, cur = [], {}, None
-    for row in rows:
+    for row in rows_of(path):
         ts, message = row.get("timestamp"), message_of(row)
         if not ts:
             continue
