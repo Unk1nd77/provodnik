@@ -134,6 +134,19 @@
    ]
   },
   {
+   "id": "native-mod-horizon",
+   "job": "нативный мод Horizon",
+   "now": "native-build",
+   "was": "WASM + помощник",
+   "why": "процессы и потоки",
+   "not_when": "нужна песочница",
+   "checked": "2026-12-12",
+   "sources": [
+    "https://github.com/horizon-rust/horizon/releases",
+    "https://github.com/horizon-rust/horizon-mixins"
+   ]
+  },
+  {
    "id": "password-hash-python",
    "job": "Хранить пароли пользователей в Python-сервисе",
    "now": [
