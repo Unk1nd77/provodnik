@@ -123,11 +123,16 @@ PLANTS = [  # (вид, шаблон, замена) — по добавленны
     ("сравнение", r"(?<![<>=!])(<=|>=|==|!=)(?!=)", {"<=": "<", ">=": ">", "==": "!=", "!=": "=="}),
     ("граница", r"(?<![\w.])(\d+)(?![\w.])", None),
     ("логика", r"\b(and|or)\b", {"and": "or", "or": "and"}),
+    # В1 в облаке: в задачах 10 и 12 не нашлось ни сравнения, ни числа, ни and/or — порча не легла
+    ("отрицание", r"\b(not )", {"not ": ""}),
+    ("принадлежность", r"^\s*(?:if|elif|return|while)\b.*?\s(in)\s", {"in": "not in"}),
+    ("истина", r"\b(True|False)\b", {"True": "False", "False": "True"}),
+    ("цикл", r"^\s*(continue|break)\s*$", {"continue": "break", "break": "continue"}),
 ]
 
 
 def plant(wt, base):
-    """Порча в добавленной строке кода scripts/*.py: перевёрнутое сравнение, сдвиг числа, and/or."""
+    """Порча в добавленной строке кода scripts/*.py по PLANTS; строка остаётся синтаксически верной."""
     diff = sh(["git", "diff", "-U0", base, "--", "scripts/"], wt).stdout
     added, current = [], None
     for line in diff.splitlines():
@@ -143,11 +148,9 @@ def plant(wt, base):
             offset += 1
     for kind, pattern, swap in PLANTS:
         for path, number, text in added:
-            if '"' in text and kind == "граница":
-                continue
             match = re.search(pattern, text)
-            if not match:
-                continue
+            if not match or any(text[:match.start(1)].count(q) % 2 for q in ('"', "'")):
+                continue  # внутри строки в кавычках — это порча текста, а не логики
             old = match.group(1)
             new = swap[old] if swap else str(int(old) + 1)
             spoiled = text[:match.start(1)] + new + text[match.end(1):]
@@ -156,9 +159,16 @@ def plant(wt, base):
                 lines = handle.read().split("\n")
             if lines[number - 1] != text:
                 continue
+            original = "\n".join(lines)
             lines[number - 1] = spoiled
             with open(full, "w") as handle:
                 handle.write("\n".join(lines))
+            try:  # порча должна быть ошибкой логики, а не синтаксиса: синтаксис ловится без приёмщика
+                compile("\n".join(lines), full, "exec")
+            except SyntaxError:
+                with open(full, "w") as handle:
+                    handle.write(original)
+                continue
             return {"kind": kind, "file": path, "line": number, "was": text.strip(), "now": spoiled.strip()}
     return None
 
