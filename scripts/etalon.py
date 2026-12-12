@@ -6,6 +6,8 @@
   etalon.py stale                # строки старше 90 дней — считаются непроверенными
   etalon.py check                # целы ли данные
   etalon.py put < строка.json    # добавить или обновить строку (по полю id)
+  etalon.py solved [слово]       # эталон решений: что уже решали, на чём, что сработало
+  etalon.py solve < строка.json  # добавить или обновить решение (по полю id)
 
 Строка: id, job (работа простыми словами), now (чем делают сегодня), was (чем делали
 раньше), why (одной фразой, почему сменилось), not_when (когда стандарт не нужен),
@@ -14,6 +16,14 @@ pypi:имя, npm:имя, cargo:имя; не пакет (сервис, приём
 
 Строку пишет разведчик по итогам проверки в сети. Строка без двух ссылок и даты
 не принимается: эталон по памяти хуже, чем его отсутствие.
+
+Эталон решений (etalon/solutions.json) — не «чем делают все», а что уже решали в
+конкретных проектах: id, task (что решали), project (где), worked (что сработало),
+failed (что нет; хотя бы одно из двух не пустое), checked, refs (на чём держится
+вывод: commit:<хеш>, run:<путь к записи прогона> или ссылка; не меньше одной);
+по желанию why, not_when, sources (ссылки), stack_row (данные строки, перенесённой
+из эталона стека). Находки под один проект сюда, а не в stack.json: исполнитель
+сверяет с ними свой план, архитектор — с общим эталоном.
 """
 import datetime
 import json
@@ -23,15 +33,22 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PATH = os.path.join(ROOT, "etalon", "stack.json")
+SOLUTIONS = os.path.join(ROOT, "etalon", "solutions.json")
 STALE_DAYS = 90
+REF = re.compile(r"(commit:[0-9a-f]{7,40}|run:\S+|https?://\S+)")
 
 
-def load():
+def load(path=None):
     try:
-        with open(PATH) as handle:
-            return json.load(handle).get("rows") or []
-    except (OSError, ValueError):
+        with open(path or PATH) as handle:
+            rows = json.load(handle).get("rows") or []
+        return rows if isinstance(rows, list) else []
+    except (OSError, ValueError, AttributeError):
         return []
+
+
+def load_solutions():
+    return load(SOLUTIONS)
 
 
 def many(value):
@@ -75,6 +92,78 @@ def problems(row):
     return found
 
 
+def solution_problems(row):
+    """Чего не хватает строке эталона решений, чтобы на неё можно было опереться."""
+    found = []
+    if not re.fullmatch(r"[a-z0-9-]+", str(row.get("id", ""))):
+        found.append("id — латиницей через дефис")
+    for key in ("task", "project"):
+        if not str(row.get(key, "")).strip():
+            found.append(f"нет поля {key}")
+    outcome = [str(x).strip() for key in ("worked", "failed") for x in many(row.get(key))]
+    if not any(outcome):
+        found.append("пусты и worked, и failed: неясно, чем кончилось")
+    if age_days(row) > 10 ** 5:
+        found.append("checked — дата вида ГГГГ-ММ-ДД")
+    refs = row.get("refs")
+    refs = refs if isinstance(refs, list) else []
+    if not refs:
+        found.append("нужна хотя бы одна ссылка в refs: commit:<хеш>, run:<путь> или http")
+    found += [f"refs: «{r}» — не commit:<хеш>, не run:<путь> и не ссылка"
+              for r in refs if not REF.fullmatch(str(r))]
+    sources = row.get("sources") or []
+    found += [f"sources: «{s}» — не ссылка" for s in sources if not str(s).startswith("http")]
+    return found
+
+
+def check_all(rows, solved):
+    """Замечания по обоим файлам: строки, повторы id, одна работа в двух эталонах сразу."""
+    bad = [(r.get("id", "?"), p) for r in rows for p in problems(r)]
+    bad += [(r.get("id", "?"), "решение: " + p) for r in solved for p in solution_problems(r)]
+    for kind, group in (("повтор id", rows), ("повтор id в решениях", solved)):
+        ids = [r.get("id") for r in group]
+        bad += [(i, kind) for i in sorted(set(ids), key=str) if ids.count(i) > 1]
+    both = {r.get("id") for r in rows} & {r.get("id") for r in solved}
+    bad += [(i, "id и в stack.json, и в solutions.json") for i in sorted(both, key=str)]
+    return bad
+
+
+def read_new(args):
+    """Строки для put/solve: из аргумента команды или из stdin. None — не JSON."""
+    try:
+        if len(args) > 1:              # строку дали прямо в команде
+            new = json.loads(args[1])
+        elif sys.stdin.isatty():       # ни файла, ни строки: не ждать ввода молча
+            return None
+        else:
+            new = json.load(sys.stdin)
+    except ValueError:
+        return None
+    return new if isinstance(new, list) else [new]
+
+
+def save(path, rows, new):
+    merged = {r["id"]: r for r in rows}
+    merged.update({r["id"]: r for r in new})
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w") as handle:
+        json.dump({"rows": sorted(merged.values(), key=lambda r: r["id"])}, handle,
+                  ensure_ascii=False, indent=1)
+        handle.write("\n")
+    return len(merged)
+
+
+def show_solution(row):
+    print(f"{row['id']}  —  {row['task']}  [{row['project']}]")
+    if many(row.get("worked")):
+        print(f"    сработало:    {'; '.join(many(row['worked']))}")
+    if many(row.get("failed")):
+        print(f"    не сработало: {'; '.join(many(row['failed']))}")
+    if row.get("why"):
+        print(f"    почему:  {row['why']}")
+    print(f"    проверено {row.get('checked', '?')}: {'  '.join(row.get('refs', []))}")
+
+
 def show(row):
     old = age_days(row) > STALE_DAYS
     print(f"{row['id']}  —  {row['job']}" + ("   [НЕ ПРОВЕРЕНО: старше 90 дней]" if old else ""))
@@ -111,39 +200,36 @@ def main():
             print(f"{row['id']} — проверено {row['checked']}")
         print(f"Устарело строк: {len(old)} из {len(rows)}")
     elif mode == "check":
-        bad = [(r.get("id", "?"), p) for r in rows for p in problems(r)]
-        ids = [r.get("id") for r in rows]
-        bad += [(i, "повтор id") for i in set(ids) if ids.count(i) > 1]
+        solved = load_solutions()
+        bad = check_all(rows, solved)
         for ident, problem in bad:
             print(f"{ident}: {problem}")
-        print(f"Строк: {len(rows)}, замечаний: {len(bad)}")
+        print(f"Строк: {len(rows)}, решений: {len(solved)}, замечаний: {len(bad)}")
         return 1 if bad else 0
-    elif mode == "put":
-        try:
-            if len(sys.argv) > 2:          # строку дали прямо в команде
-                new = json.loads(sys.argv[2])
-            elif sys.stdin.isatty():       # ни файла, ни строки: не ждать ввода молча
-                raise ValueError
-            else:
-                new = json.load(sys.stdin)
-        except ValueError:
+    elif mode == "solved":
+        solved = load_solutions()
+        word = args[1].lower() if len(args) > 1 else ""
+        picked = [r for r in solved if word in json.dumps(r, ensure_ascii=False).lower()]
+        for row in picked:
+            show_solution(row)
+        print(f"\nРешений: {len(picked)} из {len(solved)}.")
+    elif mode in ("put", "solve"):
+        new = read_new(args)
+        if new is None or not all(isinstance(r, dict) for r in new):
             print("На вход нужен JSON: одна строка или список строк.")
             return 1
-        new = new if isinstance(new, list) else [new]
-        bad = [(r.get("id", "?"), p) for r in new for p in problems(r)]
+        check = problems if mode == "put" else solution_problems
+        bad = [(r.get("id", "?"), p) for r in new for p in check(r)]
         if bad:
             for ident, problem in bad:
                 print(f"{ident}: {problem}")
             print("Ничего не записано.")
             return 1
-        merged = {r["id"]: r for r in rows}
-        merged.update({r["id"]: r for r in new})
-        os.makedirs(os.path.dirname(PATH), exist_ok=True)
-        with open(PATH, "w") as handle:
-            json.dump({"rows": sorted(merged.values(), key=lambda r: r["id"])}, handle,
-                      ensure_ascii=False, indent=1)
-            handle.write("\n")
-        print(f"Записано строк: {len(new)}; всего в эталоне: {len(merged)}")
+        if mode == "put":
+            total = save(PATH, rows, new)
+        else:
+            total = save(SOLUTIONS, load_solutions(), new)
+        print(f"Записано строк: {len(new)}; всего: {total}")
     else:
         print(__doc__)
         return 1
