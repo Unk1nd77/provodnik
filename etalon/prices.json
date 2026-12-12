@@ -1,20 +1,9 @@
 {
- "checked": "2026-11-17",
- "source": "Langfuse 4.81, справочник цен моделей",
+ "checked": "2026-12-12",
+ "source": "https://platform.claude.com/docs/en/about-claude/pricing",
  "unit": "доллары за токен",
+ "note": "базовые цены API; Haiku 5.5 при запросе длиннее 100 тыс. токенов — в 5 раз дороже (здесь не учтено); запись в кэш на час — 2× ввода, считает trace.answer_cost",
  "models": {
-  "claude-3-5-haiku-20241022": {
-   "input": 8e-07,
-   "output": 4e-06,
-   "input_cache_read": 8e-08,
-   "input_cache_creation": 1e-06
-  },
-  "claude-3-5-sonnet-20240620": {
-   "input": 3e-06,
-   "output": 1.5e-05,
-   "input_cache_read": 3e-07,
-   "input_cache_creation": 3.75e-06
-  },
   "claude-fable-5": {
    "input": 1e-05,
    "output": 5e-05,
@@ -75,6 +64,12 @@
    "input_cache_read": 1.5e-06,
    "input_cache_creation": 1.875e-05
   },
+  "claude-opus-4-5": {
+   "input": 5e-06,
+   "output": 2.5e-05,
+   "input_cache_read": 5e-07,
+   "input_cache_creation": 6.25e-06
+  },
   "claude-opus-4-5-20251101": {
    "input": 5e-06,
    "output": 2.5e-05,
@@ -117,6 +112,12 @@
    "input_cache_read": 3e-07,
    "input_cache_creation": 3.75e-06
   },
+  "claude-sonnet-4-5": {
+   "input": 3e-06,
+   "output": 1.5e-05,
+   "input_cache_read": 3e-07,
+   "input_cache_creation": 3.75e-06
+  },
   "claude-sonnet-4-5-20250929": {
    "input": 3e-06,
    "output": 1.5e-05,
@@ -124,12 +125,6 @@
    "input_cache_creation": 3.75e-06
   },
   "claude-sonnet-4-6": {
-   "input": 3e-06,
-   "output": 1.5e-05,
-   "input_cache_read": 3e-07,
-   "input_cache_creation": 3.75e-06
-  },
-  "claude-sonnet-4-latest": {
    "input": 3e-06,
    "output": 1.5e-05,
    "input_cache_read": 3e-07,
