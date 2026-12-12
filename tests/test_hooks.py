@@ -334,5 +334,67 @@ class GateMoreTests(Hooks):
         self.assertEqual(self.bash("pip install requests"), "allow")
 
 
+def uncovered_extension():
+    """Расширение кода, под которое в настоящей книге нет записи (книгу пополняют — берём любое свободное)."""
+    sys.path.insert(0, os.path.join(ROOT, "scripts"))
+    import craft
+    entries = craft.book()
+    for ext, tech in sorted(craft.TECH.items()):
+        if not any(craft.applies_to_file(e, "x" + ext) for e in entries.values()):
+            return ext, tech
+    raise AssertionError("книга покрывает все языки из craft.TECH — пробел для теста ворот не найти")
+
+
+class GateGapTests(Hooks):
+    """Пробел книги: код на технологии без записи — ворота говорят «книга пуста», строка отступления открывает."""
+    hook = GATE
+
+    def setUp(self):
+        super().setUp()
+        self.ext, self.tech = uncovered_extension()
+        self.path = os.path.join(self.p, "src", "main" + self.ext)
+
+    def test_code_with_empty_book_is_denied_and_named(self):
+        decision, reason = self.run_hook(GATE, "Write", {"file_path": self.path, "content": "x\n"})
+        self.assertEqual(decision, "deny", reason)
+        self.assertIn(f"книга пуста для {self.tech}", reason)
+        self.assertIn("craft-deviations.md", reason)
+
+    def test_shell_write_with_empty_book_is_denied(self):
+        self.assertEqual(self.bash(f"echo x > src/main{self.ext}"), "deny")
+
+    def test_deviation_line_opens_the_gap(self):
+        self.put("route/craft-deviations.md", f"- {self.tech}: книги нет — по документации — слово владельца\n")
+        self.assertEqual(self.decide("Write", {"file_path": self.path, "content": "x\n"}), "allow")
+
+    def test_line_for_another_technology_does_not_open_it(self):
+        self.put("route/craft-deviations.md", "- python: книги нет — не то\n")
+        self.assertEqual(self.decide("Write", {"file_path": self.path, "content": "x\n"}), "deny")
+
+    def test_non_code_and_route_files_are_not_gated(self):
+        for rel in ("notes.md", "data.json", f"route/tool{self.ext}"):
+            with self.subTest(rel):
+                self.assertEqual(self.decide("Write", {"file_path": os.path.join(self.p, rel), "content": "x\n"}),
+                                 "allow")
+
+
+class GuardShlexRegression(Hooks):
+    """Регрессия 12.12.2026: hook-errors.log владельца — guard: NameError: name 'shlex' is not defined.
+
+    Разбор команды (guard.words) звал shlex без импорта: любая команда оболочки в проекте с ROUTE.md
+    роняла сторожа, и он спрашивал человека. В main импорт пришёл вместе с разбором (a8606a2);
+    тест закрепляет: обычные команды с кавычками, cd и масками проходят, сбой не пишется в журнал.
+    """
+    hook = GUARD
+
+    def test_plain_commands_pass_without_crash(self):
+        for command in ("ls -la", "cd src && rm -f 'old file.txt'", "grep -rn \"x y\" . | head",
+                        "echo 'a # b' > out.txt", "rm -rf build/*.o", "git status; git log -1"):
+            with self.subTest(command=command):
+                self.assertEqual(self.bash(command), "allow")
+        log = os.path.join(self.home, ".claude", "provodnik", "hook-errors.log")
+        self.assertFalse(os.path.exists(log), "сторож упал — см. журнал сбоев в HOME теста")
+
+
 if __name__ == "__main__":
     unittest.main()

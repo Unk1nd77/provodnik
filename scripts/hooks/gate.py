@@ -2,10 +2,12 @@
 """Ворота: новая зависимость или новая крупная часть кода — только с карточкой решения.
 
 Срабатывает перед записью файла и перед командой оболочки, и только в проекте,
-где есть ROUTE.md. Останавливает два случая:
+где есть ROUTE.md. Останавливает три случая:
   1. в манифест (package.json, pyproject.toml, requirements*.txt, Cargo.toml) или
      командой установки добавляется пакет, которого нет ни в одной годной карточке;
-  2. создаётся новый файл с кодом от 150 строк, не покрытый карточкой.
+  2. создаётся новый файл с кодом от 150 строк, не покрытый карточкой;
+  3. код пишется без взятой записи книги крафта — или на технологии, под которую книга
+     пуста (тогда нужна строка в route/craft-deviations.md).
 В ответе говорит, чего не хватает и как это получить. Всё остальное пропускает.
 
 Что НЕ делает: ничего не пишет на диск, не ходит в сеть, не меняет команду.
@@ -117,6 +119,14 @@ def foreign_gate(home, path):
 def craft_gate(project, rel, content):
     """Код без взятой записи книги крафта не пишется: ворота отдают агенту её «Коротко»."""
     import craft  # noqa: E402
+    tech = craft.gap_for_file(project, rel)
+    if tech:  # пробел книги: не молчать, а сказать и дать выход строкой отступления
+        print(json.dumps({"hookSpecificOutput": {
+            "hookEventName": "PreToolUse",
+            "permissionDecision": "deny",
+            "permissionDecisionReason": f"Ворота Проводника: {rel} — {craft.gap_text(tech, project)}",
+        }}, ensure_ascii=False))
+        sys.exit(0)
     missing = craft.missing_for_file(project, rel, content)
     if not missing:
         return
