@@ -18,6 +18,7 @@
 import datetime
 import json
 import os
+import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -34,6 +35,27 @@ def inside(project, path, label):
     if not os.path.isfile(full) or os.path.getsize(full) == 0:
         raise ValueError(f"{label}: файла нет или он пустой — {path}")
     return os.path.relpath(full, os.path.realpath(project))
+
+
+def accepted_files(project):
+    """Несохранённая работа в момент приёмки — её закоммитят следующим коммитом шага. Маршрут не в счёт."""
+    try:  # не rules.git: тот обрезает начало вывода, а у porcelain первая строка начинается с пробела
+        out = subprocess.run(["git", "-C", project, "status", "--porcelain", "-z", "--untracked-files=all"],
+                             capture_output=True, text=True, timeout=5).stdout
+    except (OSError, subprocess.SubprocessError):
+        return []
+    files, parts, i = [], out.split("\0"), 0
+    while i < len(parts):
+        entry = parts[i]
+        i += 1
+        if len(entry) < 4:
+            continue
+        if entry[0] in "RC":  # переименование: за записью идёт старое имя, оно не нужно
+            i += 1
+        path = entry[3:]
+        if path != "ROUTE.md" and not path.startswith("route/"):
+            files.append(path)
+    return sorted(files)
 
 
 def record(project, result, step, kind, opt):
@@ -59,6 +81,9 @@ def record(project, result, step, kind, opt):
             if not opt.get("show"):
                 raise ValueError("аудит принят только с тем, что можно показать человеку: --show <файл>")
             row["show"] = inside(project, opt["show"], "--show")
+    if kind == "приёмка" and result == "pass":  # для журнала брака: что именно приняли (defects.py)
+        row["commit"] = rules.git(project, "rev-parse", "HEAD")
+        row["files"] = accepted_files(project)
     gates = rules.gates(project)
     history = gates.setdefault("steps", {}).setdefault(step, {}).setdefault(kind, [])
     history.append(row)
