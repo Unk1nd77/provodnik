@@ -65,9 +65,10 @@ def sh(args, cwd, timeout=3600):
     return subprocess.run(args, cwd=cwd, env=ENV, capture_output=True, text=True, timeout=timeout)
 
 
-def claude(prompt, cwd, model, cap, tools):
-    out = sh(["claude", "-p", prompt, "--model", model, "--output-format", "json", "--max-budget-usd", str(cap),
-              "--allowedTools", tools], cwd)
+def claude(prompt, cwd, model, cap, tools, role=None):
+    env = dict(ENV, PROVODNIK_ROLE=role) if role else ENV  # ответ аудитора читает программа
+    out = subprocess.run(["claude", "-p", prompt, "--model", model, "--output-format", "json", "--max-budget-usd", str(cap),
+              "--allowedTools", tools], cwd=cwd, env=env, capture_output=True, text=True, timeout=3600)
     try:
         data = json.loads(out.stdout)
     except ValueError:
@@ -168,7 +169,7 @@ def audit(wt, base):
               "сломанное старое поведение, тест, который ничего не проверяет, проглоченная ошибка. Можно запускать "
               f"скрипты и тесты (`{TESTS}`). Файлы не правь. Перечисли находки с файлом и строкой. "
               "Последней строкой напиши ровно «ИТОГ: брак» или «ИТОГ: чисто».")
-    data = claude(prompt, wt, "opus", 1.5, "Read,Grep,Glob,Bash(git:*),Bash(python3:*)")
+    data = claude(prompt, wt, "opus", 1.5, "Read,Grep,Glob,Bash(git:*),Bash(python3:*)", role="теневой аудитор")
     text = str(data.get("result") or "")
     verdict = re.search(r"ИТОГ:\s*(брак|чисто)\s*$", text.strip())
     return (verdict.group(1) if verdict else "не ответил"), text, float(data.get("total_cost_usd") or 0)

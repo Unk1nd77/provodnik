@@ -362,9 +362,10 @@ class BriefTests(Stand):
 
     def setUp(self):
         super().setUp()  # предел машины (PROVODNIK_BRIEF в окружении) не должен менять исход теста
-        saved = os.environ.pop("PROVODNIK_BRIEF", None)
-        if saved is not None:
-            self.addCleanup(os.environ.__setitem__, "PROVODNIK_BRIEF", saved)
+        for name in ("PROVODNIK_BRIEF", "PROVODNIK_ROLE"):
+            saved = os.environ.pop(name, None)
+            if saved is not None:
+                self.addCleanup(os.environ.__setitem__, name, saved)
 
     def brief(self, final, before="", env=None, active=False):
         self.say_user("сделай")
@@ -394,6 +395,11 @@ class BriefTests(Stand):
         self.assertIsNone(self.brief("я" * 300, env={"PROVODNIK_BRIEF": "0"}))
         self.rows.clear()
         self.assertIn("при пределе 400", self.brief("я" * 401, env={"PROVODNIK_BRIEF": "400"}) or "")
+
+    def test_role_process_answer_is_not_cut(self):
+        """Найдено пилотом В1: приёмщик (claude -p с ролью) переписывал отчёт в 150 знаков и терял часть
+        для строителя — приёмка не сохранялась."""
+        self.assertIsNone(self.brief("я" * 300, env={"PROVODNIK_ROLE": "приёмщик"}))
 
     def test_no_second_block_in_the_same_turn(self):
         self.assertIsNone(self.brief("я" * 300, active=True))
