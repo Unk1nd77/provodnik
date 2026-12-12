@@ -5,16 +5,34 @@
 package.json и Cargo.toml — Langfuse (MIT), pyproject.toml — openai-whisper (MIT),
 requirements.txt — ESP8266_RTOS_SDK (Apache-2.0). Ожидаемое выписано из файлов глазами, а не формулой.
 """
+import builtins
+import contextlib
 import os
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCRIPTS = os.path.join(ROOT, "scripts")
 SAMPLES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "manifests")
 sys.path.insert(0, SCRIPTS)
 import manifests  # noqa: E402
+
+
+@contextlib.contextmanager
+def unreadable(*paths):
+    """Файл, который нельзя прочитать. Не chmod 0: root (облако, контейнеры) читает и такие — тест зависел
+    бы от того, кто его запускает (правило 9; найдено облачным пилотом В1)."""
+    real, locked = builtins.open, {os.path.realpath(p) for p in paths}
+
+    def guarded(file, *args, **kwargs):
+        if isinstance(file, (str, bytes, os.PathLike)) and os.path.realpath(file) in locked:
+            raise PermissionError(13, "Permission denied", file)
+        return real(file, *args, **kwargs)
+
+    with mock.patch("builtins.open", guarded):
+        yield
 
 
 def sample(name):
@@ -130,10 +148,10 @@ class ParseTest(unittest.TestCase):
             put("a/b/c/d/package.json", '{"dependencies": {"deep4": "1"}}')
             put("a/b/c/d/e/package.json", '{"dependencies": {"deep5": "1"}}')
             put("0/requirements.txt", "locked\n")
-            os.chmod(os.path.join(tmp, "0", "requirements.txt"), 0)  # нечитаемый — пропустить и идти дальше
             with open(os.path.join(tmp, "a", "b", "c", "package.json"), "ab") as handle:
                 handle.write(b"\n\xff")  # битый байт в конце файла
-            found = {(d["name"], d["file"]) for d in manifests.project_deps(tmp)}
+            with unreadable(os.path.join(tmp, "0", "requirements.txt")):  # нечитаемый — пропустить и идти дальше
+                found = {(d["name"], d["file"]) for d in manifests.project_deps(tmp)}
         # первым по алфавиту путей идёт a/requirements-dev.txt — повтор flask из корня не добавляется
         self.assertEqual(found, {("flask", os.path.join("a", "requirements-dev.txt")),
                                  ("pytest", os.path.join("a", "requirements-dev.txt")),

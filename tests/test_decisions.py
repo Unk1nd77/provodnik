@@ -3,18 +3,36 @@
 Карточки пишутся по форме skills/provodnik/templates/decision.md (это наш формат, не чужой).
 Подписи sign.py живут во временной папке.
 """
+import builtins
+import contextlib
 import json
 import os
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCRIPTS = os.path.join(ROOT, "scripts")
 sys.path.insert(0, SCRIPTS)
 import decisions  # noqa: E402
 import sign  # noqa: E402
+
+
+@contextlib.contextmanager
+def unreadable(*paths):
+    """Файл, который нельзя прочитать. Не chmod 0: root (облако, контейнеры) читает и такие — тест зависел
+    бы от того, кто его запускает (правило 9; найдено облачным пилотом В1)."""
+    real, locked = builtins.open, {os.path.realpath(p) for p in paths}
+
+    def guarded(file, *args, **kwargs):
+        if isinstance(file, (str, bytes, os.PathLike)) and os.path.realpath(file) in locked:
+            raise PermissionError(13, "Permission denied", file)
+        return real(file, *args, **kwargs)
+
+    with mock.patch("builtins.open", guarded):
+        yield
 
 OLD = "2026-12-01"  # до даты подписей: подпись не нужна
 
@@ -94,11 +112,12 @@ class FieldsTest(Cards):
 
     def test_unreadable_and_broken_cards(self):
         self.put("route/decisions/000-a.md", card())
-        os.chmod(os.path.join(self.p, "route", "decisions", "000-a.md"), 0)
         self.put("route/decisions/001-x.md", card())
         with open(os.path.join(self.p, "route", "decisions", "001-x.md"), "ab") as handle:
             handle.write(b"\xff\xfe")
-        self.assertEqual([c["file"] for c in decisions.load(self.p)], [os.path.join("route", "decisions", "001-x.md")])
+        with unreadable(os.path.join(self.p, "route", "decisions", "000-a.md")):
+            loaded = decisions.load(self.p)
+        self.assertEqual([c["file"] for c in loaded], [os.path.join("route", "decisions", "001-x.md")])
 
     def test_each_missing_part_is_named(self):
         cases = {"пустая строка «Покрывает»": card(covers="—"),
@@ -210,8 +229,8 @@ class UncoveredTest(Cards):
         with open(os.path.join(self.p, "logo.png"), "wb") as handle:
             handle.write(b"\x89PNG\r\n\x1a\n\xff\xd8" * 50)  # двоичный файл не роняет обход
         self.put("src/locked.py", "x\n" * 200)
-        os.chmod(os.path.join(self.p, "src", "locked.py"), 0)
-        self.assertEqual(decisions.uncovered(self.p), (["pypi:flask"], [os.path.join("src", "big.py")]))
+        with unreadable(os.path.join(self.p, "src", "locked.py")):
+            self.assertEqual(decisions.uncovered(self.p), (["pypi:flask"], [os.path.join("src", "big.py")]))
         self.assertEqual(decisions.uncovered(self.p, [])[0], ["pypi:requests", "pypi:flask"])  # даны карточки — диск не читается
 
     def test_broken_baseline_is_empty(self):
