@@ -13,7 +13,8 @@
 Краткость — в любой папке: итог хода (текст после последнего вызова инструмента) длиннее
 PROVODNIK_BRIEF знаков (по умолчанию 150, 0 — выключено) возвращается на переписку одним абзацем.
 Исключение — итог, который начинается со слова «ВНИМАНИЕ»: важное, что в предел не помещается.
-Процессы с ролью (PROVODNIK_ROLE: проверяющий, приёмщик, сценарист) не проверяются: их ответ читает программа.
+Меряется только ответ человеку. Не меряются: процессы с ролью (PROVODNIK_ROLE), ход от программы
+(`claude -p`, в записи turnOrigin «sdk») и от другой сессии (turnOrigin «peer») — их ответ читает программа.
 """
 import hashlib
 import json
@@ -88,14 +89,17 @@ def brief_limit():
         return BRIEF
 
 
+NOT_HUMAN = ("sdk", "peer")  # ход начат программой (claude -p) или другой сессией
+
+
 def final_text(transcript):
-    """Итог хода: текст агента после последнего вызова инструмента в последнем ходе человека."""
+    """Итог хода (текст агента после последнего вызова инструмента) и кто начал ход (turnOrigin)."""
     try:
         with open(transcript, errors="ignore") as handle:
             lines = handle.readlines()[-400:]
     except OSError:
-        return ""
-    texts = []
+        return "", None
+    texts, origin = [], None
     for line in lines:
         try:
             item = json.loads(line)
@@ -107,7 +111,7 @@ def final_text(transcript):
         content = message.get("content")
         if item.get("type") == "user" and (isinstance(content, str) or any(
                 isinstance(c, dict) and c.get("type") == "text" for c in content or [])):
-            texts = []
+            texts, origin = [], item.get("turnOrigin")
         elif item.get("type") == "assistant" and isinstance(content, list):
             for part in content:
                 if not isinstance(part, dict):
@@ -116,7 +120,7 @@ def final_text(transcript):
                     texts = []
                 elif part.get("type") == "text" and (part.get("text") or "").strip():
                     texts.append(part["text"].strip())
-    return "\n".join(texts)
+    return "\n".join(texts), origin
 
 
 def too_long(transcript):
@@ -124,7 +128,9 @@ def too_long(transcript):
     if os.environ.get("PROVODNIK_ROLE"):  # проверяющий и приёмщик отвечают программе, а не человеку
         return ""
     limit = brief_limit()
-    said = final_text(transcript)
+    said, origin = final_text(transcript)
+    if origin in NOT_HUMAN:
+        return ""
     if limit <= 0 or len(said) <= limit or ATTENTION.match(said):
         return ""
     return (f"итог хода — {len(said)} знаков при пределе {limit}. Человек читает только итог: перепиши его "

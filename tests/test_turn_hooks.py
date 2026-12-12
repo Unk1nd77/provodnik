@@ -396,6 +396,17 @@ class BriefTests(Stand):
         self.rows.clear()
         self.assertIn("при пределе 400", self.brief("я" * 401, env={"PROVODNIK_BRIEF": "400"}) or "")
 
+    def test_only_answers_to_a_human_are_measured(self):
+        """Ход от claude -p (turnOrigin sdk) или другой сессии (peer) читает программа; человеку — краткость."""
+        for origin, blocked in (("sdk", False), ("peer", False), ("human", True), ("task_notification", True)):
+            with self.subTest(origin=origin):
+                self.rows.clear()
+                self.say_user("сделай")
+                self.rows[-1]["turnOrigin"] = origin
+                self.say_agent("я" * 300)
+                reason = self.stop(STOP, self.stop_event(cwd=self.elsewhere))
+                self.assertEqual(reason is not None, blocked, reason)
+
     def test_role_process_answer_is_not_cut(self):
         """Найдено пилотом В1: приёмщик (claude -p с ролью) переписывал отчёт в 150 знаков и терял часть
         для строителя — приёмка не сохранялась."""
