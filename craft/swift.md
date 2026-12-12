@@ -1,0 +1,66 @@
+---
+id: swift
+вид: основа
+применяется: ext=.swift; files=Package.swift,Package.resolved
+покрывает:
+проверено: 2026-12-12
+статус: черновик — в прогоне не проверено
+источники: https://www.swift.org/getting-started/cli-swiftpm/ https://www.swift.org/install/ https://www.swift.org/blog/swift-6.4-released/ https://raw.githubusercontent.com/swiftlang/swift-package-manager/main/Sources/PackageManagerDocs/Documentation.docc/CreatingSwiftPackage.md https://raw.githubusercontent.com/swiftlang/swift-package-manager/main/Sources/PackageManagerDocs/Documentation.docc/ResolvingPackageVersions.md https://raw.githubusercontent.com/swiftlang/swift-migration-guide/main/Guide.docc/EnableDataRaceSafety.md https://github.com/swiftlang/swift-format https://github.com/swiftlang/swift-testing https://github.com/affaan-m/ECC/tree/main/rules/swift
+проверки: swift build || swift test || swift format lint --strict --recursive Sources Tests
+---
+# Основа: проект на Swift (SwiftPM)
+
+Сверено со swift.org и исходниками документации SwiftPM (Swift 6.4.3, декабрь 2026). Запись про пакеты SwiftPM: серверы, утилиты, библиотеки. Приложение для iOS/macOS собирается в Xcode (`xcodebuild`) — правила кода те же, сборка своя.
+
+## Коротко
+
+- Проект — пакет SwiftPM: `swift package init --type executable` (программа), `--type library` (по умолчанию), `--type tool` (утилита с разбором аргументов). Сборка `swift build`, запуск `swift run`, тесты `swift test`.
+- Первая строка `Package.swift` — `// swift-tools-version: 6.x`: от 6.0 включён режим языка Swift 6 со строгой проверкой гонок данных. Оставить 5.x — значит молча отключить её.
+- `Package.resolved` приложения и сервиса — в гит; в CI — `--force-resolved-versions`. `.build/` — не в гит. Новая зависимость — только с карточкой решения.
+- Тесты — **Swift Testing** (`import Testing`, `@Test`, `#expect`): входит в тулчейн Swift 6, зависимость не нужна.
+- Код: `let` и `struct` по умолчанию; общее изменяемое состояние — в `actor`; типы, которые ходят между задачами, — `Sendable`.
+- Готово, когда: `swift build` без предупреждений, `swift test` зелёный, `swift format lint --strict` чистый.
+
+## Устройство
+
+```
+<проект>/
+  Package.swift              # swift-tools-version, цели, зависимости
+  Package.resolved           # в гит для программ и сервисов
+  .swift-format              # настройки форматтера (JSON), по желанию
+  Sources/
+    <Имя>/main.swift         # или @main: тонкий вход
+    <Имя>Core/…              # логика — отдельной целью-библиотекой
+  Tests/
+    <Имя>CoreTests/…
+```
+
+- Логика — в библиотечной цели, программа — тонкая обёртка над ней: тестовая цель зависит от библиотеки.
+- Предупреждения как ошибки (Swift 6.2+): в цели `swiftSettings: [.treatAllWarnings(as: .error)]`.
+- Переход старого кода: по целям `.swiftLanguageMode(.v5)` и постепенно включать проверки, а не наоборот.
+- Конкурентность — структурная: `async let`, `TaskGroup`; `Task { }` без хранения и отмены — нет.
+- Журнал — `Logger` (на Apple — `os.Logger`, на сервере — swift-log по карточке), не `print`.
+- Форматтер — `swift format` из тулчейна (swift-format от swiftlang). Настройки по умолчанию: `swift format dump-configuration`.
+
+## Запрещено
+
+- `try!`, `as!` и `!` для распаковки на данных снаружи.
+- `@unchecked Sendable` и `nonisolated(unsafe)` без комментария, почему это безопасно.
+- `DispatchQueue` и блокировки в новом коде там, где хватает `actor` и `async`.
+- Секреты в коде и `UserDefaults`; на устройствах Apple — Keychain.
+- Два форматтера сразу (swift-format и SwiftFormat) — выбрать один, по умолчанию тот, что в тулчейне.
+
+## Частые ошибки
+
+- `swift format lint` без `--strict` выходит с кодом 0 даже с замечаниями стиля.
+- Ждать, что `Package.resolved` закрепит версии у тех, кто подключил твою библиотеку: он действует только для корневого пакета.
+- Флаг покрытия `--enable-code-coverage` устарел — теперь `--enable-coverage`.
+- Сильные ссылки в замыканиях, которые хранит объект, — цикл удержания; `[weak self]` там, где замыкание живёт дольше вызова.
+- Ловить ошибку и терять её тип: в Swift 6 есть типизированные `throws(MyError)` для своих ошибок.
+
+## Готово, когда
+
+- `swift build` — без ошибок и предупреждений;
+- `swift test` — зелёный, тесты есть на каждую функцию с логикой;
+- `swift format lint --strict --recursive Sources Tests` — код выхода 0;
+- в README одна команда запуска (`swift run <имя>`), и она работает в чистой папке.
