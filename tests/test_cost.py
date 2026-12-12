@@ -91,6 +91,15 @@ class CostTest(unittest.TestCase):
         self.assertEqual(both["answers"], 1)
         self.assertAlmostEqual(both["usd"], 10 * 1e-6 + 1000 * 1e-5)
 
+    def test_hour_cache_write_costs_double_input(self):
+        row = answer("2026-12-01T07:00:01Z", "g1", out=0)
+        row["message"]["usage"].update({"input_tokens": 0, "cache_creation_input_tokens": 1000,
+                                        "cache_creation": {"ephemeral_1h_input_tokens": 600,
+                                                           "ephemeral_5m_input_tokens": 400}})
+        write(os.path.join(self.own, "s8.jsonl"), [prompt("2026-12-01T07:00:00Z"), row])
+        both = cost.totals(self.report())[2]
+        self.assertAlmostEqual(both["usd"], 400 * 1e-6 + 600 * 2 * 1e-6)
+
     def test_unknown_model_is_reported_not_priced(self):
         write(os.path.join(self.own, "s7.jsonl"), [prompt("2026-12-01T08:00:00Z"),
                                                    answer("2026-12-01T08:00:01Z", "f1", model="new-model")])

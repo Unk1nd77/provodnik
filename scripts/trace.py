@@ -126,6 +126,17 @@ def prices(cfg):
     return {}
 
 
+def answer_cost(usage, price):
+    """Цена одного ответа по ценам API. Запись в кэш на час стоит вдвое дороже ввода, а не как пятиминутная
+    (таблица цен знает только пятиминутную): сверено с total_cost_usd у claude -p 12.12.2026, расхождение 0 %."""
+    hour = min(usage.get("input_cache_creation_1h", 0), usage.get("input_cache_creation", 0))
+    return (usage.get("input", 0) * price.get("input", 0)
+            + usage.get("output", 0) * price.get("output", 0)
+            + usage.get("input_cache_read", 0) * price.get("input_cache_read", 0)
+            + (usage.get("input_cache_creation", 0) - hour) * price.get("input_cache_creation", 0)
+            + hour * 2 * price.get("input", 0))
+
+
 # ---------- разбор записи разговора ----------
 
 def uid(*parts):
@@ -212,7 +223,8 @@ def parse(path):
             seen[ident] = {"id": ident, "ts": ts, "model": message.get("model"), "text": text, "usage": {
                 "input": usage.get("input_tokens", 0), "output": usage.get("output_tokens", 0),
                 "input_cache_read": usage.get("cache_read_input_tokens", 0),
-                "input_cache_creation": usage.get("cache_creation_input_tokens", 0)}}
+                "input_cache_creation": usage.get("cache_creation_input_tokens", 0),
+                "input_cache_creation_1h": (usage.get("cache_creation") or {}).get("ephemeral_1h_input_tokens", 0)}}
             cur["answers"].append(seen[ident])
         elif text:
             seen[ident]["text"] = (seen[ident]["text"] + "\n" + text).strip()
@@ -298,7 +310,7 @@ def counts(path, table=None):
                     if answer["model"] and answer["model"] != "<synthetic>":
                         unpriced.add(answer["model"])
                     price = {}
-                c["цена"] += sum(answer["usage"][k] * price.get(k, 0) for k in answer["usage"])
+                c["цена"] += answer_cost(answer["usage"], price)
             for tool in turn["tools"]:
                 c["вызовы инструментов"] += 1
                 c["ошибки инструментов"] += tool["error"]

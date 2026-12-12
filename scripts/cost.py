@@ -57,7 +57,7 @@ def add_answer(acc, answer, table, unpriced):
         if answer["model"] and answer["model"] != "<synthetic>":
             unpriced.add(answer["model"])
         return
-    acc["usd"] += sum(answer["usage"].get(k, 0) * price.get(k, 0) for k, _ in KEYS)
+    acc["usd"] += tracing.answer_cost(answer["usage"], price)
 
 
 def merge(a, b):
