@@ -266,14 +266,18 @@ def returns_in_a_row(history):
     return count
 
 
-def unsigned(project, kind, row):
-    """Запись проверки с даты подписей, у которой нет подписанного отчёта (решение человека — не в счёт)."""
+def unsigned(project, kind, row, step=None):
+    """Запись проверки с даты подписей, у которой нет подписанного отчёта (решение человека — не в счёт).
+
+    Подписанный отчёт тоже не в счёт, если подписан с другим итогом или для другого шага.
+    """
     import sign
     if kind not in ("ревью", "аудит", "приёмка") or row.get("by") == "человек":
         return False
     report = row.get("report") or ""
     if report in sign.signatures(project):  # подписывали — значит, правка после подписи видна при любой дате
-        return not sign.verified(project, report)
+        signed = sign.verified(project, report)
+        return not signed or sign.misfit(signed, row.get("result"), step) is not None
     return row.get("date", "") >= sign.SINCE
 
 
@@ -290,7 +294,7 @@ def gate_checks(project):
             if returns_in_a_row(history) >= MAX_RETURNS:
                 found.append(f"шаг {step['id']}: {kind} вернуло работу {MAX_RETURNS} раза подряд — не чини дальше, "
                              "вынеси человеку с вариантами (steps.py)")
-            elif history and unsigned(project, kind, history[-1]):
+            elif history and unsigned(project, kind, history[-1], step['id']):
                 found.append(f"шаг {step['id']}: запись «{kind}» в route/gates.json без подписанного отчёта "
                              f"({history[-1].get('report') or 'нет файла'}) — проверка записана рукой или отчёт "
                              "правлен после подписи; проведи её заново через sign.py / holdout.py")

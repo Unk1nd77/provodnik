@@ -55,11 +55,13 @@ def signatures(project):
     return data if isinstance(data, dict) else {}
 
 
-def stamp(project, rel, role, verdict, cost=None):
-    """Подписать файл проекта: его отпечаток, кто проверял, когда, с каким итогом."""
+def stamp(project, rel, role, verdict, cost=None, step=None):
+    """Подписать файл проекта: его отпечаток, кто проверял, когда, с каким итогом и для какого шага."""
     data = signatures(project)
     data[rel] = {"sha256": digest(os.path.join(project, rel)), "role": role, "verdict": verdict,
                  "date": datetime.datetime.now().isoformat(timespec="minutes"), "cost": cost}
+    if step is not None:
+        data[rel]["step"] = str(step)
     os.makedirs(SIGNED, exist_ok=True)
     with open(store(project), "w") as handle:
         json.dump(data, handle, ensure_ascii=False, indent=1)
@@ -72,6 +74,31 @@ def verified(project, rel):
     if not row or not os.path.isfile(path):
         return None
     return row if digest(path) == row.get("sha256") else None
+
+
+def misfit(row, result, step=None):
+    """Почему подписанный отчёт не годится записи шага; None — годится.
+
+    «pass» записывается только по отчёту с итогом pass; отчёт, подписанный для шага, годится только ему.
+    """
+    if result == "pass" and row.get("verdict") not in ("pass", "card"):
+        return f"отчёт подписан с итогом «{row.get('verdict')}», а записывается pass"
+    if step is not None and row.get("step") is not None and str(row["step"]) != str(step):
+        return f"отчёт подписан для шага {row['step']}, а записывается шаг {step}"
+    return None
+
+
+def new_file(folder, stem, ext=".md"):
+    """Создать в папке файл с новым именем: stem.md, stem-2.md… Два отчёта одной минуты не затирают друг друга."""
+    os.makedirs(folder, exist_ok=True)
+    n = 1
+    while True:
+        name = stem + (f"-{n}" if n > 1 else "") + ext
+        try:
+            os.close(os.open(os.path.join(folder, name), os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o644))
+            return name
+        except FileExistsError:
+            n += 1
 
 
 def agent_text(role):
@@ -129,11 +156,11 @@ def run(project, role, opt):
         if not found:
             raise ValueError(f"{role} не написал последней строкой «ИТОГ: pass|return» — отчёт не принят, повтори")
         verdict = found.group(1).lower()
-        rel = os.path.join("route", "reviews", f"{when}-{role}.md")
+        rel = os.path.join("route", "reviews", new_file(os.path.join(project, "route", "reviews"), f"{when}-{role}"))
     os.makedirs(os.path.dirname(os.path.join(project, rel)), exist_ok=True)
     with open(os.path.join(project, rel), "w") as handle:
         handle.write(reply + "\n")
-    stamp(project, rel, role, verdict, cost)
+    stamp(project, rel, role, verdict, cost, step=opt.get("step") if role != "scout" else None)
     print(f"{role}: {verdict}. Отчёт: {rel} (подписан; правка файла снимет подпись)."
           + (f" Стоило ${cost:.2f}." if cost else ""))
     if opt.get("step") and role != "scout":

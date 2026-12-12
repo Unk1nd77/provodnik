@@ -77,6 +77,10 @@ def record(project, result, step, kind, opt):
             raise ValueError(f"отчёт {row['report']} не подписан или изменён после подписи. Проверку запускает "
                              f"программа: sign.py run <проект> <роль> --task … --step {step} (ревью, аудит) "
                              "или holdout.py accept --step (приёмка). Решение человека — --by человек --note")
+        signed = sign.verified(project, row["report"]) if kind in SIGNED_KINDS else None
+        problem = signed and sign.misfit(signed, result, step)
+        if problem:
+            raise ValueError(f"{row['report']}: {problem}. Решение человека — --by человек --note")
         if kind == "аудит" and result == "pass":
             if not opt.get("show"):
                 raise ValueError("аудит принят только с тем, что можно показать человеку: --show <файл>")

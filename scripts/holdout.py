@@ -109,22 +109,23 @@ def accept(project, opt):
         raise ValueError("приёмщик не отделил часть для строителя — отчёт не сохранён, повтори приёмку")
     passed = re.search(r"Пройдено:\s*(\d+)\s*из\s*(\d+)", public)
     verdict = "принять" if re.search(r"Вердикт:\s*принять", public, re.I) else "вернуть"
-    stamp = datetime.datetime.now().strftime("%Y-%m-%d-%H%M")
+    import sign
+    when = datetime.datetime.now().strftime("%Y-%m-%d-%H%M")
+    name = sign.new_file(os.path.join(project, "route", "acceptance"), when)  # две приёмки в одну минуту — два файла
+    stamp = name[:-len(".md")]
 
     runs = os.path.join(folder(project), "runs")
     os.makedirs(runs, exist_ok=True)
-    with open(os.path.join(runs, f"{stamp}.md"), "w") as handle:
+    with open(os.path.join(runs, name), "w") as handle:
         handle.write(result)
-    rel = os.path.join("route", "acceptance", f"{stamp}.md")
-    os.makedirs(os.path.join(project, "route", "acceptance"), exist_ok=True)
+    rel = os.path.join("route", "acceptance", name)
     with open(os.path.join(project, rel), "w") as handle:
         handle.write("# Приёмка по скрытым сценариям\n\n" + public.strip() + "\n")
 
     print(f"Приёмка: {verdict}" + (f", пройдено {passed.group(1)} из {passed.group(2)}" if passed else "")
           + f". Отчёт для строителя: {rel}" + (f". Стоило ${cost:.2f}." if cost else "."))
     print(f"Полный отчёт для человека: open {os.path.join(runs, stamp + '.md')}")
-    import sign
-    sign.stamp(project, rel, "приёмщик", "pass" if verdict == "принять" else "return", cost)
+    sign.stamp(project, rel, "приёмщик", "pass" if verdict == "принять" else "return", cost, step=opt.get("step"))
     if opt.get("step"):
         import steps
         code = steps.record(project, "pass" if verdict == "принять" else "return", opt["step"], "приёмка",
