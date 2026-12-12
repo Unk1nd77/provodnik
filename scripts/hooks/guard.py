@@ -18,11 +18,14 @@
      `.env` чужих проектов, остановка Docker-контейнеров — только с его подтверждением
      в окне Claude Code («ask»): согласие на одно не распространяется на соседнее.
 
-Что НЕ делает: ничего не пишет, не ходит в сеть. Любая ошибка — тихий пропуск с записью в журнал.
+Что НЕ делает: ничего не пишет, не ходит в сеть. Сбой самого сторожа — запись в журнал и вопрос
+человеку («ask»): ограда, которая молча пропускает при ошибке, не ограда.
 """
+import glob
 import json
 import os
 import re
+import shlex
 import subprocess
 import sys
 
@@ -31,14 +34,18 @@ sys.path.insert(0, os.path.join(ROOT, "scripts"))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 HOLDOUT_MARKS = ("provodnik/holdout", "PROVODNIK_ROLE", "PROVODNIK_HOLDOUT")
+HOLDOUT = os.path.join(os.path.expanduser("~"), ".provodnik", "holdout")
 TEST_FILE = re.compile(
     r"(^|/)(tests?|__tests__|specs?)/"
     r"|(^|/)test_[^/]+\.py$|_test\.(py|go|rb)$|\.(test|spec)\.[cm]?[jt]sx?$")
 WEAKEN = re.compile(
-    r"@pytest\.mark\.(skip|xfail)|pytest\.skip\(|unittest\.skip|\bassert\s+True\b"
-    r"|\b(it|test|describe)\.(skip|only|todo)\(|\bx(it|describe|test)\(|\bt\.Skip\(")
-BASH_DESTROY = re.compile(
-    r"(?:^|[;&|(]\s*|\s)((?:git\s+rm|rm|mv|truncate|sed\s+-i|perl\s+-pi)\s[^;&|]*|>>?\s*[\w./-]+)")
+    r"pytest\.mark\.(skip|xfail)|pytest\.skip\(|unittest\.skip|\bSkipTest\b|\bskipTest\(|expectedFailure"
+    r"|\bassert\s+True\b|^\s+return\s*$"
+    r"|\b(it|test|describe)\.(skip|only|todo)\(|\bx(it|describe|test)\(|\bt\.Skip\(", re.MULTILINE)
+# команды, которые удаляют или перезаписывают файл; у копирования и ссылки цель — последний аргумент
+ERASE = {"rm", "unlink", "shred", "truncate", "mv", "tee"}
+LAST_IS_TARGET = {"cp", "install", "ln", "rsync"}
+SEGMENTS = re.compile(r"&&|\|\||[;|\n]")
 PERMITS = os.path.join("route", "test-changes.md")
 CHECKERS = ("code-reviewer", "security-reviewer", "auditor", "critic", "scout")  # роли sign.py
 PRIVATE = re.compile(
@@ -156,19 +163,98 @@ def check_test_write(tool, data, cwd, role):
              "Дописывать новые проверки можно, менять старые — нет. " + how)
 
 
+def words(segment):
+    try:
+        return shlex.split(segment, comments=True)
+    except ValueError:
+        return segment.split()
+
+
+def destroyed(command, cwd):
+    """Пути (абсолютные), которые команда удаляет, переносит или перезаписывает. Учитывает `cd`."""
+    out, here = [], cwd
+    for segment in SEGMENTS.split(command):
+        args = words(segment)
+        while args and (args[0] in ("sudo", "command", "exec", "nohup", "time") or "=" in args[0].split("/")[0]):
+            args = args[1:]
+        if not args:
+            continue
+        verb, rest = os.path.basename(args[0]), args[1:]
+        plain = [a for a in rest if not a.startswith("-")]
+        if verb == "cd":
+            here = os.path.join(here, os.path.expanduser(plain[0])) if plain else os.path.expanduser("~")
+            continue
+        if verb == "git" and rest[:1] in (["rm"], ["mv"]):
+            verb, plain = rest[0], [a for a in rest[1:] if not a.startswith("-")]
+        targets = []
+        if verb in ERASE or verb == "rm":
+            targets = plain
+        elif verb in LAST_IS_TARGET:
+            targets = plain[-1:]
+        elif verb in ("sed", "perl") and any(re.match(r"-\w*i", a) for a in rest):
+            targets = plain[1:]  # первый — сценарий правки
+        elif verb == "find" and ("-delete" in rest or "-exec" in rest):
+            targets = [a for a in rest[:next((i for i, a in enumerate(rest) if a.startswith("-")), len(rest))]]
+        elif verb == "dd":
+            targets = [a[3:] for a in rest if a.startswith("of=")]
+        targets += re.findall(r"(?<![0-9&<])>>?\s*['\"]?([^\s'\";&|<>]+)", segment)
+        targets += re.findall(r"open\(\s*['\"]([^'\"]+)['\"]\s*,\s*['\"][wax]", segment)
+        for target in targets:
+            path = os.path.join(here, os.path.expanduser(target))
+            found = glob.glob(path) if any(c in target for c in "*?[") else []
+            out += [os.path.realpath(p) for p in found or [path]]
+    return out
+
+
 def check_bash(command, cwd):
+    targets = destroyed(command, cwd)
+    for target in targets:
+        if os.path.basename(target) == "gates.json" and os.path.basename(os.path.dirname(target)) == "route":
+            deny("route/gates.json пишет только steps.py (через sign.py и holdout.py), не команда оболочки.")
     project = find_project(cwd)
     if not project:
         return
-    targets = []  # только то, что команда удаляет, переносит или перезаписывает
-    for segment in BASH_DESTROY.findall(command):
-        targets += re.findall(r"[\w./-]+", segment)
-    for token in targets:
-        rel = os.path.relpath(os.path.realpath(os.path.join(cwd, token)), os.path.realpath(project))
-        if TEST_FILE.search(rel) and not rel.startswith("..") and os.path.exists(os.path.join(project, rel)) \
-                and tracked(project, rel) and not permitted(project, rel):
-            deny(f"команда удаляет, переносит или переписывает тест {rel}. Тесты меняются только правкой "
-                 f"с разрешением в {PERMITS} (путь, почему, чьё слово). Если тест падает — чини код.")
+    root = os.path.realpath(project)
+    tests = [t for t in tracked_files(project) if TEST_FILE.search(t)]
+    for target in targets:
+        rel = os.path.relpath(target, root)
+        if rel.startswith(".."):
+            continue
+        hit = [t for t in tests if rel == "." or t == rel or t.startswith(rel.rstrip("/") + "/")]
+        hit = [t for t in hit if not permitted(project, t)]
+        if hit:
+            deny(f"команда удаляет, переносит или переписывает тест {hit[0]}"
+                 + (f" (и ещё {len(hit) - 1})" if len(hit) > 1 else "")
+                 + f". Тесты меняются только правкой с разрешением в {PERMITS} (путь, почему, чьё слово). "
+                 "Если тест падает — чини код.")
+
+
+def tracked_files(project):
+    try:
+        out = subprocess.run(["git", "-C", project, "ls-files", "-z"], capture_output=True, text=True, timeout=5)
+        return [f for f in out.stdout.split("\0") if f]
+    except (OSError, subprocess.SubprocessError):
+        return []
+
+
+def touches_holdout(tool, data, cwd):
+    """Обращение к папке скрытых сценариев — по нормализованному пути, а не по тексту."""
+    hold = os.path.realpath(HOLDOUT)
+    parent = os.path.dirname(hold)
+    for key in ("file_path", "notebook_path", "path"):
+        value = data.get(key)
+        if not value:
+            continue
+        path = os.path.realpath(os.path.join(cwd, os.path.expanduser(str(value))))
+        if path == hold or path.startswith(hold + os.sep):
+            return True
+        if tool in ("Grep", "Glob") and path == parent:  # поиск по ~/.provodnik заходит и в сценарии
+            return True
+    if tool == "Bash":
+        command = data.get("command") or ""
+        if ".provodnik" in command and re.search(r"hold|[*?\[]", command):
+            return True
+    return False
 
 
 def main():
@@ -182,7 +268,8 @@ def main():
     else:
         blob = json.dumps(data, ensure_ascii=False)
 
-    if role not in ("сценарист", "приёмщик") and any(mark in blob for mark in HOLDOUT_MARKS):
+    if role not in ("сценарист", "приёмщик") and (any(mark in blob for mark in HOLDOUT_MARKS)
+                                                 or touches_holdout(tool, data, cwd)):
         deny("скрытые сценарии приёмки видит только приёмщик. Строитель получает от него «пройдено N из M» "
              "и описание провалов. Приёмка: python3 " + os.path.join(ROOT, "scripts", "holdout.py")
              + " accept <проект> --step <шаг>; сколько сценариев: holdout.py count <проект>.")
@@ -196,13 +283,20 @@ def main():
 
     if tool == "Bash":
         command = data.get("command") or ""
-        if re.search(r"steps\.py\b.*\bприёмка\b", command) and "--by человек" not in command:
-            deny("приёмку записывает только holdout.py accept --step <шаг> по ответу приёмщика. "
-                 "Решение человека после эскалации — steps.py … приёмка --by человек --note \"его слова\".")
+        for segment in SEGMENTS.split(command):  # «--by человек» должно быть аргументом, а не комментарием
+            args = words(segment)
+            if any(re.search(r"steps\.py$", a) for a in args) and "приёмка" in args \
+                    and not any(a == "--by" and b == "человек" for a, b in zip(args, args[1:])):
+                deny("приёмку записывает только holdout.py accept --step <шаг> по ответу приёмщика. "
+                     "Решение человека после эскалации — steps.py … приёмка --by человек --note \"его слова\".")
         if "gates.json" in command and re.search(r">|\btee\b|sed\s+-i|perl\s+-p|open\(|json\.dump|write", command):
             deny("route/gates.json пишет только steps.py (через sign.py и holdout.py), не команда оболочки.")
         if role != "приёмщик":
             check_bash(command, cwd)
+        else:
+            for target in destroyed(command, cwd):
+                if os.path.basename(target) == "gates.json":
+                    deny("route/gates.json пишет только steps.py, не команда оболочки.")
     elif tool in ("Write", "Edit", "MultiEdit", "NotebookEdit"):
         check_test_write(tool, data, cwd, role)
 
@@ -212,9 +306,11 @@ if __name__ == "__main__":
         main()
     except SystemExit:
         raise
-    except Exception:  # хук никогда не должен ломать работу
+    except Exception:  # сбой ограды не пропускает молча: действие ждёт слова человека
         try:
             import journal
             journal.crashed("guard")
         except Exception:  # noqa: BLE001
             pass
+        ask("сторож упал и не смог проверить действие (сбой записан в ~/.claude/provodnik/hook-errors.log). "
+            "Подтверди, если действие безопасно.")

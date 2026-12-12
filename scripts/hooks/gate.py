@@ -9,7 +9,7 @@
 В ответе говорит, чего не хватает и как это получить. Всё остальное пропускает.
 
 Что НЕ делает: ничего не пишет на диск, не ходит в сеть, не меняет команду.
-Любая ошибка — тихий пропуск: работа не должна зависеть от хука.
+Сбой самих ворот — запись в журнал и вопрос человеку («ask»), а не молчаливый пропуск.
 """
 import json
 import re
@@ -222,10 +222,16 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except Exception:  # хук никогда не должен ломать работу
+    except Exception:  # сбой ворот не пропускает молча: действие ждёт слова человека
         try:
             sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
             import journal
             journal.crashed("gate")
         except Exception:  # noqa: BLE001
             pass
+        print(json.dumps({"hookSpecificOutput": {
+            "hookEventName": "PreToolUse",
+            "permissionDecision": "ask",
+            "permissionDecisionReason": "Ворота Проводника упали и не смогли проверить действие (сбой записан в "
+                                        "~/.claude/provodnik/hook-errors.log). Подтверди, если действие безопасно.",
+        }}, ensure_ascii=False))

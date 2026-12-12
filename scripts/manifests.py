@@ -105,7 +105,7 @@ def project_deps(project):
 
 
 INSTALL = re.compile(
-    r"(?:^|[;&|]\s*|\bsudo\s+)(?:(npm|pnpm|yarn|bun)\s+(?:install|i|add)|(pip3?|uv\s+pip)\s+install"
+    r"(?:^|[;&|]\s*|\bsudo\s+)(?:python[\d.]*\s+-m\s+)?(?:(npm|pnpm|yarn|bun)\s+(?:install|i|add)|(pip3?|uv\s+pip)\s+install"
     r"|(uv|poetry|pdm)\s+add|(cargo)\s+add)\b([^;&|\n]*)")
 
 
