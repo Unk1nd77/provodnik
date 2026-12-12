@@ -51,7 +51,8 @@ def config():
     """Настройки Langfuse. Нет файла — None (не настроен). Файл есть, но негоден — None и заметка почему."""
     path = os.path.join(HOME, "langfuse.env")
     try:
-        lines = open(path).read().splitlines()
+        with open(path) as handle:
+            lines = handle.read().splitlines()
     except OSError:
         return None
     env = {}
@@ -80,7 +81,8 @@ def call(cfg, method, path, body=None, timeout=30):
                                  {"Authorization": cfg["auth"], "Content-Type": "application/json",
                                   "x-langfuse-ingestion-version": "4"}, method=method)
     try:
-        raw = urllib.request.urlopen(req, timeout=timeout).read()
+        with urllib.request.urlopen(req, timeout=timeout) as response:
+            raw = response.read()
         return json.loads(raw) if raw.strip() else {}
     except Exception as error:  # noqa: BLE001
         detail = ""
@@ -97,7 +99,7 @@ def prices(cfg):
     path = os.path.join(HOME, "prices.json")
     try:
         if datetime.datetime.now().timestamp() - os.path.getmtime(path) < 86400:
-            return json.load(open(path))
+            return load_json(path)
     except (OSError, ValueError):
         pass
     table, page, whole = {}, 1, False
@@ -115,11 +117,12 @@ def prices(cfg):
         page += 1
     if table and whole:  # обрезанную таблицу не запоминаем: цена молча занизится на сутки
         os.makedirs(HOME, exist_ok=True)
-        json.dump(table, open(path, "w"))
+        with open(path, "w") as handle:
+            json.dump(table, handle)
         return table
     for fallback in (path, os.path.join(ROOT, "etalon", "prices.json")):  # старый кэш, затем снимок из оболочки
         try:
-            data = json.load(open(fallback))
+            data = load_json(fallback)
             return data.get("models", data)
         except (OSError, ValueError):
             continue
@@ -174,6 +177,17 @@ def shell_commit(ts):
 BROKEN = {}   # сколько строк записи не разобрано, по файлам
 
 
+def load_json(path):
+    with open(path) as handle:
+        return json.load(handle)
+
+
+def message_of(row):
+    """Поле message записи; не словарь (новый тип записи) — пустое, разбор не падает."""
+    message = row.get("message")
+    return message if isinstance(message, dict) else {}
+
+
 def parse(path):
     """Запись разговора -> список ходов. Ход: запрос человека, ответы модели, вызовы инструментов."""
     rows, broken = [], 0
@@ -194,7 +208,7 @@ def parse(path):
     BROKEN[path] = broken
     results = {}
     for row in rows:
-        content = (row.get("message") or {}).get("content")
+        content = message_of(row).get("content")
         if row.get("type") == "user" and isinstance(content, list):
             for block in content:
                 if isinstance(block, dict) and block.get("type") == "tool_result":
@@ -202,13 +216,15 @@ def parse(path):
                                                          bool(block.get("is_error")))
     turns, seen, cur = [], {}, None
     for row in rows:
-        ts, message = row.get("timestamp"), row.get("message") or {}
+        ts, message = row.get("timestamp"), message_of(row)
         if not ts:
             continue
         content = message.get("content")
         prompt = (row.get("type") == "user" and not row.get("isMeta")
                   and (isinstance(content, str) or (isinstance(content, list) and not any(
                       isinstance(b, dict) and b.get("type") == "tool_result" for b in content))))
+        if cur is None and not prompt and row.get("type") != "assistant":
+            continue  # служебные строки до первого запроса (queue-operation и др.) ходом не являются
         if prompt or cur is None:
             cur = {"n": len(turns) + 1, "start": ts, "end": ts, "prompt": text_of(content) if prompt else "",
                    "cwd": row.get("cwd"), "answers": [], "tools": [], "said": ""}
@@ -249,8 +265,8 @@ def subagents(path):
     for sub in sorted(glob.glob(path[:-6] + "/subagents/*.jsonl")):
         kind = ""
         try:
-            kind = json.load(open(sub[:-6] + ".meta.json")).get("agentType", "")
-        except (OSError, ValueError):
+            kind = load_json(sub[:-6] + ".meta.json").get("agentType", "")
+        except (OSError, ValueError, AttributeError):
             pass
         found.append((kind or "agent", sub))
     return found
@@ -529,7 +545,7 @@ def digest(path, limit):
 
 def verdict(cfg, path, answers_path, run):
     """Ответы наблюдателя (JSON: [{вопрос, ответ: да/нет/не видно, где, почему}]) -> оценки. Код 0 — всё записано."""
-    answers = json.load(open(answers_path))
+    answers = load_json(answers_path)
     if not isinstance(answers, list) or not answers:
         raise ValueError(f"{answers_path}: нужен непустой список ответов")
     session = session_of(path, run)
@@ -550,7 +566,8 @@ def verdict(cfg, path, answers_path, run):
     score(cfg, session, "наблюдатель: замечаний", bad)
     keep = os.path.join(HOME, "verdicts", session + ".json")  # копия на диске: без Langfuse ответы не пропадают
     os.makedirs(os.path.dirname(keep), exist_ok=True)
-    json.dump({"запись": path, "замечаний": bad, "ответы": answers}, open(keep, "w"), ensure_ascii=False, indent=1)
+    with open(keep, "w") as handle:
+        json.dump({"запись": path, "замечаний": bad, "ответы": answers}, handle, ensure_ascii=False, indent=1)
     if unclear:
         note("ответ наблюдателя не «да / нет / не видно», записан как «не видно»: " + "; ".join(unclear))
     where = (f"оценок принято {SCORES[True]}, не принято {SCORES[False]}" if cfg else "в Langfuse не отправлено")
@@ -560,7 +577,7 @@ def verdict(cfg, path, answers_path, run):
 
 def tasks(cfg, path):
     """Учебные задачи -> датасет; сыгранные прогоны привязываются к задачам как запуски. Код 0 — всё записано."""
-    data = json.load(open(path))
+    data = load_json(path)
     name = data.get("dataset", "учебные задачи Проводника")
     lost = call(cfg, "POST", "v2/datasets", {"name": name, "description": data.get("description")}) is None
     for task in data["tasks"]:
