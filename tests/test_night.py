@@ -137,6 +137,13 @@ class NightTest(unittest.TestCase):
         self.assertEqual(night.night()["verdict"], "вернуть")
         self.assertEqual(self.calls, 3)
 
+    def test_task_from_issue_does_not_touch_queue(self):
+        self.windows, self.verdicts = [20], [True]
+        log = night.night(task="Почини CI на main: ссылка", label="issue-7", today="2026-12-14")
+        self.assertEqual((log["verdict"], log["branch"]), ("принять", "night/2026-12-14-issue-7"))
+        self.assertEqual(self.branch_file(log, night.QUEUE), QUEUE)
+        self.assertIn("Почини CI", self.branch_file(log, "docs/runs/night/2026-12-14-issue-7.md"))
+
     def test_empty_queue_does_nothing(self):
         with open(os.path.join(self.repo, night.QUEUE), "w") as handle:
             handle.write("- [x] всё сделано\n")

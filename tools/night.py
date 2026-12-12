@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Ночной прогон вехи В2 (docs/runs/v2-plan.md): одна задача из очереди без человека.
 
-  python3 tools/night.py run [--cap N] [--stop-at N] [--install-hooks]
+  python3 tools/night.py run [--cap N] [--stop-at N] [--install-hooks] [--task "слова" --label issue-N]
   python3 tools/night.py queue          # что в очереди
 
 Берёт первую строку без галочки из docs/runs/night-queue.md и делает её в worktree с веткой
@@ -172,13 +172,17 @@ def prepare(item, run_id, base):
     return wt, branch
 
 
-def night(cap=CAP, stop_at=STOP_AT, today=None):
-    """Одна ночь. Возвращает строку итога (она же пишется в журнал на ветке ночи)."""
+def night(cap=CAP, stop_at=STOP_AT, today=None, task=None, label=None):
+    """Одна ночь. Возвращает строку итога (она же пишется в журнал на ветке ночи).
+    task — слова задачи не из очереди (issue «Почини CI»), label — метка в имени ветки (issue-1)."""
     t0 = time.time()
-    items = [i for i in read_queue(os.path.join(ROOT, QUEUE)) if not i["done"]]
-    if not items:
-        return {"verdict": "очередь пуста"}
-    item = items[0]
+    if task:
+        item = {"n": label or "task", "text": task.strip(), "lines": None}
+    else:
+        items = [i for i in read_queue(os.path.join(ROOT, QUEUE)) if not i["done"]]
+        if not items:
+            return {"verdict": "очередь пуста"}
+        item = items[0]
     run_id = f"{today or datetime.date.today().isoformat()}-{item['n']}"
     base = sh(["git", "rev-parse", "HEAD"], ROOT).stdout.strip()
     log = {"id": run_id, "task": item["text"], "base": base, "rounds": [], "alarms": [], "window": {}}
@@ -244,8 +248,9 @@ def finish(wt, item, log):
         handle.write("\n".join(lines) + "\n")
     with open(os.path.join(wt, LEDGER), "a") as handle:
         handle.write(json.dumps(log, ensure_ascii=False) + "\n")
-    tick(os.path.join(wt, QUEUE), item, f"{log['verdict']}, отчёт `{report}`")
-    sh(["git", "add", report, LEDGER, QUEUE], wt)
+    if item["lines"]:  # задача из очереди — галочка; задача из issue очередь не трогает
+        tick(os.path.join(wt, QUEUE), item, f"{log['verdict']}, отчёт `{report}`")
+    sh(["git", "add", report, LEDGER] + ([QUEUE] if item["lines"] else []), wt)
     message = f"Ночь {log['id']}: {log['verdict']}"
     done = sh(["git", "commit", "-q", "-m", message, "-m", f"Отчёт: {report}. Задача: {log['task'][:200]}"], wt)
     if done.returncode:  # без коммита отчёт не уйдёт с веткой — молчать нельзя
@@ -265,6 +270,10 @@ def main(argv=None):
     for name in ("cap", "stop-at"):
         if "--" + name in args:
             opts[name.replace("-", "_")] = float(args[args.index("--" + name) + 1])
+    if "--task" in args:
+        opts["task"] = args[args.index("--task") + 1]
+    if "--label" in args:
+        opts["label"] = re.sub(r"[^\w-]", "-", args[args.index("--label") + 1])
     if "--install-hooks" in args:
         sh([sys.executable, os.path.join(ROOT, "scripts", "install_hooks.py")], ROOT)
     log = night(**opts)
