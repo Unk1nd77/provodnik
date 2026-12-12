@@ -27,6 +27,12 @@ def stream(five, seven=10):
 
 class NightTest(unittest.TestCase):
     def setUp(self):
+        # коммит отчёта делает сам прогонщик: имя автора не должно зависеть от машины (в CI его нет)
+        identity = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t",
+                    "GIT_COMMITTER_EMAIL": "t@t", "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+        patcher = mock.patch.dict(os.environ, identity)
+        patcher.start()
+        self.addCleanup(patcher.stop)
         self.tmp = tempfile.TemporaryDirectory()
         base = os.path.realpath(self.tmp.name)
         self.repo = os.path.join(base, "repo")
@@ -98,6 +104,12 @@ class NightTest(unittest.TestCase):
         self.assertEqual(row["window"]["five_hour"], 30.0)
         with open(os.path.join(self.repo, night.QUEUE)) as handle:
             self.assertEqual(handle.read(), QUEUE)  # в main ничего не пошло
+
+    def test_failed_report_commit_is_an_error(self):
+        self.windows, self.verdicts = [20], [True]
+        with mock.patch.dict(os.environ, {"GIT_AUTHOR_NAME": "", "GIT_COMMITTER_NAME": ""}):
+            log = night.night()
+        self.assertIn("коммит отчёта не сделан", log.get("error", ""))
 
     def test_night_stops_when_it_used_its_share_of_the_window(self):
         self.windows, self.verdicts = [10, 40], [False, False, False]

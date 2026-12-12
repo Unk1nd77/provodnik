@@ -247,7 +247,9 @@ def finish(wt, item, log):
     tick(os.path.join(wt, QUEUE), item, f"{log['verdict']}, отчёт `{report}`")
     sh(["git", "add", report, LEDGER, QUEUE], wt)
     message = f"Ночь {log['id']}: {log['verdict']}"
-    sh(["git", "commit", "-q", "-m", message, "-m", f"Отчёт: {report}. Задача: {log['task'][:200]}"], wt)
+    done = sh(["git", "commit", "-q", "-m", message, "-m", f"Отчёт: {report}. Задача: {log['task'][:200]}"], wt)
+    if done.returncode:  # без коммита отчёт не уйдёт с веткой — молчать нельзя
+        log["error"] = "коммит отчёта не сделан: " + (done.stderr or done.stdout).strip()[-300:]
 
 
 def main(argv=None):
@@ -267,7 +269,9 @@ def main(argv=None):
         sh([sys.executable, os.path.join(ROOT, "scripts", "install_hooks.py")], ROOT)
     log = night(**opts)
     print(f"Ночь {log.get('id', '—')}: {log['verdict']}" + (f" · {log['stop']}" if log.get("stop") else ""))
-    return 0 if log["verdict"] in ("принять", "очередь пуста") else 1
+    if log.get("error"):
+        print("Сбой: " + log["error"])
+    return 0 if log["verdict"] in ("принять", "очередь пуста") and not log.get("error") else 1
 
 
 if __name__ == "__main__":
