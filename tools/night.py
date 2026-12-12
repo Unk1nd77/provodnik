@@ -1,0 +1,274 @@
+#!/usr/bin/env python3
+"""Ночной прогон вехи В2 (docs/runs/v2-plan.md): одна задача из очереди без человека.
+
+  python3 tools/night.py run [--cap N] [--stop-at N] [--install-hooks]
+  python3 tools/night.py queue          # что в очереди
+
+Берёт первую строку без галочки из docs/runs/night-queue.md и делает её в worktree с веткой
+night/<дата>-<n>: сценарист (holdout.py write) → строитель (claude -p, до 3 кругов) → тревожные
+сигналы (scripts/alarms.py) → приёмка (holdout.py accept).
+
+Потолок — доля 5-часового окна подписки, не доллары: каждый вызов строителя идёт с stream-json,
+из строки rate_limit_event берётся five_hour.utilization. Новый круг не начинается, если окно занято
+на --stop-at % (по умолчанию 85) или ночь съела больше --cap пунктов (по умолчанию 50).
+Тревожный сигнал — стоп: работа не принимается.
+
+Итог — коммит на ветке ночи: отчёт docs/runs/night/<id>.md, строка в docs/runs/night.jsonl,
+галочка в очереди. Ветку пушит тот, кто запускал (облачная задача); в main ничего не идёт.
+Код выхода: 0 — принято или очередь пуста, 1 — не принято (вернули, сигнал, потолок, сбой).
+"""
+import datetime
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+QUEUE = os.path.join("docs", "runs", "night-queue.md")
+LEDGER = os.path.join("docs", "runs", "night.jsonl")
+REPORTS = os.path.join("docs", "runs", "night")
+WORK = os.environ.get("NIGHT_WORK") or os.path.expanduser("~/night-work")
+TESTS = "python3 -W error::ResourceWarning -m unittest discover -s tests"
+ROUNDS, BUILDER_USD = 3, "3"
+CAP, STOP_AT = 50, 85  # пункты 5-часового окна за ночь; занятость окна, с которой вызов не начинается
+
+ROUTE = """# Ночная задача {id}
+
+Режим: **Задача**.
+
+**Масштаб:** один человек, правка в Проводнике.
+
+**Хорошо, когда:** {words}
+
+| № | Шаг | Кто | Проверка | Статус |
+|---|---|---|---|---|
+| 1 | {words} | строитель | приёмка | в работе |
+
+Как запускать: скрипты — `python3 scripts/<имя>.py`, тесты — `{tests}`.
+"""
+
+
+def sh(args, cwd, timeout=3600, env=None):
+    return subprocess.run(args, cwd=cwd, env=env or os.environ, capture_output=True, text=True, timeout=timeout)
+
+
+def read_queue(path):
+    """[{n, done, text, lines: (с, по)}] — пункт `- [ ]`/`- [x]` и его строки-продолжения с отступом."""
+    try:
+        with open(path) as handle:
+            lines = handle.read().split("\n")
+    except OSError:
+        return []
+    items = []
+    for i, line in enumerate(lines):
+        found = re.match(r"- \[( |x|X)\] (.*)", line)
+        if found:
+            items.append({"n": len(items) + 1, "done": found.group(1) != " ", "text": found.group(2).strip(),
+                          "lines": [i, i]})
+        elif items and line.startswith("  ") and line.strip() and items[-1]["lines"][1] == i - 1:
+            items[-1]["text"] += " " + line.strip()
+            items[-1]["lines"][1] = i
+    return items
+
+
+def tick(path, item, note):
+    with open(path) as handle:
+        lines = handle.read().split("\n")
+    first = item["lines"][0]
+    lines[first] = lines[first].replace("- [ ]", "- [x]", 1)
+    last = item["lines"][1]
+    lines[last] = lines[last] + f" — {note}"
+    with open(path, "w") as handle:
+        handle.write("\n".join(lines))
+
+
+def window(stream):
+    """Занятость окон подписки из вывода stream-json: {'five_hour': %, 'seven_day': %} по последней строке."""
+    found = {}
+    for line in (stream or "").splitlines():
+        try:
+            row = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(row, dict) and row.get("type") == "rate_limit_event":
+            windows = (row.get("rate_limit_info") or {}).get("unifiedWindows") or {}
+            for name in ("five_hour", "seven_day"):
+                share = (windows.get(name) or {}).get("utilization")
+                if isinstance(share, (int, float)):
+                    found[name] = round(share * 100, 1)
+    return found
+
+
+def result_of(stream):
+    for line in reversed((stream or "").splitlines()):
+        try:
+            row = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(row, dict) and row.get("type") == "result":
+            return row
+    return {"is_error": True, "result": (stream or "")[-500:]}
+
+
+def builder(prompt, wt):
+    """Один вызов строителя: (ответ, занятость окон)."""
+    out = sh(["claude", "-p", prompt, "--model", "sonnet", "--output-format", "stream-json", "--verbose",
+              "--max-budget-usd", BUILDER_USD, "--allowedTools", "Read,Grep,Glob,Edit,Write,Bash"], wt)
+    return result_of(out.stdout), window(out.stdout)
+
+
+def scenarios(wt):
+    out = sh([sys.executable, os.path.join(ROOT, "scripts", "holdout.py"), "write", wt, "--words", "route/words.md"], wt)
+    return out.returncode == 0, out.stdout.strip()[-300:]
+
+
+def accept(wt):
+    for _ in range(2):  # приёмщик иногда не отделяет часть для строителя — один повтор
+        out = sh([sys.executable, os.path.join(ROOT, "scripts", "holdout.py"), "accept", wt, "--step", "1"], wt)
+        if "не отделил" not in out.stdout:
+            break
+    folder = os.path.join(wt, "route", "acceptance")
+    names = sorted(f for f in os.listdir(folder) if f.endswith(".md")) if os.path.isdir(folder) else []
+    report = ""
+    if names:
+        with open(os.path.join(folder, names[-1])) as handle:
+            report = handle.read()
+    return out.returncode == 0, report
+
+
+def alarms(wt, base):
+    out = sh([sys.executable, os.path.join(ROOT, "scripts", "alarms.py"), wt, "--base", base, "--json"], wt)
+    try:
+        return json.loads(out.stdout or "[]")
+    except ValueError:
+        return [{"kind": "сигналы не прочитаны", "file": "", "line": 0, "text": out.stdout[-200:]}]
+
+
+def prompt_for(wt, words, returned=""):
+    text = (f"Ты строитель в репозитории Проводника, папка {wt}. Задача владельца: «{words}».\n"
+            "Сделай правку и тест на неё (новый тест; существующие тесты не меняй). "
+            f"Прогони весь набор: `{TESTS}` — он должен быть зелёным. Закоммить одним коммитом: "
+            "`git add <файлы>`, сообщение по-русски — первая строка что изменилось, пустая строка, тело: зачем "
+            "и как проверено. ROUTE.md, route/ и docs/runs/ не трогай и не коммить. Не пушь.")
+    if returned:
+        text += "\n\nПриёмка вернула работу. Что не так, как видит человек:\n" + returned + "\nИсправь и закоммить."
+    return text
+
+
+def prepare(item, run_id, base):
+    wt = os.path.join(WORK, run_id)
+    branch = "night/" + run_id
+    if not os.path.exists(wt):
+        made = sh(["git", "worktree", "add", "-q", "-b", branch, wt, base], ROOT)
+        if made.returncode:
+            raise RuntimeError("worktree: " + made.stderr.strip()[-300:])
+    with open(os.path.join(wt, "ROUTE.md"), "w") as handle:
+        handle.write(ROUTE.format(id=run_id, words=item["text"], tests=TESTS))
+    os.makedirs(os.path.join(wt, "route"), exist_ok=True)
+    with open(os.path.join(wt, "route", "words.md"), "w") as handle:
+        handle.write(f"Слова владельца (ночь {run_id}): {item['text']}\n")
+    return wt, branch
+
+
+def night(cap=CAP, stop_at=STOP_AT, today=None):
+    """Одна ночь. Возвращает строку итога (она же пишется в журнал на ветке ночи)."""
+    t0 = time.time()
+    items = [i for i in read_queue(os.path.join(ROOT, QUEUE)) if not i["done"]]
+    if not items:
+        return {"verdict": "очередь пуста"}
+    item = items[0]
+    run_id = f"{today or datetime.date.today().isoformat()}-{item['n']}"
+    base = sh(["git", "rev-parse", "HEAD"], ROOT).stdout.strip()
+    log = {"id": run_id, "task": item["text"], "base": base, "rounds": [], "alarms": [], "window": {}}
+    wt, log["branch"] = prepare(item, run_id, base)
+    ok, said = scenarios(wt)
+    log["scenarios"] = said.splitlines()[:1]
+    start = None
+    returned, verdict = "", "сбой"
+    if not ok:
+        log["error"] = "сценарист: " + said
+    for attempt in range(1, ROUNDS + 1 if ok else 1):
+        now = log["window"].get("five_hour")
+        if now is not None and now >= stop_at:
+            verdict = "потолок"
+            log["stop"] = f"окно подписки занято на {now} % (предел {stop_at} %)"
+            break
+        if now is not None and start is not None and now - start >= cap:
+            verdict = "потолок"
+            log["stop"] = f"ночь заняла {round(now - start, 1)} пунктов окна (потолок {cap})"
+            break
+        answer, seen = builder(prompt_for(wt, item["text"], returned), wt)
+        if seen:
+            log["window"] = seen
+            if start is None:  # до первого вызова занятость не видна: точка отсчёта — после него
+                start = seen.get("five_hour")
+        found = alarms(wt, base)
+        if found:
+            verdict = "сигнал"
+            log["alarms"] = found
+            log["stop"] = "тревожный сигнал: " + "; ".join(f"{a['kind']} {a['file']}:{a['line']}".strip() for a in found)
+            break
+        passed, report = accept(wt)
+        verdict = "принять" if passed else "вернуть"
+        log["rounds"].append({"verdict": verdict, "builder_error": bool(answer.get("is_error")),
+                              "passed": (re.search(r"Пройдено:\s*\d+\s*из\s*\d+", report) or [""])[0]})
+        if passed:
+            break
+        returned = report.split("=== ДЛЯ СТРОИТЕЛЯ ===")[-1].strip() if report else "приёмка без отчёта"
+    log.update(verdict=verdict, minutes=round((time.time() - t0) / 60, 1),
+               date=datetime.datetime.now().isoformat(timespec="minutes"))
+    finish(wt, item, log)
+    return log
+
+
+def finish(wt, item, log):
+    """Отчёт, строка журнала и галочка — одним коммитом на ветке ночи."""
+    report = os.path.join(REPORTS, log["id"] + ".md")
+    lines = [f"# Ночь {log['id']}", "", f"Задача: {log['task']}", "", f"Итог: **{log['verdict']}**"]
+    if log.get("stop"):
+        lines.append(f"Остановка: {log['stop']}")
+    if log.get("error"):
+        lines.append(f"Сбой: {log['error']}")
+    for n, r in enumerate(log["rounds"], 1):
+        lines.append(f"- круг {n}: {r['verdict']} {r['passed']}".rstrip())
+    win = log.get("window") or {}
+    if win:
+        lines.append(f"Окно подписки после ночи: 5 ч — {win.get('five_hour')} %, 7 дн — {win.get('seven_day')} %.")
+    lines += ["", f"Ветка `{log['branch']}`, база `{log['base'][:7]}`, {log['minutes']} мин.",
+              "Ждёт человека: " + ("слить ветку после просмотра." if log["verdict"] == "принять"
+                                  else "решить, что делать с задачей (повторить, переписать слова, снять).")]
+    os.makedirs(os.path.join(wt, REPORTS), exist_ok=True)
+    with open(os.path.join(wt, report), "w") as handle:
+        handle.write("\n".join(lines) + "\n")
+    with open(os.path.join(wt, LEDGER), "a") as handle:
+        handle.write(json.dumps(log, ensure_ascii=False) + "\n")
+    tick(os.path.join(wt, QUEUE), item, f"{log['verdict']}, отчёт `{report}`")
+    sh(["git", "add", report, LEDGER, QUEUE], wt)
+    message = f"Ночь {log['id']}: {log['verdict']}"
+    sh(["git", "commit", "-q", "-m", message, "-m", f"Отчёт: {report}. Задача: {log['task'][:200]}"], wt)
+
+
+def main(argv=None):
+    args = list(sys.argv[1:] if argv is None else argv)
+    if args[:1] == ["queue"]:
+        for item in read_queue(os.path.join(ROOT, QUEUE)):
+            print(("[x] " if item["done"] else "[ ] ") + item["text"][:120])
+        return 0
+    if args[:1] != ["run"]:
+        print(__doc__.strip().splitlines()[2].strip())
+        return 2
+    opts = {"cap": CAP, "stop_at": STOP_AT}
+    for name in ("cap", "stop-at"):
+        if "--" + name in args:
+            opts[name.replace("-", "_")] = float(args[args.index("--" + name) + 1])
+    if "--install-hooks" in args:
+        sh([sys.executable, os.path.join(ROOT, "scripts", "install_hooks.py")], ROOT)
+    log = night(**opts)
+    print(f"Ночь {log.get('id', '—')}: {log['verdict']}" + (f" · {log['stop']}" if log.get("stop") else ""))
+    return 0 if log["verdict"] in ("принять", "очередь пуста") else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

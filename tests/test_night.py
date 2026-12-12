@@ -1,0 +1,143 @@
+"""Ночной прогон tools/night.py (веха В2): очередь, потолок по окну подписки, стоп по сигналу, отчёт на ветке.
+
+Строитель, сценарист и приёмщик подменены: тест проверяет решения прогонщика, а не модели."""
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+import night  # noqa: E402
+
+GIT = ["git", "-c", "core.hooksPath=/dev/null", "-c", "user.name=t", "-c", "user.email=t@t",
+       "-c", "commit.gpgsign=false"]
+QUEUE = "# Очередь\n\n- [x] сделанная\n- [ ] первая задача\n  с продолжением\n- [ ] вторая задача\n"
+
+
+def stream(five, seven=10):
+    rows = [{"type": "rate_limit_event", "rate_limit_info": {"unifiedWindows": {
+                "five_hour": {"utilization": five / 100}, "seven_day": {"utilization": seven / 100}}}},
+            {"type": "result", "result": "сделал", "is_error": False}]
+    return "\n".join(json.dumps(r) for r in rows)
+
+
+class NightTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        base = os.path.realpath(self.tmp.name)
+        self.repo = os.path.join(base, "repo")
+        os.makedirs(os.path.join(self.repo, "docs", "runs"))
+        with open(os.path.join(self.repo, night.QUEUE), "w") as handle:
+            handle.write(QUEUE)
+        self.git(self.repo, "init", "-q", "-b", "main")
+        self.git(self.repo, "add", "-A")
+        self.git(self.repo, "commit", "-qm", "очередь")
+        for name, value in (("ROOT", self.repo), ("WORK", os.path.join(base, "work"))):
+            patcher = mock.patch.object(night, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        self.windows = []  # занятость окна после каждого вызова строителя
+        self.verdicts = []  # вердикты приёмки по кругам
+        self.found = []     # сигналы alarms по кругам
+        self.calls = 0
+        for name, fake in (("builder", self.fake_builder), ("scenarios", lambda wt: (True, "Сценариев: 5")),
+                           ("accept", self.fake_accept), ("alarms", lambda wt, base: self.found.pop(0) if self.found else [])):
+            patcher = mock.patch.object(night, name, fake)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def git(self, where, *args):
+        return subprocess.run(GIT + ["-C", where, *args], check=True, capture_output=True, text=True).stdout
+
+    def fake_builder(self, prompt, wt):
+        self.calls += 1
+        out = stream(self.windows.pop(0)) if self.windows else ""
+        return night.result_of(out), night.window(out)
+
+    def fake_accept(self, wt):
+        verdict = self.verdicts.pop(0)
+        return verdict, f"Полный отчёт\n=== ДЛЯ СТРОИТЕЛЯ ===\nВердикт: x\nПройдено: {5 if verdict else 3} из 5\n"
+
+    def branch_file(self, log, path):
+        return self.git(self.repo, "show", f"{log['branch']}:{path}")
+
+    def test_queue_reads_items_and_continuations(self):
+        items = night.read_queue(os.path.join(self.repo, night.QUEUE))
+        self.assertEqual([(i["done"], i["text"]) for i in items],
+                         [(True, "сделанная"), (False, "первая задача с продолжением"), (False, "вторая задача")])
+
+    def test_indented_text_after_a_gap_is_not_a_continuation(self):
+        path = os.path.join(self.repo, "q.md")
+        with open(path, "w") as handle:
+            handle.write("- [ ] задача\n\n  пример кода в описании очереди\n")
+        self.assertEqual([i["text"] for i in night.read_queue(path)], ["задача"])
+
+    def test_window_from_stream(self):
+        self.assertEqual(night.window(stream(59, 37)), {"five_hour": 59.0, "seven_day": 37.0})
+        self.assertEqual(night.window("не json\n{}"), {})
+
+    def test_accepted_night_commits_report_ledger_and_tick_on_its_branch(self):
+        self.windows, self.verdicts = [20, 30], [False, True]
+        log = night.night(today="2026-12-14")
+        self.assertEqual(log["verdict"], "принять")
+        self.assertEqual(log["id"], "2026-12-14-2")
+        self.assertEqual([r["verdict"] for r in log["rounds"]], ["вернуть", "принять"])
+        queue = self.branch_file(log, night.QUEUE)
+        self.assertIn("- [x] первая задача", queue)
+        self.assertIn("с продолжением — принять, отчёт", queue)
+        self.assertIn("- [ ] вторая задача", queue)
+        self.assertIn("Итог: **принять**", self.branch_file(log, "docs/runs/night/2026-12-14-2.md"))
+        row = json.loads(self.branch_file(log, night.LEDGER).splitlines()[-1])
+        self.assertEqual(row["window"]["five_hour"], 30.0)
+        with open(os.path.join(self.repo, night.QUEUE)) as handle:
+            self.assertEqual(handle.read(), QUEUE)  # в main ничего не пошло
+
+    def test_night_stops_when_it_used_its_share_of_the_window(self):
+        self.windows, self.verdicts = [10, 40], [False, False, False]
+        log = night.night(cap=25)
+        self.assertEqual(log["verdict"], "потолок")
+        self.assertIn("30", log["stop"])
+        self.assertEqual(self.calls, 2)
+
+    def test_night_does_not_start_a_call_when_window_is_nearly_full(self):
+        self.windows, self.verdicts = [90], [False, False, False]
+        log = night.night(stop_at=85)
+        self.assertEqual(log["verdict"], "потолок")
+        self.assertEqual(self.calls, 1)
+
+    def test_alarm_stops_without_acceptance(self):
+        self.windows = [10]
+        self.found = [[{"kind": "проглоченная ошибка", "file": "scripts/a.py", "line": 7, "text": "except: pass"}]]
+        log = night.night()
+        self.assertEqual(log["verdict"], "сигнал")
+        self.assertIn("scripts/a.py:7", log["stop"])
+        self.assertEqual(log["rounds"], [])
+
+    def test_three_returns_end_as_returned(self):
+        self.windows, self.verdicts = [10, 12, 14], [False, False, False]
+        self.assertEqual(night.night()["verdict"], "вернуть")
+        self.assertEqual(self.calls, 3)
+
+    def test_empty_queue_does_nothing(self):
+        with open(os.path.join(self.repo, night.QUEUE), "w") as handle:
+            handle.write("- [x] всё сделано\n")
+        self.assertEqual(night.night(), {"verdict": "очередь пуста"})
+        self.assertEqual(self.calls, 0)
+
+    def test_failed_scenario_writer_is_a_failure_without_builder(self):
+        with mock.patch.object(night, "scenarios", lambda wt: (False, "сценарист ничего не записал")):
+            log = night.night()
+        self.assertEqual(log["verdict"], "сбой")
+        self.assertEqual(self.calls, 0)
+        self.assertIn("сценарист", log["error"])
+
+
+if __name__ == "__main__":
+    unittest.main()
