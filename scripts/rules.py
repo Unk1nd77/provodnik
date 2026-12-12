@@ -29,7 +29,8 @@ def git(project, *args):
     try:
         out = subprocess.run(["git", "-C", project, *args], capture_output=True,
                              text=True, timeout=5)
-        return out.stdout.strip() if out.returncode == 0 else ""
+        # только перевод строки в конце: у `status --porcelain` первая строка начинается с пробела (« M a.txt»)
+        return out.stdout.rstrip("\n") if out.returncode == 0 else ""
     except (OSError, subprocess.SubprocessError):
         return ""
 

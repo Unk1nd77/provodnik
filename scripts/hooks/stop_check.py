@@ -44,7 +44,8 @@ def touched_routes(rules, cwd):
     found = []
     if rules.route_info(cwd) is not None:
         found.append(cwd)
-    changed = [line[3:] for line in rules.git(top, "status", "--porcelain").splitlines()]
+    # --untracked-files=all: новый вложенный проект иначе свернётся в «?? mods/», и его ROUTE.md не найдётся
+    changed = [line[3:] for line in rules.git(top, "status", "--porcelain", "--untracked-files=all").splitlines()]
     changed += rules.git(top, "log", "-1", "--format=", "--name-only").splitlines()
     for rel in changed:
         route = nearest_route(os.path.join(top, rel.strip().strip('"')), top)

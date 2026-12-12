@@ -18,7 +18,6 @@
 import datetime
 import json
 import os
-import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -39,11 +38,7 @@ def inside(project, path, label):
 
 def accepted_files(project):
     """Несохранённая работа в момент приёмки — её закоммитят следующим коммитом шага. Маршрут не в счёт."""
-    try:  # не rules.git: тот обрезает начало вывода, а у porcelain первая строка начинается с пробела
-        out = subprocess.run(["git", "-C", project, "status", "--porcelain", "-z", "--untracked-files=all"],
-                             capture_output=True, text=True, timeout=5).stdout
-    except (OSError, subprocess.SubprocessError):
-        return []
+    out = rules.git(project, "status", "--porcelain", "-z", "--untracked-files=all")
     files, parts, i = [], out.split("\0"), 0
     while i < len(parts):
         entry = parts[i]
