@@ -1,6 +1,19 @@
 {
  "rows": [
   {
+   "id": "agent-evals",
+   "job": "регрессия поведения агентов и скиллов",
+   "now": "20-50 задач из реальных сбоев, оценка результата, регрессионный набор около 100%",
+   "was": "ручная проверка",
+   "why": "рекомендация Anthropic",
+   "not_when": "нет повторяемых задач",
+   "checked": "2026-12-12",
+   "sources": [
+    "https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents",
+    "https://claude.com/blog/improving-skill-creator-test-measure-and-refine-agent-skills"
+   ]
+  },
+  {
    "id": "bigquery-free-limits",
    "job": "цена и бесплатный предел BigQuery",
    "now": "запросы $6,25/ТиБ, 1 ТиБ в месяц бесплатно; хранение ≈$0,023/ГиБ-мес, 10 ГиБ бесплатно; песочница: 60 дней, без DML",
@@ -104,6 +117,20 @@
    "sources": [
     "https://pydantic.dev/pricing",
     "https://langfuse.com/self-hosting"
+   ]
+  },
+  {
+   "id": "mutation-testing-python",
+   "job": "мерить качество тестов на маленьком stdlib-проекте",
+   "now": "pypi:mutmut 3.10.0 (2026-12-02), запуск по изменённым файлам; pypi:cosmic-ray 8.9.0 как запас",
+   "was": "покрытие строк",
+   "why": "Google не гейтит абсолютным баллом, а показывает выживших мутантов в ревью; покрытие слабо связано с ловлей ошибок",
+   "not_when": "код вне функций (mutmut 3 не мутирует); тесты импортируют код не пакетом — mutmut 3 не сопоставит мутантов (проверено 12.12.2026)",
+   "checked": "2026-12-12",
+   "sources": [
+    "https://github.com/boxed/mutmut",
+    "https://arxiv.org/pdf/2102.11378",
+    "https://cs.ubc.ca/~rtholmes/papers/icse_2014_inozemtseva.pdf"
    ]
   },
   {
