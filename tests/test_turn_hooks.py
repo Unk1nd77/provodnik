@@ -357,6 +357,56 @@ class StopCheckTests(Stand):
         self.assertRegex(place, r"[A-Za-z]", f"место сбоя не записано: {line!r}")
 
 
+class BriefTests(Stand):
+    """Краткость итога: текст после последнего вызова инструмента — не длиннее предела, в любой папке."""
+
+    def brief(self, final, before="", env=None, active=False):
+        self.say_user("сделай")
+        if before:
+            self.say_agent(before, tools=[("Bash", {"command": "ls"})])
+        self.say_agent(final)
+        saved = dict(os.environ)
+        self.addCleanup(lambda: (os.environ.clear(), os.environ.update(saved)))
+        os.environ.update(env or {})
+        return self.stop(STOP, self.stop_event(cwd=self.elsewhere, active=active))
+
+    def test_border_is_150_characters(self):
+        self.assertIsNone(self.brief("я" * 150))
+        self.rows.clear()
+        reason = self.brief("я" * 151)
+        self.assertIn("151 знаков при пределе 150", reason or "")
+
+    def test_only_text_after_the_last_tool_call_counts(self):
+        self.assertIsNone(self.brief("Готово: тесты зелёные.", before="длинный рассказ о работе " * 20))
+
+    def test_attention_lets_a_long_answer_through(self):
+        self.assertIsNone(self.brief("ВНИМАНИЕ: без этого нельзя продолжать. " + "я" * 300))
+        self.rows.clear()
+        self.assertIsNotNone(self.brief("Длинно. " + "я" * 300 + " ВНИМАНИЕ в конце не в счёт"))
+
+    def test_limit_is_a_switch(self):
+        self.assertIsNone(self.brief("я" * 300, env={"PROVODNIK_BRIEF": "0"}))
+        self.rows.clear()
+        self.assertIn("при пределе 400", self.brief("я" * 401, env={"PROVODNIK_BRIEF": "400"}) or "")
+
+    def test_no_second_block_in_the_same_turn(self):
+        self.assertIsNone(self.brief("я" * 300, active=True))
+
+    def test_brief_joins_law_problems_in_a_project(self):
+        self.put("ROUTE.md", NO_SCALE)
+        self.say_user("сделай")
+        self.say_agent("я" * 300)
+        reason = self.stop(STOP, self.stop_event())
+        self.assertIn("масштаб", reason)
+        self.assertIn("при пределе 150", reason)
+
+    def test_record_whose_message_is_not_an_object_does_not_break_the_hook(self):
+        self.say_user("сделай")
+        self.rows.append({"type": "assistant", "timestamp": "2026-12-01T10:30:00Z", "message": "строка"})
+        self.say_agent("я" * 200)
+        self.assertIn("200 знаков", self.stop(STOP, self.stop_event()) or "")  # в проекте: разбор хода и законы
+
+
 class TraceHookTests(Stand):
     """Порог цены разговора по записи разговора; Langfuse без настроек ничего не отправляет."""
 

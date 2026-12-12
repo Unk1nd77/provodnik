@@ -66,9 +66,9 @@ def scan(paths):
                     row = json.loads(line)
                 except ValueError:
                     continue
-                if row.get("type") != "assistant":
+                if not isinstance(row, dict) or row.get("type") != "assistant":
                     continue
-                message = row.get("message") or {}
+                message = row.get("message") if isinstance(row.get("message"), dict) else {}  # новый тип записи
                 ident, usage = message.get("id"), message.get("usage")
                 if usage and ident not in seen:
                     seen.add(ident)
@@ -208,15 +208,16 @@ def main():
     summary = {}
     if mains:
         tools, skills, agents, questions, text, out_main = scan(mains)
+        text += "\n" + "\n".join(read(f) for f in sorted(glob.glob(os.path.join(project, "route", "reports", "*.md"))))
         out_sub = scan(subs)[5] if subs else 0
         ecc_skills = sorted(s for s in skills if s and s.startswith("ecc:"))
         ecc_agents = sorted(a for a in agents if a.startswith("ecc:"))
         add(2, "Агентов запущено", None, f"{len(agents)} ({', '.join(agents) or '—'})")
         add(2, "Заходов вопросов / вопросов всего", None,
             f"{len(questions)} / {sum(questions)}")
-        add(3, "Строка счётчика «Объём:» в сообщениях", "Объём:" in text,
+        add(3, "Строка счётчика «Объём:» в сообщениях или отчётах", "Объём:" in text,
             f"встречается {text.count('Объём:')} раз")
-        add(7, "Строка «Чем сделано» в сообщениях", "Чем сделано" in text,
+        add(7, "Строка «Чем сделано» в сообщениях или отчётах", "Чем сделано" in text,
             f"встречается {text.count('Чем сделано')} раз")
         add(7, "Скиллы и агенты набора ECC", None,
             f"скиллов {len(ecc_skills)}: {', '.join(ecc_skills) or '—'}; "

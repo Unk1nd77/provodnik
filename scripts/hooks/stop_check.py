@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Хук конца хода: проверяет измеримые законы Проводника и просит исправить нарушение.
 
-Работает только в папке, где есть ROUTE.md. Если нашёл нарушение, которого ещё
+Законы проверяет только в папке, где есть ROUTE.md. Если нашёл нарушение, которого ещё
 не называл, — один раз возвращает Claude список и просит исправить или объяснить
 пользователю. Об одном и том же наборе нарушений дважды не напоминает, и никогда
 не срабатывает повторно внутри того же хода (защита от зацикливания).
@@ -9,6 +9,10 @@
 Что пишет на диск: один файл `<проект>/.claude/provodnik-state.json` с отпечатком
 уже названных нарушений. Что НЕ делает: не меняет файлы проекта, не ходит в сеть.
 Любая ошибка — тихий выход.
+
+Краткость — в любой папке: итог хода (текст после последнего вызова инструмента) длиннее
+PROVODNIK_BRIEF знаков (по умолчанию 150, 0 — выключено) возвращается на переписку одним абзацем.
+Исключение — итог, который начинается со слова «ВНИМАНИЕ»: важное, что в предел не помещается.
 """
 import hashlib
 import json
@@ -72,6 +76,59 @@ def advice_about_basis(said):
     return False
 
 
+BRIEF = 150
+ATTENTION = re.compile(r"^\W*(ВНИМАНИЕ|ATTENTION)\b", re.IGNORECASE)
+
+
+def brief_limit():
+    try:
+        return int(os.environ.get("PROVODNIK_BRIEF", BRIEF))
+    except ValueError:
+        return BRIEF
+
+
+def final_text(transcript):
+    """Итог хода: текст агента после последнего вызова инструмента в последнем ходе человека."""
+    try:
+        with open(transcript, errors="ignore") as handle:
+            lines = handle.readlines()[-400:]
+    except OSError:
+        return ""
+    texts = []
+    for line in lines:
+        try:
+            item = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(item, dict):
+            continue
+        message = item.get("message") if isinstance(item.get("message"), dict) else {}
+        content = message.get("content")
+        if item.get("type") == "user" and (isinstance(content, str) or any(
+                isinstance(c, dict) and c.get("type") == "text" for c in content or [])):
+            texts = []
+        elif item.get("type") == "assistant" and isinstance(content, list):
+            for part in content:
+                if not isinstance(part, dict):
+                    continue
+                if part.get("type") == "tool_use":
+                    texts = []
+                elif part.get("type") == "text" and (part.get("text") or "").strip():
+                    texts.append(part["text"].strip())
+    return "\n".join(texts)
+
+
+def too_long(transcript):
+    """Причина вернуть итог на переписку или пусто."""
+    limit = brief_limit()
+    said = final_text(transcript)
+    if limit <= 0 or len(said) <= limit or ATTENTION.match(said):
+        return ""
+    return (f"итог хода — {len(said)} знаков при пределе {limit}. Человек читает только итог: перепиши его "
+            f"одним абзацем не длиннее {limit} знаков — что сделано, итог, что дальше; без пересказа и воды. "
+            "Если без длинного текста нельзя продолжать — начни итог со слова «ВНИМАНИЕ» и скажи, почему.")
+
+
 def last_turn(transcript):
     """Ответы агента и вызовы инструментов после последнего сообщения человека; и метка этого сообщения."""
     try:
@@ -85,13 +142,17 @@ def last_turn(transcript):
             item = json.loads(line)
         except ValueError:
             continue
-        message = item.get("message") or {}
+        if not isinstance(item, dict):
+            continue
+        message = item.get("message") if isinstance(item.get("message"), dict) else {}  # новый тип записи
         content = message.get("content")
         if item.get("type") == "user" and (isinstance(content, str) or any(
                 isinstance(c, dict) and c.get("type") == "text" for c in content or [])):
             mark, texts, tools = item.get("uuid") or item.get("timestamp") or "", [], []
         elif item.get("type") == "assistant" and isinstance(content, list):
             for part in content:
+                if not isinstance(part, dict):
+                    continue
                 if part.get("type") == "text":
                     texts.append(part.get("text") or "")
                 elif part.get("type") == "tool_use":
@@ -125,6 +186,7 @@ def main():
 
     import rules  # noqa: E402
 
+    brief = too_long(event.get("transcript_path") or "")
     problems = []
     routes = touched_routes(rules, cwd)
     fork, turn = fork_without_scout(event.get("transcript_path") or "") if routes else ("", "")
@@ -133,6 +195,8 @@ def main():
         rel = os.path.relpath(project, cwd)
         problems += [f"[{rel}] {p}" if rel != "." else p for p in found]
     if not problems and not fork:
+        if brief:
+            print(json.dumps({"decision": "block", "reason": "Краткость: " + brief}, ensure_ascii=False))
         return
     project = cwd if rules.route_info(cwd) is not None else routes[0]
 
@@ -147,11 +211,13 @@ def main():
     if state.get("reported") == mark:
         problems = []
     if not problems and not fork:
+        if brief:
+            print(json.dumps({"decision": "block", "reason": "Краткость: " + brief}, ensure_ascii=False))
         return
     os.makedirs(os.path.dirname(state_path), exist_ok=True)
     with open(state_path, "w") as handle:
         json.dump({"reported": mark if problems else state.get("reported", ""), "fork": turn if fork else state.get("fork", "")}, handle)
-    problems = problems + ([fork] if fork else [])
+    problems = problems + ([fork] if fork else []) + ([brief] if brief else [])
 
     reason = ("Проверка Проводника нашла нарушения его законов:\n- " + "\n- ".join(problems)
               + "\nИсправь то, что можно исправить сейчас. Чего исправить нельзя или что "

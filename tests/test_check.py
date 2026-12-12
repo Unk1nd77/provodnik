@@ -176,6 +176,20 @@ class CheckMoreTest(unittest.TestCase):
         self.assertEqual(self.mark("Коммиты без черновиков", out), "НЕТ")
         self.assertIn("всего 2, плохих 1: «WIP вход»", out)
 
+    def test_record_whose_message_is_not_an_object_does_not_break_check(self):
+        """Правило 8: новый тип записи с «message» строкой и строка-список не роняют проверялку."""
+        import shutil
+        folder = os.path.join(self.home, ".claude", "projects", re.sub(r"[^A-Za-z0-9]", "-", self.p))
+        os.makedirs(folder)
+        shutil.copy(os.path.join(DATA, "with_subagent.jsonl"), os.path.join(folder, "s.jsonl"))
+        before = self.run_check().stdout
+        with open(os.path.join(folder, "s.jsonl"), "a") as handle:
+            handle.write(json.dumps({"type": "assistant", "message": "строка"}) + "\n[1, 2]\n")
+        result = self.run_check()
+        self.assertNotIn("Traceback", result.stderr, result.stderr[-300:])
+        token_line = [l for l in before.splitlines() if "Расход: вывод, токенов" in l]
+        self.assertEqual([l for l in result.stdout.splitlines() if "Расход: вывод, токенов" in l], token_line)
+
     def test_transcript_output_tokens_and_agents_from_a_real_record(self):
         """Правило 7: настоящая обезличенная запись; ожидаемое — прямой счёт по usage в файле."""
         import shutil
@@ -201,6 +215,12 @@ class CheckMoreTest(unittest.TestCase):
         self.assertIn(f"Агентов запущено — {agents} (", out)
         self.assertEqual(agents, 1)
         self.assertEqual(self.mark("Строка счётчика «Объём:»", out), "НЕТ")
+        os.makedirs(os.path.join(self.p, "route", "reports"))  # подробности хода — в отчёте, в чат — абзац
+        with open(os.path.join(self.p, "route", "reports", "2026-12-13-шаг-1.md"), "w") as handle:
+            handle.write("Чем сделано: тесты.\nОбъём: 1 заход.\n")
+        out = self.run_check().stdout
+        self.assertEqual(self.mark("Строка счётчика «Объём:»", out), "да ")
+        self.assertEqual(self.mark("Строка «Чем сделано»", out), "да ")
 
     def test_save_appends_a_machine_readable_row(self):
         os.makedirs(os.path.join(self.home, ".claude", "ecc-local"))
