@@ -186,7 +186,7 @@ def fork_without_scout(transcript):
 
 def main():
     try:
-        event = json.load(sys.stdin)
+        event = json.loads(sys.stdin.read(), strict=False)  # strict=False: сырые управляющие символы в строках не роняют хук
     except ValueError:
         return
     if event.get("stop_hook_active"):
