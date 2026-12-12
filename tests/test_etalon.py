@@ -1,0 +1,233 @@
+"""Эталон стека etalon.py: строка без двух ссылок и даты не принимается, старое помечается,
+find различает «нынешний стандарт» и «уже заменён», put обновляет строку по id."""
+import datetime
+import io
+import json
+import os
+import shutil
+import sys
+import tempfile
+import unittest
+from contextlib import redirect_stdout
+
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(REPO, "scripts"))
+import etalon  # noqa: E402
+
+TODAY = datetime.date.today()
+
+
+def row(ident="jwt-python", **extra):
+    base = {"id": ident, "job": "подписывать токены", "now": ["pypi:pyjwt"], "was": ["pypi:python-jose"],
+            "why": "jose заброшен", "checked": TODAY.isoformat(),
+            "sources": ["https://a.example/1", "https://b.example/2"]}
+    base.update(extra)
+    return base
+
+
+class EtalonTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.path = os.path.join(self.tmp.name, "etalon", "stack.json")
+        self.old_path = etalon.PATH
+        etalon.PATH = self.path
+
+    def tearDown(self):
+        etalon.PATH = self.old_path
+        self.tmp.cleanup()
+
+    def save(self, rows):
+        os.makedirs(os.path.dirname(self.path), exist_ok=True)
+        with open(self.path, "w") as handle:
+            json.dump({"rows": rows}, handle, ensure_ascii=False)
+
+    def run_main(self, *args, stdin=None):
+        old_argv, old_stdin = sys.argv, sys.stdin
+        sys.argv = ["etalon.py", *args]
+        if stdin is not None:
+            sys.stdin = io.StringIO(stdin)
+        out = io.StringIO()
+        try:
+            with redirect_stdout(out):
+                code = etalon.main()
+        finally:
+            sys.argv, sys.stdin = old_argv, old_stdin
+        return code, out.getvalue()
+
+    # ---------- какая строка принимается ----------
+
+    def test_good_row_has_no_problems(self):
+        self.assertEqual(etalon.problems(row()), [])
+
+    def test_one_link_is_not_enough(self):
+        self.assertTrue(etalon.problems(row(sources=["https://a.example"])))
+        self.assertTrue(etalon.problems(row(sources=["https://a.example", "по памяти"])))
+        self.assertTrue(etalon.problems(row(sources=None)))
+
+    def test_date_is_required(self):
+        for checked in ("", "вчера", "2026-13-01"):
+            self.assertTrue(etalon.problems(row(checked=checked)), checked)
+        bare = row()
+        del bare["checked"]
+        self.assertTrue(etalon.problems(bare))
+
+    def test_required_fields(self):
+        self.assertTrue(etalon.problems(row(job="  ")))
+        self.assertTrue(etalon.problems(row(why="")))
+        self.assertTrue(etalon.problems(row(now=[])))
+        self.assertEqual(etalon.problems(row(now="фраза о сервисе")), [])
+
+    def test_missing_keys_are_problems_not_crash(self):
+        for key in ("id", "job", "why", "now", "sources"):
+            bare = row()
+            del bare[key]
+            self.assertTrue(etalon.problems(bare), key)
+
+    def test_id_is_latin_with_dashes(self):
+        for ident in ("JWT", "jwt python", "jwt_python", "жвт", ""):
+            self.assertTrue(etalon.problems(row(ident)), ident)
+        self.assertEqual(etalon.problems(row("py315-ml-wheels")), [])
+
+    # ---------- свежесть ----------
+
+    def test_stale_after_90_days(self):
+        rows = [row("fresh", checked=(TODAY - datetime.timedelta(days=90)).isoformat()),
+                row("old", checked=(TODAY - datetime.timedelta(days=91)).isoformat()),
+                row("nodate", checked="")]
+        self.save(rows)
+        code, out = self.run_main("stale")
+        self.assertEqual(code, 0)
+        self.assertNotIn("fresh", out)
+        self.assertIn("old — проверено", out)
+        self.assertIn("nodate — проверено", out)
+        self.assertIn("Устарело строк: 2 из 3", out)
+
+    # ---------- check ----------
+
+    def test_check_fails_on_bad_row_and_duplicate(self):
+        self.save([row(), row("bad", sources=[])])
+        self.assertEqual(self.run_main("check")[0], 1)
+        self.save([row(), row()])
+        code, out = self.run_main("check")
+        self.assertEqual(code, 1)
+        self.assertIn("повтор id", out)
+        self.save([row(), row("other")])
+        self.assertEqual(self.run_main("check")[0], 0)
+
+    def test_broken_file_reads_as_empty(self):
+        os.makedirs(os.path.dirname(self.path))
+        with open(self.path, "w") as handle:
+            handle.write("{сломано")
+        self.assertEqual(etalon.load(), [])
+
+    # ---------- find ----------
+
+    def test_find_now_and_was(self):
+        self.save([row()])
+        code, out = self.run_main("find", "pypi:pyjwt")
+        self.assertIn("НЫНЕШНИЙ СТАНДАРТ", out)
+        self.assertNotIn("УЖЕ ЗАМЕНЁН", out)
+        code, out = self.run_main("find", "pypi:python-jose")
+        self.assertIn("УЖЕ ЗАМЕНЁН", out)
+        self.assertNotIn("НЫНЕШНИЙ", out)
+
+    def test_find_unknown_and_prefix_is_not_a_hit(self):
+        self.save([row()])
+        for name in ("pypi:jwt", "pypi:pyjwt2", "npm:pyjw"):
+            code, out = self.run_main("find", name)
+            self.assertIn("в эталоне нет", out, name)
+
+    def test_find_word_in_phrase_row(self):
+        self.save([row("rss", now="feedparser 6.0.14 на Python 3.15", was="свой разбор")])
+        code, out = self.run_main("find", "pypi:feedparser")
+        self.assertIn("НЫНЕШНИЙ СТАНДАРТ", out)
+
+    def test_find_package_written_with_eco_in_phrase_row(self):
+        # Пакеты в эталоне пишутся как pypi:имя — и внутри фразы тоже (строка mutation-testing-python).
+        # Найдено: `etalon.py find pypi:mutmut` отвечает «в эталоне нет».
+        self.save([row("mutation", now="pypi:mutmut 3.10.0 (2026-12-02), запуск по изменённым файлам",
+                       was="покрытие строк")])
+        code, out = self.run_main("find", "pypi:mutmut")
+        self.assertIn("НЫНЕШНИЙ СТАНДАРТ", out,
+                      "строка с «pypi:mutmut» во фразе now не найдена по pypi:mutmut")
+
+    # ---------- put ----------
+
+    def test_put_adds_and_updates_by_id(self):
+        self.save([row(), row("other")])
+        newer = row(why="обновлено")
+        code, out = self.run_main("put", json.dumps(newer, ensure_ascii=False))
+        self.assertEqual(code, 0, out)
+        rows = etalon.load()
+        self.assertEqual([r["id"] for r in rows], ["jwt-python", "other"])
+        self.assertEqual(rows[0]["why"], "обновлено")
+        with open(self.path) as handle:
+            self.assertIn("подписывать токены", handle.read())  # файл в гите читается глазами
+        code, out = self.run_main("put", stdin=json.dumps([row("a-new"), row("b-new")]))
+        self.assertEqual(code, 0, out)
+        self.assertEqual([r["id"] for r in etalon.load()], ["a-new", "b-new", "jwt-python", "other"])
+
+    def test_put_rejects_whole_batch_with_one_bad_row(self):
+        self.save([row()])
+        with open(self.path) as handle:
+            before = handle.read()
+        code, out = self.run_main("put", json.dumps([row("good-one"), row("bad-one", sources=["https://x"])]))
+        self.assertEqual(code, 1)
+        self.assertIn("Ничего не записано", out)
+        with open(self.path) as handle:
+            self.assertEqual(handle.read(), before)
+
+    def test_put_rejects_not_json(self):
+        code, out = self.run_main("put", "не json")
+        self.assertEqual(code, 1)
+        self.assertFalse(os.path.exists(self.path))
+
+    def test_put_creates_missing_folder(self):
+        code, out = self.run_main("put", json.dumps(row()))
+        self.assertEqual(code, 0, out)
+        self.assertEqual(etalon.load()[0]["id"], "jwt-python")
+
+    def test_list_filters_by_word(self):
+        self.save([row(), row("other", job="очередь задач", now=["pypi:procrastinate"])])
+        code, out = self.run_main("list", "Очередь")
+        self.assertIn("other", out)
+        self.assertNotIn("jwt-python", out)
+        self.assertIn("Строк: 1 из 2", out)
+
+
+class RealEtalonTest(unittest.TestCase):
+    """Настоящие данные etalon/stack.json — на копии, чтобы put их не тронул."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.path = os.path.join(self.tmp.name, "stack.json")
+        shutil.copyfile(os.path.join(REPO, "etalon", "stack.json"), self.path)
+        self.old_path = etalon.PATH
+        etalon.PATH = self.path
+
+    def tearDown(self):
+        etalon.PATH = self.old_path
+        self.tmp.cleanup()
+
+    def test_real_data_passes_check(self):
+        rows = etalon.load()
+        self.assertGreater(len(rows), 0)
+        bad = [(r.get("id"), p) for r in rows for p in etalon.problems(r)]
+        self.assertEqual(bad, [])
+        ids = [r["id"] for r in rows]
+        self.assertEqual(len(ids), len(set(ids)))
+
+    def test_put_of_existing_row_keeps_real_data(self):
+        rows = etalon.load()
+        old_argv = sys.argv
+        sys.argv = ["etalon.py", "put", json.dumps(rows[0], ensure_ascii=False)]
+        try:
+            with redirect_stdout(io.StringIO()):
+                self.assertEqual(etalon.main(), 0)
+        finally:
+            sys.argv = old_argv
+        self.assertEqual(etalon.load(), sorted(rows, key=lambda r: r["id"]))
+
+
+if __name__ == "__main__":
+    unittest.main()
