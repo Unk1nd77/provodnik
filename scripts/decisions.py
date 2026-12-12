@@ -31,8 +31,9 @@ BIG_FILE = 150  # строк: новый файл такого размера �
 
 
 def field(text, label):
-    match = re.search(r"(?mi)^\*{0,2}" + re.escape(label) + r":?\*{0,2}:?[ \t]*(.+)$", text)
-    return match.group(1).strip() if match else ""
+    # значение не начинается с двоеточия: иначе у «Убираем:» без значения значением становится «:»
+    match = re.search(r"(?mi)^\*{0,2}" + re.escape(label) + r":?\*{0,2}:?[ \t]*([^:\s].*)?$", text)
+    return (match.group(1) or "").strip() if match else ""
 
 
 def table_rows(text, title):

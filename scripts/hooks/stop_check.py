@@ -20,12 +20,17 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 
 
+def within(path, folder):
+    """path — сама папка folder или лежит внутри неё; соседняя `app-tests` не считается частью `app`."""
+    return path == folder or path.startswith(folder.rstrip(os.sep) + os.sep)
+
+
 def nearest_route(path, stop):
     folder = path if os.path.isdir(path) else os.path.dirname(path)
     while True:
         if os.path.exists(os.path.join(folder, "ROUTE.md")):
             return folder
-        if folder == stop or os.path.dirname(folder) == folder or not folder.startswith(stop):
+        if folder == stop or os.path.dirname(folder) == folder or not within(folder, stop):
             return None
         folder = os.path.dirname(folder)
 
@@ -43,7 +48,7 @@ def touched_routes(rules, cwd):
     changed += rules.git(top, "log", "-1", "--format=", "--name-only").splitlines()
     for rel in changed:
         route = nearest_route(os.path.join(top, rel.strip().strip('"')), top)
-        if route and route not in found and route.startswith(cwd):
+        if route and route not in found and within(route, cwd):
             found.append(route)
     return found
 
