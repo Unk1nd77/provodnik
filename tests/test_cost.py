@@ -107,6 +107,49 @@ class CostTest(unittest.TestCase):
         self.assertEqual(report["unpriced"], ["new-model"])
         self.assertEqual(cost.totals(report)[2]["usd"], 0)
 
+    def test_other_folder_subagents_count_only_turns_touching_project(self):
+        """Регрессия 14faf36: субагент чужого разговора засчитывался целиком при одном упоминании."""
+        write(os.path.join(self.other, "s9.jsonl"), [
+            prompt("2026-12-01T14:00:00Z"),
+            answer("2026-12-01T14:00:01Z", "h1", {"file_path": self.project + "/a.py"})])
+        write(os.path.join(self.other, "s9", "subagents", "touching.jsonl"), [
+            prompt("2026-12-01T14:00:02Z"),
+            answer("2026-12-01T14:00:03Z", "h2", {"file_path": self.project + "/b.py"}),
+            prompt("2026-12-01T14:01:00Z", "другое"),
+            answer("2026-12-01T14:01:01Z", "h3", {"file_path": "/somewhere/else.py"})])
+        write(os.path.join(self.other, "s9", "subagents", "unrelated.jsonl"), [
+            prompt("2026-12-01T14:02:00Z"), answer("2026-12-01T14:02:01Z", "h4")])
+        item = self.report()["sessions"][0]
+        self.assertEqual((item["main"]["answers"], item["subs"]["answers"], item["subagents"]), (1, 1, 1))
+
+    def test_since_cuts_inside_a_turn(self):
+        write(os.path.join(self.own, "s10.jsonl"), [
+            prompt("2026-12-01T23:59:00Z"),
+            answer("2026-12-01T23:59:30Z", "i1"),
+            answer("2026-12-02T00:00:30Z", "i2"),  # тот же ход, но уже после границы
+        ])
+        self.assertEqual(cost.totals(self.report(since="2026-12-02T00:00:00Z"))[2]["answers"], 1)
+
+    def test_since_includes_the_boundary(self):
+        write(os.path.join(self.own, "s11.jsonl"), [prompt("2026-12-02T00:00:00Z"), answer("2026-12-02T00:00:00Z", "j1")])
+        self.assertEqual(cost.totals(self.report(since="2026-12-02T00:00:00Z"))[2]["answers"], 1)
+
+    def test_foreign_turn_before_ours_does_not_stop_the_count(self):
+        write(os.path.join(self.other, "s12.jsonl"), [
+            prompt("2026-12-01T15:00:00Z", "другое"),
+            answer("2026-12-01T15:00:01Z", "k1", {"file_path": "/somewhere/else.py"}),
+            prompt("2026-12-01T15:05:00Z"),
+            answer("2026-12-01T15:05:01Z", "k2", {"file_path": self.project + "/a.py"})])
+        self.assertEqual(cost.totals(self.report())[1]["answers"], 1)
+
+    def test_cyrillic_project_path_is_found(self):
+        self.project = os.path.join(os.path.dirname(self.project), "проект")
+        os.makedirs(self.project)
+        write(os.path.join(self.other, "s13.jsonl"), [
+            prompt("2026-12-01T16:00:00Z"),
+            answer("2026-12-01T16:00:01Z", "l1", {"file_path": self.project + "/a.py"})])
+        self.assertEqual(cost.totals(self.report())[1]["answers"], 1)
+
     def test_home_shortcut_matches(self):
         home = os.path.expanduser("~")
         found = cost.pattern_for(os.path.join(home, "Downloads", "proj"))

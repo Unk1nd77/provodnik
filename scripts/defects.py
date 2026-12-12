@@ -76,7 +76,9 @@ def judge(project, step, row):
             fresh = set(pending) & set(changed) - saved
             if fresh:
                 saved |= fresh
-                continue
+                touched -= fresh  # остальное в этом коммите — правка уже сохранённого
+                if not touched:
+                    continue
         entry = {"commit": head[:7], "title": message.split("\n", 1)[0], "files": sorted(touched)}
         (item["defects"] if marked.search(message) else item["unmarked"]).append(entry)
     item["status"] = ("брак" if item["defects"] else "правка без отметки" if item["unmarked"] else "не правили")

@@ -107,6 +107,43 @@ class DefectsTest(unittest.TestCase):
         self.commit("Журнал")
         self.assertEqual(self.status("3")[0]["status"], "не правили")
 
+    def test_saving_accepted_work_in_two_commits_is_not_an_edit(self):
+        self.put("a.py", "x = 1\n")
+        self.put("b.py", "y = 1\n")
+        self.accept("3")
+        self.git("add", "a.py")
+        self.git("commit", "-q", "-m", "Шаг 3: a")
+        self.commit("Шаг 3: b")
+        self.assertEqual(self.status("3")[0]["status"], "не правили")
+
+    def test_edit_hidden_in_the_commit_that_saves_the_rest_is_seen(self):
+        """Замер мутантами 12.12.2026: коммит, досохраняющий принятую работу, целиком считался сохранением."""
+        self.put("a.py", "x = 1\n")
+        self.put("b.py", "y = 1\n")
+        self.accept("3")
+        self.git("add", "a.py")
+        self.git("commit", "-q", "-m", "Шаг 3: a")
+        self.put("a.py", "x = 2\n")
+        self.commit("Шаг 3: b и правка a\n\nБрак: шаг 3 — x был не тот")
+        item, _ = self.status("3")
+        self.assertEqual((item["status"], item["defects"][0]["files"]), ("брак", ["a.py"]))
+
+    def test_step_files_stop_at_the_acceptance_commit(self):
+        self.put("b.py", "y = 1\n")
+        self.commit("Шаг 5: b")
+        self.accept("5")
+        self.put("c.py", "z = 1\n")
+        self.commit("Шаг 5: дополнение после приёмки")
+        self.assertEqual(self.status("5")[0]["files"], ["b.py"])
+
+    def test_step_is_read_from_the_title_not_the_body(self):
+        self.put("b.py", "y = 1\n")
+        self.commit("Шаг 5: b")
+        self.put("c.py", "z = 1\n")
+        self.commit("Другое\n\nсвязано с шаг 5")
+        self.accept("5")
+        self.assertEqual(self.status("5")[0]["files"], ["b.py"])
+
 
 if __name__ == "__main__":
     unittest.main()
