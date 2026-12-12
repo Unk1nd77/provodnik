@@ -579,6 +579,27 @@ class SettingsTest(Base):
         self.put("prices.json", json.dumps({"models": {"old": {"input": 2}}}), age_days=3)
         self.assertEqual(trace.prices(None), {"old": {"input": 2}})  # старый кэш лучше пустой таблицы
 
+    def test_prices_from_mirror_are_cached_only_whole(self):
+        """Регрессия c55f88e (запись кэша переписана): полная таблица из Langfuse запоминается на диске,
+        обрезанная — нет. Подменена только сеть (правило 10)."""
+        def model(name, price):
+            return {"modelName": name, "prices": {"input": {"price": price}, "output": {"price": price * 5}}}
+        pages = {1: {"data": [model("a", 1.0)], "meta": {"totalPages": 2}},
+                 2: {"data": [model("b", 2.0)], "meta": {"totalPages": 2}}}
+        saved = trace.call
+        self.addCleanup(setattr, trace, "call", saved)
+        trace.call = lambda cfg, method, path: pages.get(int(path.rsplit("page=", 1)[1]))
+        cache = os.path.join(trace.HOME, "prices.json")
+        whole = {"a": {"input": 1.0, "output": 5.0, "input_cache_read": 0, "input_cache_creation": 0},
+                 "b": {"input": 2.0, "output": 10.0, "input_cache_read": 0, "input_cache_creation": 0}}
+        self.assertEqual(trace.prices({"url": "x"}), whole)
+        with open(cache) as handle:
+            self.assertEqual(json.load(handle), whole, "полная таблица не запомнена")
+        os.remove(cache)
+        del pages[2]  # вторая страница не пришла — таблица обрезана
+        trace.prices({"url": "x"})
+        self.assertFalse(os.path.exists(cache), "обрезанная таблица запомнена на сутки")
+
     def test_load_without_mirror_counts_and_names_the_project(self):
         numbers = trace.load_file(None, WITH_SUB, "прогон", etalon_prices(), quiet=True)
         self.assertEqual(numbers["не доставлено"], 0)

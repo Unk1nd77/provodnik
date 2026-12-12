@@ -249,6 +249,17 @@ class AcceptTests(Stand):
         self.assertEqual(row["files"], ["a.py"])
         self.assertEqual(len(row["commit"]), 40)
 
+    def test_acceptance_of_one_step_does_not_pass_another(self):
+        """Регрессия d7206c1: подпись приёмки хранит шаг — отчёт приёмки шага 3 не годится шагу 4."""
+        self.scenarios(SECRET)
+        self.reply(acceptor_reply("Вердикт: принять\nПройдено: 1 из 1\n"))
+        self.assertEqual(self.holdout("accept", self.p, "--step", "3").returncode, 0)
+        [report] = self.acceptance()
+        out = self.script("steps.py", "pass", self.p, "4", "приёмка", "--by", "приёмщик",
+                          "--report", os.path.relpath(report, self.p))
+        self.assertEqual(out.returncode, 1, "приёмка шага 3 засчитана шагу 4: " + out.stdout)
+        self.assertNotIn("4", self.gates())
+
     def test_return_or_missing_verdict_records_return(self):
         self.scenarios(SECRET)
         for public in ("Вердикт: вернуть\nПройдено: 0 из 1\n", "Пройдено: 1 из 1\n", "Вердикт: не принять\n"):

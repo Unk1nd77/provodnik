@@ -365,6 +365,19 @@ class GateChecksTest(Project):
         self.put("route/reviews/r1.md", "отчёт, правленый после подписи")
         self.assertIn("без подписанного отчёта", rules.gate_checks(self.p)[0])
 
+    def test_hand_written_record_with_misfit_signed_report_is_caught(self):
+        """Регрессия d7206c1: запись в gates.json мимо steps.py. Подписанный отчёт годится только записи
+        с тем же итогом и того же шага; иначе ворота видят запись как неподписанную."""
+        self.put("route/reviews/r1.md", "HIGH: дыра.\nИТОГ: return\n")
+        sign.stamp(self.p, "route/reviews/r1.md", "code-reviewer", "return", step="1")
+        row = {"result": "pass", "by": "code-reviewer", "date": "2026-12-12T10:00", "report": "route/reviews/r1.md"}
+        self.gates({"1": {"ревью": [row]}})
+        self.assertIn("без подписанного отчёта", " ".join(rules.gate_checks(self.p)), "pass по отчёту «вернуть» принят")
+        sign.stamp(self.p, "route/reviews/r1.md", "code-reviewer", "pass", step="2")
+        self.assertIn("без подписанного отчёта", " ".join(rules.gate_checks(self.p)), "отчёт шага 2 засчитан шагу 1")
+        sign.stamp(self.p, "route/reviews/r1.md", "code-reviewer", "pass", step="1")
+        self.assertEqual(rules.gate_checks(self.p), [], "годный отчёт того же шага не принят")
+
     def test_unsigned_ignores_human_decisions_and_other_kinds(self):
         row = {"result": "pass", "date": "2027-01-01"}
         self.assertTrue(rules.unsigned(self.p, "аудит", row))
