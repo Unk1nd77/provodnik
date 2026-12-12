@@ -45,6 +45,10 @@ def parse(path, text):
             for block in ("dependencies", "devDependencies", "optionalDependencies", "peerDependencies"):
                 for name, spec in (data.get(block) or {}).items():
                     if isinstance(spec, str) and not spec.startswith(("file:", "link:", "workspace:", "git", "http")):
+                        if spec.startswith("npm:"):  # алиас «имя": "npm:настоящий@версия"» ставит настоящий пакет
+                            real = spec[4:]
+                            at = real.rfind("@")
+                            name, spec = (real[:at], real[at + 1:]) if at > 0 else (real, "")
                         found.append({"eco": "npm", "name": name, "version": _floor(spec)})
         elif base == "pyproject.toml":
             data = tomllib.loads(text)

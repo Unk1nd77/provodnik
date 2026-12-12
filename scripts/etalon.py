@@ -39,6 +39,18 @@ def many(value):
     return [value] if isinstance(value, str) else list(value or [])
 
 
+def mentions(value, key):
+    """Назван ли пакет «eco:имя» в поле now или was: элементом списка или словом фразы.
+
+    Во фразе пакет пишется как pypi:имя или просто имя; подстрока (pypi:pkg в pypi:pkg-extra) — не пакет.
+    """
+    name = key.split(":")[-1]
+    for text in many(value):
+        if text == key or key in re.split(r"[\s,;()«»]+", text) or name in re.split(r"[\s,;()«»]+", text):
+            return True
+    return False
+
+
 def age_days(row):
     try:
         return (datetime.date.today() - datetime.date.fromisoformat(row.get("checked", ""))).days
@@ -87,7 +99,7 @@ def main():
         print(f"\nСтрок: {len(picked)} из {len(rows)}. Нет нужной работы — её ищет разведчик и дописывает.")
     elif mode == "find" and len(args) > 1:
         hits = [(k, r) for r in rows for k in ("now", "was")
-                if args[1] in many(r.get(k)) or any(args[1].split(":")[-1] in text.split() for text in many(r.get(k)))]
+                if mentions(r.get(k), args[1])]
         for kind, row in hits:
             print("НЫНЕШНИЙ СТАНДАРТ" if kind == "now" else "УЖЕ ЗАМЕНЁН")
             show(row)

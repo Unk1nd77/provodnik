@@ -24,6 +24,7 @@ import urllib.parse
 import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import etalon  # noqa: E402
 import manifests  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -132,10 +133,10 @@ def load_etalon():
 
 def in_etalon(eco, name, rows):
     key = f"{eco}:{name}"
-    for row in rows:
-        if key in row.get("was", []):
+    for row in rows:  # now/was бывают фразой: ищем слово, а не подстроку
+        if etalon.mentions(row.get("was"), key):
             return "was", row
-        if key in row.get("now", []):
+        if etalon.mentions(row.get("now"), key):
             return "now", row
     return None, None
 
@@ -146,6 +147,7 @@ def inspect(dep, rows):
     try:
         result.update(SOURCES[eco](name))
     except urllib.error.HTTPError as error:
+        error.close()  # ответ с ошибкой держит открытое соединение
         result["flags"].append("НЕ НАЙДЕН в реестре" if error.code == 404 else f"реестр ответил {error.code}")
         return result
     except (OSError, ValueError, KeyError) as error:

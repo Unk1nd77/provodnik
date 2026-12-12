@@ -38,7 +38,7 @@ SOURCES = os.path.join(ROOT, "etalon", "sources.json")
 DATA = os.path.expanduser("~/.claude/ecc-local/radar")
 NOW = datetime.datetime.now(datetime.timezone.utc)
 AD = re.compile(r"#реклама|erid|промокод|скидк|записаться|регистрируйтесь|зарегистрир|вебинар|"
-                r"курс[а-я]* |набор на|ваканси|#вакансия|розыгрыш|giveaway|подпис(ывайтесь|аться) на|"
+                r"\bкурс(ы|а|ов|ам|ами|ах|е|у|ом)?\b|набор на|ваканси|#вакансия|розыгрыш|giveaway|подпис(ывайтесь|аться) на|"
                 r"партн[её]рск|airdrop|аирдроп|раздач[аи] ", re.I)
 CHUNK = 60000  # знаков в одном файле для модели
 
@@ -298,7 +298,10 @@ def main():
     elif mode == "match":
         words = [w.lower() for w in args[1:] if not w.startswith("--")]
         store = os.path.join(DATA, "store.jsonl")
-        rows = [json.loads(line) for line in open(store)] if os.path.exists(store) else []
+        rows = []
+        if os.path.exists(store):
+            with open(store) as handle:
+                rows = [json.loads(line) for line in handle]
         weight = collections.Counter()
         for row in rows:
             weight[row["key"]] += 1

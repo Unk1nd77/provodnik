@@ -251,6 +251,7 @@ def main():
         row = {"date": datetime.date.today().isoformat(), "project": project,
                "skill_version_now": version.group(1) if version else None,
                "passed": passed, "failed": [c[1] for c in failed], **summary}
+        os.makedirs(os.path.dirname(target), exist_ok=True)  # на новой машине папки ещё нет
         with open(target, "a") as handle:
             handle.write(json.dumps(row, ensure_ascii=False) + "\n")
         print(f"\nСтрока результата дописана в {target}")
