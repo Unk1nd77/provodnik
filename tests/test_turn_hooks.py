@@ -360,6 +360,12 @@ class StopCheckTests(Stand):
 class BriefTests(Stand):
     """Краткость итога: текст после последнего вызова инструмента — не длиннее предела, в любой папке."""
 
+    def setUp(self):
+        super().setUp()  # предел машины (PROVODNIK_BRIEF в окружении) не должен менять исход теста
+        saved = os.environ.pop("PROVODNIK_BRIEF", None)
+        if saved is not None:
+            self.addCleanup(os.environ.__setitem__, "PROVODNIK_BRIEF", saved)
+
     def brief(self, final, before="", env=None, active=False):
         self.say_user("сделай")
         if before:
