@@ -1,13 +1,17 @@
 #!/usr/bin/env python3
-"""Фактический расход токенов по проекту — для сметы Проводника.
+"""Фактический расход по проекту — для сметы Проводника.
 
-Запуск:  python3 cost.py <папка проекта> [--since 2026-11-10T20:00:00]
+Запуск:  python3 cost.py <папка проекта> [--since 2026-11-10T20:00:00] [--json]
 
-Читает записи диалогов Claude Code для этой папки (включая субагентов) и
-журнал хука ECC `~/.claude/metrics/costs.jsonl`. Ничего не меняет и никуда
-не отправляет. Числа — токены; доллары берутся только из журнала ECC и
-означают «сколько это стоило бы по ценам API» (на подписке это расход
-лимита, а не деньги).
+Где ищет расход:
+  1. Разговоры, открытые в папке проекта, — целиком, вместе с субагентами.
+  2. Разговоры, открытые в других папках, — только ходы, где инструменты работали с файлами проекта
+     (путь проекта в вызове), и субагенты, в записи которых встречается путь проекта. Это нижняя граница:
+     ход, где агент работал относительными путями после `cd`, сюда не попадёт.
+
+Доллары — «сколько это стоило бы по ценам API» по таблице цен моделей (та же, что у trace.py:
+Langfuse или снимок `etalon/prices.json`). На подписке это расход лимита, а не деньги.
+Время в --since — UTC, как в записях разговоров. Ничего не меняет и никуда не отправляет.
 """
 import glob
 import json
@@ -15,124 +19,198 @@ import os
 import re
 import sys
 
-FIELDS = (
-    ("input_tokens", "ввод"),
-    ("output_tokens", "вывод"),
-    ("cache_creation_input_tokens", "запись в кэш"),
-    ("cache_read_input_tokens", "чтение из кэша"),
-)
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import trace as tracing  # noqa: E402
+
+KEYS = (("input", "ввод"), ("output", "вывод"),
+        ("input_cache_creation", "запись в кэш"), ("input_cache_read", "чтение из кэша"))
+PROJECTS = os.path.expanduser("~/.claude/projects")
 
 
-def usage_of(path, since):
-    """Сумма расхода по одной записи диалога; каждое сообщение считается раз."""
-    total = dict.fromkeys((f for f, _ in FIELDS), 0)
-    seen, first, last = set(), None, None
+def folder_name(path):
+    return re.sub(r"[^A-Za-z0-9]", "-", path)
+
+
+def pattern_for(project):
+    """Путь проекта в тексте вызова: полный или через ~, но не начало другого имени (proj ≠ proj-tests)."""
+    forms = {project}
+    home = os.path.expanduser("~")
+    if project.startswith(home + os.sep):
+        forms.add("~" + project[len(home):])
+    alt = os.path.abspath(os.path.expanduser(project))
+    forms.add(alt)
+    body = "|".join(re.escape(f) for f in sorted(forms, key=len, reverse=True))
+    return re.compile(f"(?:{body})(?![\\w.-])")
+
+
+def zero():
+    return {"tokens": dict.fromkeys((k for k, _ in KEYS), 0), "usd": 0.0, "answers": 0}
+
+
+def add_answer(acc, answer, table, unpriced):
+    acc["answers"] += 1
+    for key, _ in KEYS:
+        acc["tokens"][key] += answer["usage"].get(key, 0)
+    price = table.get(answer["model"] or "")
+    if price is None:
+        if answer["model"] and answer["model"] != "<synthetic>":
+            unpriced.add(answer["model"])
+        return
+    acc["usd"] += sum(answer["usage"].get(k, 0) * price.get(k, 0) for k, _ in KEYS)
+
+
+def merge(a, b):
+    out = zero()
+    out["answers"] = a["answers"] + b["answers"]
+    out["usd"] = a["usd"] + b["usd"]
+    for key, _ in KEYS:
+        out["tokens"][key] = a["tokens"][key] + b["tokens"][key]
+    return out
+
+
+def tally_turns(turns, since, table, unpriced, keep, seen):
+    """seen — id уже посчитанных ответов: продолжение разговора копирует старые сообщения, их не считаем дважды."""
+    acc, first, last = zero(), None, None
+    for turn in turns:
+        if not keep(turn):
+            continue
+        for answer in turn["answers"]:
+            if since and answer["ts"] < since or answer["id"] in seen:
+                continue
+            seen.add(answer["id"])
+            add_answer(acc, answer, table, unpriced)
+            first = first or answer["ts"]
+            last = answer["ts"]
+    return acc, first, last
+
+
+def touches(turn, found):
+    return any(found.search(json.dumps(tool["input"], ensure_ascii=False)) for tool in turn["tools"])
+
+
+def mentions(path, found):
     try:
-        handle = open(path, errors="ignore")
+        with open(path, errors="ignore") as handle:
+            return bool(found.search(handle.read()))
     except OSError:
-        return total, None, None
-    with handle:
-        for line in handle:
-            try:
-                row = json.loads(line)
-            except ValueError:
-                continue
-            if row.get("type") != "assistant":
-                continue
-            stamp = row.get("timestamp") or ""
-            if since and stamp and stamp < since:
-                continue
-            message = row.get("message") or {}
-            usage, ident = message.get("usage"), message.get("id")
-            if not usage or ident in seen:
-                continue
-            seen.add(ident)
-            for field in total:
-                total[field] += usage.get(field) or 0
-            if stamp:
-                first = first or stamp
-                last = stamp
-    return total, first, last
+        return False
 
 
-def add(a, b):
-    return {k: a[k] + b[k] for k in a}
+def session(path, since, table, unpriced, seen, found=None):
+    """Расход одного разговора. found=None — разговор свой, считаем всё; иначе только ходы с путём проекта
+    (и у главного агента, и у субагентов)."""
+    keep = (lambda turn: True) if found is None else (lambda turn: touches(turn, found))
+    main_acc, first, last = tally_turns(tracing.parse(path), since, table, unpriced, keep, seen)
+    sub_acc, counted = zero(), 0
+    for _, sub in tracing.subagents(path):
+        if found is not None and not mentions(sub, found):
+            continue
+        acc, f, l = tally_turns(tracing.parse(sub), since, table, unpriced, keep, seen)
+        if acc["answers"]:
+            counted += 1
+            sub_acc = merge(sub_acc, acc)
+            first = min(filter(None, (first, f))) if f else first
+            last = max(filter(None, (last, l))) if l else last
+    return {"id": os.path.basename(path)[:-6], "own": found is None, "main": main_acc, "subs": sub_acc,
+            "subagents": counted, "first": first, "last": last}
+
+
+def collect(project, since=None, table=None, projects=PROJECTS):
+    """Все разговоры, где шла работа с проектом: свои целиком, чужие — по ходам с путём проекта."""
+    project = os.path.realpath(os.path.expanduser(project))
+    table = tracing.prices(tracing.config()) if table is None else table
+    found, unpriced, out, seen = pattern_for(project), set(), [], set()
+    own = os.path.join(projects, folder_name(project))
+    paths = sorted(glob.glob(os.path.join(projects, "*", "*.jsonl")),
+                   key=lambda p: (os.path.dirname(p) != own, os.path.getmtime(p)))  # свои первыми, потом по времени
+    for path in paths:
+        is_own = os.path.dirname(path) == own
+        if since and not is_own and os.path.getmtime(path) < _epoch(since):
+            continue
+        if not is_own:
+            subs = [s for _, s in tracing.subagents(path)]
+            if not any(mentions(p, found) for p in [path] + subs):
+                continue
+        item = session(path, since, table, unpriced, seen, None if is_own else found)
+        if item["main"]["answers"] or item["subs"]["answers"]:
+            item["folder"] = os.path.basename(os.path.dirname(path))
+            out.append(item)
+    return {"project": project, "since": since, "sessions": out, "unpriced": sorted(unpriced),
+            "priced": bool(table)}
+
+
+def _epoch(since):
+    import datetime
+    try:
+        return datetime.datetime.fromisoformat(since.replace("Z", "+00:00")).replace(
+            tzinfo=datetime.timezone.utc).timestamp()
+    except ValueError:
+        return 0
+
+
+def totals(report):
+    own, other = zero(), zero()
+    for item in report["sessions"]:
+        both = merge(item["main"], item["subs"])
+        if item["own"]:
+            own = merge(own, both)
+        else:
+            other = merge(other, both)
+    return own, other, merge(own, other)
 
 
 def fmt(n):
     return f"{n:,}".replace(",", " ")
 
 
-def main():
-    args = [a for a in sys.argv[1:] if not a.startswith("--")]
-    since = None
-    if "--since" in sys.argv:
-        since = sys.argv[sys.argv.index("--since") + 1]
-        args = [a for a in args if a != since]
-    if not args:
+def show(report):
+    own, other, both = totals(report)
+    since = report["since"]
+    print(f"Проект: {report['project']}" + (f"  (с {since} UTC)" if since else ""))
+    print(f"Разговоров с работой по проекту: {len(report['sessions'])}"
+          f" (своих {sum(1 for s in report['sessions'] if s['own'])},"
+          f" из других папок {sum(1 for s in report['sessions'] if not s['own'])})\n")
+    for item in report["sessions"]:
+        where = "своя папка" if item["own"] else f"из {item['folder']}, только ходы с проектом"
+        span = f"{(item['first'] or '?')[:16]} … {(item['last'] or '?')[11:16]}"
+        cost = item["main"]["usd"] + item["subs"]["usd"]
+        print(f"- {item['id'][:8]}  {span}  {where}  ≈${cost:.2f}  субагентов: {item['subagents']}")
+    print("\nИтого по проекту:")
+    for key, name in KEYS:
+        print(f"  {name:>15}: {fmt(both['tokens'][key])}")
+    print(f"\nПо ценам API: ≈${both['usd']:.2f}  (своя папка ≈${own['usd']:.2f}, другие папки ≈${other['usd']:.2f})"
+          " — на подписке это расход лимита, не деньги.")
+    if other["answers"]:
+        print("Расход из других папок — нижняя граница: ходы с относительными путями не видны.")
+    if not report["priced"]:
+        print("Таблицы цен нет: доллары не посчитаны, только токены.")
+    if report["unpriced"]:
+        print("Цена не посчитана для моделей: " + ", ".join(report["unpriced"]) + " — доллары занижены.")
+
+
+def main(argv=None):
+    argv = list(sys.argv[1:] if argv is None else argv)
+    since, broken = None, False
+    if "--since" in argv:
+        i = argv.index("--since")
+        since = argv[i + 1] if i + 1 < len(argv) else None
+        broken = since is None or since.startswith("--")
+        del argv[i:i + 2]
+    as_json = "--json" in argv
+    args = [a for a in argv if not a.startswith("--")]
+    if not args or broken:
         print(__doc__)
         return 1
-
-    project = os.path.realpath(os.path.expanduser(args[0]))
-    home = os.path.expanduser("~/.claude")
-    folder = os.path.join(home, "projects", re.sub(r"[^A-Za-z0-9]", "-", project))
-    sessions = sorted(glob.glob(os.path.join(folder, "*.jsonl")))
-    if not sessions:
-        print(f"Записей диалогов для {project} не найдено ({folder}).")
-        return 0
-
-    # Доллары по оценке хука ECC: последняя строка на сессию.
-    ecc = {}
-    try:
-        with open(os.path.join(home, "metrics", "costs.jsonl"), errors="ignore") as log:
-            for line in log:
-                try:
-                    row = json.loads(line)
-                except ValueError:
-                    continue
-                ecc[row.get("session_id")] = row.get("estimated_cost_usd")
-    except OSError:
-        pass
-
-    zero = dict.fromkeys((f for f, _ in FIELDS), 0)
-    grand_main, grand_sub, dollars, has_dollars = dict(zero), dict(zero), 0.0, False
-    print(f"Проект: {project}" + (f"  (с {since})" if since else ""))
-    print(f"Диалогов: {len(sessions)}\n")
-    for path in sessions:
-        sid = os.path.basename(path)[:-6]
-        main_use, first, last = usage_of(path, since)
-        sub_use = dict(zero)
-        subs = glob.glob(os.path.join(folder, sid, "subagents", "*.jsonl"))
-        for sub in subs:
-            sub_use = add(sub_use, usage_of(sub, since)[0])
-        if not any(main_use.values()) and not any(sub_use.values()):
-            continue
-        grand_main, grand_sub = add(grand_main, main_use), add(grand_sub, sub_use)
-        cost = ecc.get(sid)
-        if isinstance(cost, (int, float)) and not since:
-            dollars += cost
-            has_dollars = True
-        span = f"{(first or '?')[:16]} … {(last or '?')[11:16]}"
-        print(f"- {sid[:8]}  {span}  субагентов: {len(subs)}")
-        print(f"    главный агент: вывод {fmt(main_use['output_tokens'])}, "
-              f"чтение из кэша {fmt(main_use['cache_read_input_tokens'])}, "
-              f"запись в кэш {fmt(main_use['cache_creation_input_tokens'])}")
-        if subs:
-            print(f"    субагенты:     вывод {fmt(sub_use['output_tokens'])}, "
-                  f"чтение из кэша {fmt(sub_use['cache_read_input_tokens'])}, "
-                  f"запись в кэш {fmt(sub_use['cache_creation_input_tokens'])}")
-
-    both = add(grand_main, grand_sub)
-    print("\nИтого по проекту:")
-    for field, name in FIELDS:
-        print(f"  {name:>15}: {fmt(both[field])}   "
-              f"(главный {fmt(grand_main[field])}, субагенты {fmt(grand_sub[field])})")
-    if has_dollars:
-        print(f"\nОценка хука ECC для главных агентов: ≈${dollars:.2f} по ценам API "
-              "(субагенты в неё могут не входить; на подписке это расход лимита, не деньги).")
+    report = collect(args[0], since)
+    if as_json:
+        own, other, both = totals(report)
+        report["total"], report["own_total"], report["other_total"] = both, own, other
+        print(json.dumps(report, ensure_ascii=False, indent=1))
+    elif not report["sessions"]:
+        print(f"Работы с проектом {report['project']} в записях разговоров не найдено ({PROJECTS}).")
     else:
-        print("\nДолларовой оценки нет: хук ECC cost-tracker не записал эти диалоги "
-              "или задан --since.")
+        show(report)
     return 0
 
 

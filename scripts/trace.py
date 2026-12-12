@@ -166,7 +166,9 @@ BROKEN = {}   # сколько строк записи не разобрано, 
 def parse(path):
     """Запись разговора -> список ходов. Ход: запрос человека, ответы модели, вызовы инструментов."""
     rows, broken = [], 0
-    for line in open(path, errors="ignore"):
+    with open(path, errors="ignore") as handle:
+        lines = handle.readlines()
+    for line in lines:
         if not line.strip():
             continue
         try:
