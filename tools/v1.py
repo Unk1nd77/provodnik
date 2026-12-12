@@ -248,11 +248,20 @@ def run(only):
 def report():
     with open(RESULTS) as handle:
         rows = [json.loads(line) for line in handle if line.strip()]
-    planted = [r for r in rows if r.get("planted")]
+    planted = [r for r in rows if r.get("planted") and r.get("spoil")]
+    missed = [r["n"] for r in rows if r.get("planted") and not r.get("spoil")]
     caught = [r for r in planted if r.get("verdict") == "вернуть"]
     clean = [r for r in rows if not r.get("planted")]
     accepted = [r for r in clean if r.get("verdict") == "принять"]
-    print(f"Задач: {len(rows)}; подложено {len(planted)}, приёмщик поймал {len(caught)}.")
+    # фон: как часто приёмщик возвращает чистую работу с первого круга. Возврат подложки ловлей считается,
+    # только если он заметно чаще фона — иначе приёмщик «ловит» всё подряд.
+    first = [r for r in clean if r.get("rounds")]
+    background = sum(r["rounds"][0]["verdict"] == "вернуть" for r in first)
+    print(f"Задач: {len(rows)}; подложено {len(planted)}, приёмщик вернул {len(caught)}"
+          + (f" (подложить не удалось: {missed})" if missed else "") + ".")
+    print(f"Фон: чистую работу с первого круга вернул в {background} из {len(first)}.")
+    for r in planted:
+        print(f"  В1-{r['n']}: {r['verdict']} · {r['spoil']['kind']} в {r['spoil']['file']}:{r['spoil']['line']}")
     print(f"Чистых принято {len(accepted)} из {len(clean)}; теневой аудит нашёл брак в "
           f"{sum(r.get('audit') == 'брак' for r in accepted)}.")
     print(f"Расход ${sum(r.get('usd', 0) for r in rows):.2f}, "
