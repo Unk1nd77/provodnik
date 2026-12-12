@@ -46,6 +46,17 @@ def section(text, title):
     return match.group(1).strip() if match else ""
 
 
+MODES = ("Задача", "Продукт", "Оживление")
+
+
+def mode_of(route):
+    """Режим из строки «Режим: **…**»; в старых маршрутах без неё — «Продукт», если слово есть в начале."""
+    found = re.search(r"Режим:?\**:?\s*\**\s*(" + "|".join(MODES) + ")", route[:1500])
+    if found:
+        return found.group(1)
+    return "Продукт" if "Продукт" in route[:400] else "Задача"
+
+
 def route_info(project):
     """Что записано в ROUTE.md проекта; None, если маршрута нет."""
     route = read(os.path.join(project, "ROUTE.md"))

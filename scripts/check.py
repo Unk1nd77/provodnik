@@ -102,11 +102,13 @@ def main():
         print(f"В {project} нет ROUTE.md — это не проект Проводника.")
         return 1
 
-    is_product = "Продукт" in route[:400]
+    mode = rules_mod.mode_of(route)
+    is_product, is_revive = mode == "Продукт", mode == "Оживление"
     is_light = "лёгкое" in route[:600].lower()
     doc_limit = LIMITS["light_doc"] if is_light else LIMITS["full_doc"]
-    docs = sorted(glob.glob(os.path.join(project, "docs", "product", "*.md")))
+    docs = sorted(glob.glob(os.path.join(project, "docs", "revive" if is_revive else "product", "*.md")))
     costs = read(os.path.join(project, "docs", "product", "costs.md"))
+    archive = "\n".join(read(p) for p in sorted(glob.glob(os.path.join(project, "route", "archive", "*.md"))))
     checks = []  # (закон, название, ok: True/False/None, подробность)
 
     def add(law, name, ok, detail=""):
@@ -127,6 +129,12 @@ def main():
             top = float(total.group(2).replace(",", "."))
             add(3, "Оценка сборки помещается в бюджет", top <= float(total.group(3)),
                 f"{total.group(1)}–{total.group(2)} из {total.group(3)} заходов")
+    if is_revive:  # revive.md: ревизия, решение «оставить, заменить, удалить», мера успеха числами
+        revive = os.path.join(project, "docs", "revive")
+        add(1, "Ревизия записана (docs/revive/01-revision.md)", os.path.exists(os.path.join(revive, "01-revision.md")))
+        add(1, "Решение «оставить, заменить, удалить» записано (docs/revive/02-decision.md)",
+            os.path.exists(os.path.join(revive, "02-decision.md")))
+        add(1, "Мера успеха записана в ROUTE.md", bool(rules_mod.line_after(route, "Мера успеха")))
 
     # Закон 2 — пределы процесса
     for path in docs:
@@ -141,7 +149,9 @@ def main():
     # Закон 3 — цена вперёд
     add(3, "Бюджет записан в ROUTE.md", "Бюджет" in route)
     smeta = costs or (route if "## Смета" in route else "")
-    add(3, "Смета есть", bool(smeta))
+    # в «Оживлении» смета нужна, только если появляются платные сервисы; её нет — не провал, а пометка
+    add(3, "Смета есть", bool(smeta) if not is_revive or smeta else None,
+        "" if smeta or not is_revive else "нет — нужна, если оживление добавляет платные сервисы")
     if smeta:
         add(3, "В смете расход посчитан с арифметикой", bool(re.search(r"\d\s*[×x*]\s*≈?\s*\d", smeta)))
         add(3, "В смете есть рост ×10 и ×100", "×10" in smeta and "×100" in smeta)
@@ -189,7 +199,9 @@ def main():
         "; ".join(moves)[:200] if moves else (f"проверок назначено: {needed}" if needed else "колонки «Проверка» нет"))
 
     # Закон 9 — разбор
-    add(9, "Раздел «Разборы» заполнен", bool(re.search(r"## Разборы\s+\S", route)))
+    in_archive = bool(re.search(r"(?m)^#+ Разбор", archive))  # при сжатии ROUTE.md разборы уходят в архив
+    add(9, "Раздел «Разборы» заполнен", bool(re.search(r"## Разборы\s+\S", route)) or in_archive,
+        "в route/archive/" if in_archive and not re.search(r"## Разборы\s+\S", route) else "")
 
     # Запись диалога
     folder, mains, subs = transcript_rows(project)
@@ -223,7 +235,7 @@ def main():
     passed = sum(1 for c in checks if c[2] is True)
     failed = [c for c in checks if c[2] is False]
     print(f"Проект: {project}")
-    print(f"Режим: {'Продукт' if is_product else 'Задача'}"
+    print(f"Режим: {mode}"
           + (", лёгкое проектирование" if is_light else "") + "\n")
     for law, name, ok, detail in checks:
         mark = {True: "да ", False: "НЕТ", None: " · "}[ok]
