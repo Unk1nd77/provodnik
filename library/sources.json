@@ -1,0 +1,103 @@
+{
+  "note": "Библиотеки, из которых собирается каталог. tier: official — от авторов технологии или Anthropic; curated — проверенные сборники; raw — большие сборники, только сырьё для поиска. commit пишет library.py build.",
+  "sources": [
+    {
+      "repo": "anthropics/skills",
+      "tier": "official",
+      "commit": "c82f95bc9d46711013adb11f692bcd915f559ce0",
+      "license": null,
+      "files": 22
+    },
+    {
+      "repo": "cloudflare/skills",
+      "tier": "official",
+      "commit": "a1a43d22585ad23bc4e51dc45dd70be030315939",
+      "license": "Apache-2.0",
+      "files": 25
+    },
+    {
+      "repo": "google/skills",
+      "tier": "official",
+      "commit": "28e9c53a55d63aba90db1b675ed06f24278a6455",
+      "license": "Apache-2.0",
+      "files": 241
+    },
+    {
+      "repo": "vercel-labs/agent-skills",
+      "tier": "official",
+      "commit": "18e8440f8e9eebe072fe1617bf19af957e942a97",
+      "license": null,
+      "files": 9
+    },
+    {
+      "repo": "trailofbits/skills",
+      "tier": "official",
+      "commit": "c8b882174a4a67ef0ff56ea9eb1f02fd62e764e5",
+      "license": "CC-BY-SA-4.0",
+      "files": 128
+    },
+    {
+      "repo": "affaan-m/ECC",
+      "tier": "curated",
+      "commit": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+      "license": "MIT",
+      "files": 543
+    },
+    {
+      "repo": "obra/superpowers",
+      "tier": "curated",
+      "commit": "522986dabe61efd8bee711a6ffe30df679cf6195",
+      "license": "MIT",
+      "files": 15
+    },
+    {
+      "repo": "addyosmani/agent-skills",
+      "tier": "curated",
+      "commit": "57d90c8b288b6d87787e6451f24af6e095ef4488",
+      "license": "MIT",
+      "files": 31
+    },
+    {
+      "repo": "wshobson/agents",
+      "tier": "curated",
+      "commit": "36715e2bc3094d584612ec4cf91d290bfb526ac8",
+      "license": "MIT",
+      "files": 385
+    },
+    {
+      "repo": "github/awesome-copilot",
+      "tier": "curated",
+      "commit": "661f6a79af554bc8dde726805b757a35b3a6224a",
+      "license": "MIT",
+      "files": 913
+    },
+    {
+      "repo": "alirezarezvani/claude-skills",
+      "tier": "curated",
+      "commit": "40b19f35dbeb989f87fae219f700cbc7af635a61",
+      "license": "MIT",
+      "files": 540
+    },
+    {
+      "repo": "Jeffallan/claude-skills",
+      "tier": "curated",
+      "commit": "06f89ecb6b66044e720cc2d8c082546ee1c1e038",
+      "license": "MIT",
+      "files": 80
+    },
+    {
+      "repo": "sickn33/agentic-awesome-skills",
+      "tier": "raw",
+      "commit": "8305ffe578134ffe9630bf7c366bb100742c77cc",
+      "license": "MIT",
+      "files": 11078
+    }
+  ],
+  "index": {
+    "repo": "VoltAgent/awesome-agent-skills",
+    "file": "README.md",
+    "note": "каталог ссылок: скиллы, которых нет в библиотеках выше, попадают в каталог как ссылки",
+    "commit": "ed7e4fc0abbfe943a98e814c1de56661e4389260",
+    "links": 977
+  }
+}

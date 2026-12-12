@@ -1,0 +1,137 @@
+"""Каталог library.py: какие файлы библиотек считаются скиллами, агентами и инструкциями, как читается
+заголовок, как склеиваются копии и как агент находит нужное. Сеть не нужна."""
+import os
+import sys
+import unittest
+
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(REPO, "scripts"))
+import library  # noqa: E402
+
+SOURCE = {"repo": "acme/skills", "tier": "curated", "commit": "abc", "license": "MIT"}
+
+
+class KindOf(unittest.TestCase):
+    def test_skill_agent_instruction(self):
+        self.assertEqual(library.kind_of("skills/pdf/SKILL.md"), "skill")
+        self.assertEqual(library.kind_of("plugins/x/agents/reviewer.md"), "agent")
+        self.assertEqual(library.kind_of("agents/planner.agent.md"), "agent")
+        self.assertEqual(library.kind_of("instructions/go.instructions.md"), "instruction")
+
+    def test_copies_for_other_tools_and_translations_are_skipped(self):
+        # ECC держит переводы в docs/ja-JP, сборники — копии для Gemini и Cursor в скрытых папках
+        self.assertIsNone(library.kind_of("docs/ja-JP/skills/pdf/SKILL.md"))
+        self.assertIsNone(library.kind_of(".gemini/skills/pdf/SKILL.md"))
+        self.assertIsNone(library.kind_of("template/SKILL.md"))
+
+    def test_other_markdown_is_not_a_card(self):
+        self.assertIsNone(library.kind_of("agents/README.md"))
+        self.assertIsNone(library.kind_of("skills/pdf/reference.md"))
+        self.assertIsNone(library.kind_of("docs/agents-guide.md"))
+
+
+class Frontmatter(unittest.TestCase):
+    def test_plain_and_quoted(self):
+        head = library.frontmatter('---\nname: pdf\ndescription: "Read PDFs: forms"\n---\nbody')
+        self.assertEqual(head, {"name": "pdf", "description": "Read PDFs: forms"})
+
+    def test_folded_block_and_nested_keys(self):
+        text = "---\nname: x\ndescription: >-\n  Line one\n  line two\nmetadata:\n  author: me\n---\n"
+        head = library.frontmatter(text)
+        self.assertEqual(head["description"], "Line one line two")
+        self.assertNotIn("author", head)
+        self.assertEqual(head["metadata"], "")
+
+    def test_no_header_falls_back_to_first_text_line(self):
+        self.assertEqual(library.frontmatter("# Title\nText"), {})
+        c = library.card(SOURCE, "agents/helper.md", "b1", "# Helper\n\nHelps with Rust code.\n")
+        self.assertEqual((c["name"], c["description"]), ("helper", "Helps with Rust code."))
+
+
+class Tags(unittest.TestCase):
+    def test_stage_and_tech(self):
+        c = library.card(SOURCE, "skills/x/SKILL.md", "b",
+                         "---\nname: fastapi-security\ndescription: Security review of FastAPI services\n---\n")
+        self.assertIn("безопасность", c["stages"])
+        self.assertIn("ревью", c["stages"])
+        self.assertIn("python", c["tech"])
+
+    def test_coauthoring_is_not_security(self):
+        # «doc-coauthoring» от Anthropic попадал в безопасность по подстроке «auth»
+        self.assertNotIn("безопасность", library.tags("co-authoring documents", library.STAGE_WORDS))
+        self.assertNotIn("безопасность", library.tags("coauthoring docs", library.STAGE_WORDS))
+        self.assertIn("безопасность", library.tags("OAuth login and auth sessions", library.STAGE_WORDS))
+
+    def test_go_word_is_not_golang(self):
+        self.assertNotIn("go", library.tags("how to go to the market", library.TECH_WORDS))
+        self.assertIn("go", library.tags("idiomatic go code", library.TECH_WORDS))
+        self.assertIn("go", library.tags("golang services", library.TECH_WORDS))
+
+
+def make(repo, tier, path, blob, name, description="d"):
+    return library.card({"repo": repo, "tier": tier, "commit": "c"}, path, blob,
+                        "---\nname: %s\ndescription: %s\n---\n" % (name, description))
+
+
+class Merge(unittest.TestCase):
+    def test_same_blob_in_two_libraries_keeps_higher_tier(self):
+        kept = library.merge([make("big/dump", "raw", "a/b/pdf/SKILL.md", "B1", "pdf"),
+                              make("anthropics/skills", "official", "skills/pdf/SKILL.md", "B1", "pdf")])
+        self.assertEqual(len(kept), 1)
+        self.assertEqual(kept[0]["repo"], "anthropics/skills")
+        self.assertEqual(kept[0]["copies"], ["big/dump:a/b/pdf/SKILL.md"])
+
+    def test_same_name_in_one_library_is_one_card(self):
+        kept = library.merge([make("r/x", "curated", "skills/tdd/SKILL.md", "B1", "tdd"),
+                              make("r/x", "curated", "pi/core/skills/tdd/SKILL.md", "B2", "tdd")])
+        self.assertEqual(len(kept), 1)
+        self.assertEqual(kept[0]["path"], "skills/tdd/SKILL.md")
+
+    def test_same_name_in_two_libraries_stays_as_alternatives(self):
+        kept = library.merge([make("a/one", "curated", "skills/tdd/SKILL.md", "B1", "tdd"),
+                              make("b/two", "curated", "skills/tdd/SKILL.md", "B2", "tdd")])
+        self.assertEqual(len(kept), 2)
+        self.assertEqual(kept[0]["same_name"], [kept[1]["id"]])
+        self.assertEqual(len({c["id"] for c in kept}), 2)
+
+
+class IndexLinks(unittest.TestCase):
+    README = ("### Official Skills by\n"
+              "- **[stripe/payments](https://x/stripe)** - Accept payments with Stripe\n"
+              "- **[anthropics/pdf](https://x/pdf)** - Extract text\n"
+              "### Community Skills\n"
+              "- **[bob/telegram-bot](https://x/tg)** - Build Telegram bots\n"
+              "not a list line\n")
+
+    def test_links_not_known_as_files(self):
+        links = library.index_links(self.README, {"pdf"})
+        self.assertEqual([c["id"] for c in links], ["stripe/payments", "bob/telegram-bot"])
+        self.assertEqual([c["tier"] for c in links], ["official", "link"])
+        self.assertIn("payments", links[0]["tech"])
+
+
+class Find(unittest.TestCase):
+    CARDS = [
+        make("a/raw", "raw", "s/1/SKILL.md", "1", "telegram-bot", "Build a Telegram bot in Python"),
+        make("anthropics/skills", "official", "s/2/SKILL.md", "2", "bot-helper", "Telegram bot patterns"),
+        make("b/c", "curated", "s/3/SKILL.md", "3", "rust-review", "Review Rust code"),
+    ]
+
+    def test_all_words_must_match_and_name_ranks_first(self):
+        ids = [c["name"] for c in library.find(self.CARDS, "telegram bot")]
+        self.assertEqual(ids, ["telegram-bot", "bot-helper"])
+        self.assertEqual(library.find(self.CARDS, "telegram rust"), [])
+
+    def test_filters(self):
+        self.assertEqual([c["name"] for c in library.find(self.CARDS, "", tech="rust")], ["rust-review"])
+        self.assertEqual([c["name"] for c in library.find(self.CARDS, "bot", tier="official")], ["bot-helper"])
+        self.assertEqual(library.find(self.CARDS, "bot", stage="безопасность"), [])
+
+    def test_word_prefix_not_inside_other_word(self):
+        cards = [make("a/b", "curated", "s/SKILL.md", "9", "x", "Covers testing")]
+        self.assertEqual(len(library.find(cards, "test")), 1)
+        self.assertEqual(library.find(cards, "sting"), [])
+
+
+if __name__ == "__main__":
+    unittest.main()
