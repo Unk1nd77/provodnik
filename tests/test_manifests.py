@@ -158,6 +158,14 @@ class CommandTest(unittest.TestCase):
         self.check("pdm add attrs", [("pypi", "attrs", "")])
         self.check("cargo add serde_json", [("cargo", "serde_json", "")])
 
+    def test_option_values_are_not_packages(self):
+        """Найдено уборкой устава В0 (записи videogen-topic-data): `uv add --optional topics …` — ворота
+        потребовали карточку решения на «пакет» topics."""
+        self.check("uv add --optional topics 'feedparser>=6.0.11' 2>&1 | tail -3", [("pypi", "feedparser", "6.0.11")])
+        self.check("uv add --package core --index pytorch torch", [("pypi", "torch", "")])
+        self.check("uv add --group lint ruff", [("pypi", "ruff", "")])
+        self.check("uv add --optional=topics rich", [("pypi", "rich", "")])
+
     def test_python_dash_m_pip_and_sudo(self):
         self.check("python3 -m pip install numpy", [("pypi", "numpy", "")])
         self.check("python3.12 -m pip install --upgrade pip", [("pypi", "pip", "")])

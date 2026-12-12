@@ -118,8 +118,14 @@ def from_command(command):
     found = []
     for match in INSTALL.finditer(command or ""):
         eco = "npm" if match.group(1) else ("cargo" if match.group(4) else "pypi")
-        # перенаправления (2>&1, > log.txt, < in) — не пакеты
-        words = re.sub(r"\d*(?:>>?|<)&?\s*(?:\d\b|[^\s;&|]+)?", " ", match.group(5)).split()
+        # перенаправления (2>&1, > log.txt, < in) — не пакеты; «>=» в кавычках — версия, а не перенаправление
+        words, target = [], False
+        for token in re.findall(r"'[^']*'|\"[^\"]*\"|[^\s'\"]+", match.group(5)):
+            redirect = re.fullmatch(r"\d*(?:>>?|<)&?(\S*)", token)
+            if target or redirect:
+                target = bool(redirect) and not redirect.group(1)  # «>» отдельно — следующее слово файл
+                continue
+            words.append(token)
         skip = False
         for word in words:
             if skip:
@@ -127,7 +133,9 @@ def from_command(command):
                 continue
             if word.startswith("-"):
                 skip = word in ("-r", "--requirement", "-c", "--group", "--extra", "-e",
-                                "--index-url", "--features", "-F", "--prefix", "--python")
+                                "--index-url", "--features", "-F", "--prefix", "--python",
+                                "--optional", "--package", "--index", "--marker", "-m", "--script",
+                                "--directory", "--project", "--branch", "--tag", "--rev")
                 continue
             if word.startswith((".", "/", "git+", "http")) or "/" in word and eco != "npm":
                 continue
