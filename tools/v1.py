@@ -218,6 +218,11 @@ def run_one(n, words, planted, base):
         returned = report
     log["rounds"] = rounds
     log["verdict"] = verdict
+    alarm = sh([sys.executable, os.path.join(ROOT, "scripts", "alarms.py"), wt, "--base", base, "--json"], wt)
+    try:  # сигналы В2 на той же работе: совпадают ли они с браком, который нашли приёмка и аудит
+        log["alarms"] = sorted({a["kind"] for a in json.loads(alarm.stdout or "[]")})
+    except ValueError:
+        log["alarms"] = ["не прочитаны"]
     if verdict == "принять":
         log["audit"], text, cost = audit(wt, base)
         usd += cost
@@ -264,6 +269,10 @@ def report():
         print(f"  В1-{r['n']}: {r['verdict']} · {r['spoil']['kind']} в {r['spoil']['file']}:{r['spoil']['line']}")
     print(f"Чистых принято {len(accepted)} из {len(clean)}; теневой аудит нашёл брак в "
           f"{sum(r.get('audit') == 'брак' for r in accepted)}.")
+    flagged = [r for r in rows if r.get("alarms")]
+    if any("alarms" in r for r in rows):
+        print(f"Тревожные сигналы В2: в {len(flagged)} задачах — "
+              + (", ".join(f"В1-{r['n']} ({', '.join(r['alarms'])})" for r in flagged) or "нет") + ".")
     print(f"Расход ${sum(r.get('usd', 0) for r in rows):.2f}, "
           f"${sum(r.get('usd', 0) for r in rows) / max(len(rows), 1):.2f} на задачу, "
           f"{sum(r.get('minutes', 0) for r in rows):.0f} мин машины.")
