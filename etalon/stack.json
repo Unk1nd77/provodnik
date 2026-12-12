@@ -1,6 +1,28 @@
 {
  "rows": [
   {
+   "id": "admin-panel",
+   "job": "Сделать админку для просмотра и правки данных в базе",
+   "now": [
+    "Django admin (pypi:django 6.1.4)",
+    "pypi:sqladmin 0.33.0 (FastAPI/Starlette + SQLAlchemy)",
+    "npm:react-admin 5.15.8",
+    "npm:@refinedev/core 5.0.12"
+   ],
+   "was": [
+    "самописные CRUD-страницы под каждую таблицу"
+   ],
+   "why": "Готовые админки строят списки, формы и фильтры по моделям или REST/GraphQL-провайдеру данных: Django admin — в комплекте Django, sqladmin — для SQLAlchemy, react-admin (на Material UI) и refine (headless, v5 на React 19 и TanStack Query 5) — для отдельного фронтенда.",
+   "not_when": "Админка — это сам продукт со сложными сценариями; тогда обычное приложение, а не генератор CRUD",
+   "checked": "2026-12-12",
+   "sources": [
+    "https://docs.djangoproject.com/en/stable/ref/contrib/admin/",
+    "https://pypi.org/project/sqladmin/",
+    "https://www.npmjs.com/package/react-admin",
+    "https://refine.dev/blog/refine-v5-announcement"
+   ]
+  },
+  {
    "id": "agent-evals",
    "job": "регрессия поведения агентов и скиллов",
    "now": "20-50 задач из реальных сбоев, оценка результата, регрессионный набор около 100%",
@@ -11,6 +33,461 @@
    "sources": [
     "https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents",
     "https://claude.com/blog/improving-skill-creator-test-measure-and-refine-agent-skills"
+   ]
+  },
+  {
+   "id": "auth-login",
+   "job": "Сделать вход пользователей: регистрация, пароли, сессии, вход через Google/GitHub",
+   "now": [
+    "npm:better-auth 1.7.30",
+    "Managed: Supabase Auth (npm:@supabase/supabase-js 2.120.0) или Clerk",
+    "pypi:pwdlib 0.4.2 с Argon2 — хеширование паролей в Python"
+   ],
+   "was": [
+    "npm:next-auth / @auth/core (Auth.js)",
+    "npm:lucia",
+    "pypi:passlib"
+   ],
+   "why": "Auth.js с сентября 2025 под опекой Better Auth, README next-auth советует новым проектам Better Auth; Lucia снята в марте 2025 и стала учебником; учебник FastAPI перешёл с passlib на pwdlib[argon2], passlib не работает на Python 3.13+.",
+   "not_when": "Нужен корпоративный SSO/SAML с аудитом или нельзя держать пароли у себя — тогда управляемый IdP (Keycloak, Auth0, Clerk)",
+   "checked": "2026-12-12",
+   "sources": [
+    "https://github.com/nextauthjs/next-auth",
+    "https://better-auth.com/blog/authjs-joins-better-auth",
+    "https://github.com/pilcrowonpaper/lucia",
+    "https://pypi.org/project/pwdlib/",
+    "https://fastapi.tiangolo.com/tutorial/security/oauth2-jwt/"
+   ]
+  },
+  {
+   "id": "aws-lambda",
+   "job": "Запускать функции в AWS без своих серверов по событиям и HTTP",
+   "now": [
+    "рантаймы python3.14 и nodejs24.x (Amazon Linux 2023)",
+    "pypi:aws-lambda-powertools 3.41.0 / npm:@aws-lambda-powertools/logger 2.37.0",
+    "npm:aws-cdk 2.1150.0",
+    "pypi:aws-sam-cli 1.175.0"
+   ],
+   "was": [
+    "python3.9–3.12, nodejs18.x/20.x",
+    "Serverless Framework"
+   ],
+   "why": "python3.14 поддерживается до 2029-06-30, nodejs24.x — до 2028-04-30 (по таблице рантаймов AWS); Python 3.15 и Node 26 пока в превью. Powertools даёт логи/трейсы/метрики и идемпотентность, CDK/SAM — инфраструктура кодом. не проверено: отказ от Serverless Framework не подтверждён официально — это наблюдение, не позиция AWS.",
+   "not_when": "Долгие (больше 15 минут) или постоянно нагруженные задачи — тогда контейнеры (ECS/Fargate)",
+   "checked": "2026-12-12",
+   "sources": [
+    "https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtimes.html",
+    "https://docs.powertools.aws.dev/lambda/python/latest/",
+    "https://pypi.org/project/aws-lambda-powertools/",
+    "https://www.npmjs.com/package/aws-cdk"
+   ]
+  },
+  {
+   "id": "background-jobs",
+   "job": "Выполнять задачи в фоне и по расписанию вне HTTP-запроса (письма, отчёты, ретраи)",
+   "now": [
+    "pypi:procrastinate 3.12.0",
+    "go:github.com/riverqueue/river v0.51.2",
+    "gem:solid_queue 1.7.2",
+    "npm:bullmq 6.7.14 / pypi:celery 5.7.0 — если уже есть Redis"
+   ],
+   "was": [
+    "pypi:celery + RabbitMQ/Redis на любом масштабе",
+    "gem:sidekiq + Redis",
+    "npm:bull"
+   ],
+   "why": "Очередь в той же Postgres убирает лишний сервис и позволяет ставить задачу в той же транзакции (River это прямо заявляет); Solid Queue включён по умолчанию в новых приложениях Rails 8. Redis-очереди оставляют для большой нагрузки.",
+   "not_when": "Тысячи задач в секунду или Postgres уже перегружен — тогда Redis-очередь (BullMQ, Celery) или брокер",
+   "checked": "2026-12-12",
+   "sources": [
+    "https://pypi.org/project/procrastinate/",
+    "https://github.com/riverqueue/river",
+    "https://github.com/rails/solid_queue",
+    "https://docs.bullmq.io/"
+   ]
+  },
+  {
+   "id": "browser-extension",
+   "job": "Сделать расширение для браузера (Chrome, Firefox, Edge)",
+   "now": [
+    "Manifest V3",
+    "npm:wxt 0.21.5"
+   ],
+   "was": [
+    "Manifest V2",
+    "npm:plasmo",
+    "ручная сборка webpack + npm:webextension-polyfill"
+   ],
+   "why": "В Chrome 138 расширения MV2 отключены у всех без возможности включить, с Chrome 139 исчезла и корпоративная политика-исключение. WXT активно развивается, собирает под разные браузеры на Vite; Plasmo, по сравнению WXT, почти без мейнтейнеров (последний релиз май 2025).",
+   "not_when": "Крошечное расширение из пары файлов — проще писать manifest.json руками без фреймворка",
+   "checked": "2026-12-12",
+   "sources": [
+    "https://developer.chrome.com/docs/extensions/develop/migrate/mv2-deprecation-timeline",
+    "https://wxt.dev/guide/resources/compare",
+    "https://www.npmjs.com/package/wxt"
+   ]
+  },
+  {
+   "id": "cli-tool",
+   "job": "Сделать консольную утилиту с подкомандами, флагами и справкой",
+   "now": [
+    "pypi:typer 0.29.3 (поверх pypi:click 8.5.1)",
+    "cargo:clap 4.6.10",
+    "go:github.com/spf13/cobra v1.10.2",
+    "npm:commander 15.1.0"
+   ],
+   "was": [
+    "Python argparse/optparse вручную",
+    "go flag",
+    "npm:yargs"
+   ],
+   "why": "Typer строит интерфейс из подсказок типов, clap (derive) и cobra — стандарт де-факто в Rust и Go, commander — самый простой путь в Node; все дают справку и автодополнение без ручного разбора.",
+   "not_when": "Скрипт с одним-двумя аргументами — хватит argparse/flag из стандартной библиотеки",
+   "checked": "2026-12-12",
+   "sources": [
+    "https://pypi.org/project/typer/",
+    "https://crates.io/crates/clap",
+    "https://github.com/spf13/cobra",
+    "https://www.npmjs.com/package/commander"
+   ]
+  },
+  {
+   "id": "cloudflare-workers",
+   "job": "Выкладывать сайт и серверный код на edge-сеть Cloudflare",
+   "now": [
+    "npm:wrangler 4.173.1",
+    "конфиг wrangler.jsonc",
+    "Workers Static Assets (assets.directory)"
+   ],
+   "was": [
+    "Cloudflare Pages (`wrangler pages deploy`)",
+    "wrangler.toml"
+   ],
+   "why": "Документация Pages прямо советует начинать новые сайты и full-stack приложения с Workers: они теперь отдают статику, умеют SSR и сборки из Git; есть гайд переноса с Pages. Гайды Cloudflare рекомендуют wrangler.jsonc (toml ещё поддерживается).",
+   "not_when": "Нужны долгие тяжёлые вычисления, нативные модули или полный Node без ограничений — тогда контейнеры/обычный сервер",
+   "checked": "2026-12-12",
+   "sources": [
+    "https://developers.cloudflare.com/workers/static-assets/migrate-from-pages/",
+    "https://developers.cloudflare.com/pages/",
+    "https://developers.cloudflare.com/workers/wrangler/configuration/",
+    "https://www.npmjs.com/package/wrangler"
+   ]
+  },
+  {
+   "id": "cpp",
+   "job": "Писать на C++ и собирать проект с зависимостями",
+   "now": [
+    "C++23 (C++26 — по мере поддержки компилятором, напр. GCC 16)",
+    "pypi:cmake 4.5.1 (CMake 4.5)",
+    "vcpkg в manifest-режиме или pypi:conan 2.35.0"
+   ],
+   "was": [
+    "C++17",
+    "CMake 3.x со старым cmake_minimum_required",
+    "Conan 1.x"
+   ],
+   "why": "C++23 поддерживают основные компиляторы; техработа над C++26 закончена в марте 2026, GCC 16 даёт рефлексию и контракты экспериментально; CMake 4 убрал совместимость с версиями до 3.5; vcpkg рекомендует manifest-режим; ConanCenter с ноября 2024 обновляет рецепты только для Conan 2. не проверено: публикация C++26 в ISO и поддержка C++26 в Clang/MSVC.",
+   "not_when": "Встраиваемые тулчейны вендоров без C++23 — держаться их стандарта; проект уже на Bazel/Meson — не переводить на CMake ради моды.",
+   "checked": "2026-12-12",
+   "sources": [
+    "https://en.cppreference.com/w/cpp/compiler_support.html",
+    "https://cmake.org/cmake/help/v4.0/release/4.0.html",
+    "https://learn.microsoft.com/vcpkg/concepts/manifest-mode",
+    "https://blog.conan.io/2024/09/30/Conan-Center-will-stop-receiving-updates-for-Conan-1.html",
+    "https://herbsutter.com/2026/03/",
+    "https://gcc.gnu.org/gcc-16/changes.html"
+   ]
+  },
+  {
+   "id": "csharp-dotnet",
+   "job": "Писать на C# веб-API и сервисы на .NET",
+   "now": [
+    ".NET 11 (STS, 11.0.1) или .NET 10 (LTS, 10.0.16)",
+    "ASP.NET Core minimal API",
+    "nuget:Microsoft.AspNetCore.OpenApi 11.0.1"
+   ],
+   "was": [
+    "контроллеры MVC + Swashbuckle (Swagger)",
+    ".NET 8 LTS"
+   ],
+   "why": "У .NET 10 LTS и .NET 11 STS поддержка до 14.11.2028, .NET 8 из списка поддерживаемых выпал; Microsoft рекомендует minimal API для новых проектов; с .NET 9 шаблон отдаёт OpenAPI через Microsoft.AspNetCore.OpenApi, Swashbuckle убран.",
+   "not_when": "Большое API, которому нужны готовые возможности контроллеров (фильтры, сложная привязка моделей, OData) — controller-based API.",
+   "checked": "2026-12-12",
+   "sources": [
+    "https://dotnet.microsoft.com/en-us/platform/support/policy/dotnet-core",
+    "https://learn.microsoft.com/aspnet/core/fundamentals/apis",
+    "https://www.nuget.org/packages/Microsoft.AspNetCore.OpenApi",
+    "https://github.com/dotnet/AspNetCore.Docs/issues/36272"
+   ]
+  },
+  {
+   "id": "data-pipeline",
+   "job": "Регулярно забирать данные из API и баз, чистить и складывать в хранилище для отчётов",
+   "now": [
+    "pypi:polars 2.2.0 и pypi:duckdb 2.0.1 для преобразований",
+    "pypi:dlt 1.33.0 для загрузки (extract/load, вывод схемы)",
+    "pypi:dagster 1.13.33 или pypi:prefect 3.9.8 для расписания и оркестрации"
+   ],
+   "was": [
+    "pypi:pandas для всего",
+    "pypi:apache-airflow на малом масштабе",
+    "Самописные cron-скрипты"
+   ],
+   "why": "polars и duckdb колоночные и многопоточные, считают на одной машине объёмы, на которых pandas упирается в память; dlt сам выводит схему и грузит в DuckDB/Snowflake/BigQuery без своего сервера; Dagster/Prefect легче поднять, чем Airflow. Не проверено: сравнительные замеры скорости polars/duckdb против pandas 3.",
+   "not_when": "Команда уже на Airflow 3 (pypi:apache-airflow 3.4.1) или нужен распределённый счёт на кластере (Spark)",
+   "checked": "2026-12-12",
+   "sources": [
+    "https://pypi.org/project/polars/",
+    "https://duckdb.org/docs/",
+    "https://pypi.org/project/dlt/",
+    "https://docs.dagster.io/",
+    "https://pypi.org/project/prefect/"
+   ]
+  },
+  {
+   "id": "docker",
+   "job": "Упаковывать приложение в контейнер и поднимать несколько сервисов локально",
+   "now": [
+    "Docker Engine 29.10.2",
+    "Docker Compose v5.8.1 (`docker compose`, плагин)",
+    "BuildKit / docker buildx"
+   ],
+   "was": [
+    "docker-compose v1 (Python, команда `docker-compose`)",
+    "классический сборщик docker build"
+   ],
+   "why": "Compose v1 больше не сопровождается, Docker поддерживает только Compose v2/v5 (Go, команда `docker compose`) по Compose Specification; поле version в compose.yaml не нужно.",
+   "not_when": "Продовый оркестр на много машин — тогда Kubernetes или управляемый контейнерный сервис",
+   "checked": "2026-12-12",
+   "sources": [
+    "https://docs.docker.com/compose/intro/history/",
+    "https://docs.docker.com/compose/migrate/",
+    "https://hub.docker.com/_/docker",
+    "https://github.com/docker/compose/releases"
+   ]
+  },
+  {
+   "id": "email-sending",
+   "job": "Отправлять письма из приложения: подтверждения, сброс пароля, рассылки",
+   "now": [
+    "Resend (npm:resend 6.44.0, pypi:resend 2.57.1)",
+    "Postmark (npm:postmark 5.1.1, pypi:postmarker 4.0.2)",
+    "Amazon SES через pypi:boto3 1.44.23",
+    "SPF + DKIM + DMARC на домене, List-Unsubscribe (RFC 8058) для рассылок"
+   ],
+   "was": [
+    "Свой SMTP-сервер/Postfix",
+    "Gmail SMTP через npm:nodemailer"
+   ],
+   "why": "С февраля 2024 Gmail и Yahoo требуют от массовых отправителей SPF, DKIM и DMARC, отписку в один клик для маркетинга и спам-рейт ниже 0,3%; провайдер берёт на себя репутацию IP и доставляемость. Не проверено: точный график ужесточения в Gmail после ноября 2025 (только по сторонним блогам).",
+   "not_when": "Внутренняя почта в закрытой сети или очень большие объёмы, где своя инфраструктура окупается",
+   "checked": "2026-12-12",
+   "sources": [
+    "https://support.google.com/a/answer/81126",
+    "https://support.google.com/a/answer/14229414",
+    "https://senders.yahooinc.com/best-practices",
+    "https://resend.com/docs",
+    "https://pypi.org/project/resend/"
+   ]
+  },
+  {
+   "id": "file-upload",
+   "job": "Принимать от пользователей файлы и хранить их",
+   "now": [
+    "предподписанный URL S3/R2: npm:@aws-sdk/client-s3 3.1189.0 + npm:@aws-sdk/s3-request-presigner 3.1189.0",
+    "npm:@uppy/core 6.3.2 + npm:@uppy/aws-s3 6.3.1 (multipart)",
+    "для больших файлов с докачкой: npm:@uppy/tus 6.0.1 + npm:@tus/server 2.4.7"
+   ],
+   "was": [
+    "загрузка через свой сервер (multipart/form-data) на диск",
+    "npm:multer с последующей перекладкой в хранилище"
+   ],
+   "why": "Сервер только подписывает короткоживущий URL, а браузер льёт файл прямо в хранилище — сервер не держит трафик и память; R2 поддерживает presigned PUT, но нужен CORS на бакете и URL только на S3-домене. tus/Uppy докачивают большие файлы после обрыва.",
+   "not_when": "Файл надо проверить или обработать до сохранения (антивирус, обрезка) — тогда через сервер или с обработкой после загрузки по событию",
+   "checked": "2026-12-12",
+   "sources": [
+    "https://developers.cloudflare.com/r2/api/s3/presigned-urls/",
+    "https://docs.aws.amazon.com/AmazonS3/latest/userguide/PresignedUrlUploadObject.html",
+    "https://uppy.io/docs/tus/",
+    "https://www.npmjs.com/package/@aws-sdk/s3-request-presigner"
+   ]
+  },
+  {
+   "id": "full-text-search",
+   "job": "Сделать поиск по тексту на сайте или в приложении",
+   "now": [
+    "Postgres FTS: tsvector + GIN (+ pg_trgm для опечаток)",
+    "SQLite FTS5",
+    "Meilisearch v1.60.1 (npm:meilisearch 0.64.0, pypi:meilisearch 0.43.0) или Typesense 30.2 (npm:typesense 3.3.0) — когда нужны опечатки, фасеты, поиск по мере ввода"
+   ],
+   "was": [
+    "Elasticsearch/OpenSearch на малом проекте",
+    "LIKE '%...%'"
+   ],
+   "why": "Если данные уже в Postgres/SQLite, встроенного полнотекстового поиска хватает многим проектам без лишнего сервиса; Meilisearch/Typesense проще Elasticsearch в настройке и эксплуатации. Elasticsearch с 2024 снова доступен и под AGPL, но тяжёл для малого масштаба.",
+   "not_when": "Миллионы документов с аналитикой, логами и сложной агрегацией — тогда Elasticsearch/OpenSearch",
+   "checked": "2026-12-12",
+   "sources": [
+    "https://www.postgresql.org/docs/current/textsearch.html",
+    "https://www.sqlite.org/fts5.html",
+    "https://www.meilisearch.com/docs",
+    "https://supabase.com/blog/postgres-full-text-search-vs-the-rest",
+    "https://www.elastic.co/blog/elasticsearch-is-open-source-again"
+   ]
+  },
+  {
+   "id": "git",
+   "job": "Вести историю изменений кода и работать с ветками",
+   "now": [
+    "Git 2.56.1"
+   ],
+   "was": [
+    "Git 2.4x"
+   ],
+   "why": "2.56.1 — последний стабильный тег в официальном репозитории git/git (образ alpine/git тоже v2.56.1). не проверено: git-scm.com недоступен из сессии — дата выпуска не сверена.",
+   "not_when": "Огромные бинарные ассеты — дополнять Git LFS",
+   "checked": "2026-12-12",
+   "sources": [
+    "https://git-scm.com/downloads",
+    "https://github.com/git/git/tags",
+    "https://hub.docker.com/r/alpine/git"
+   ]
+  },
+  {
+   "id": "github-actions",
+   "job": "Гонять тесты, сборку и выкладку автоматически при пушах в GitHub",
+   "now": [
+    "actions/checkout v7.0.1 (SHA 3d3c42e5aac5ba805825da76410c181273ba90b1)",
+    "actions/setup-python v7.1.0 (SHA 6d4fd22b20465ccc0f7354476588e8df7c9ca0e0)",
+    "actions/setup-node v7.2.0 (SHA 8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce)",
+    "закрепление действий по полному SHA с комментарием версии"
+   ],
+   "was": [
+    "actions/checkout@v4, setup-python@v5, setup-node@v4",
+    "ссылки на теги @v4/@main"
+   ],
+   "why": "Тег можно перевесить на вредоносный код, полный SHA — единственный неизменяемый вариант; GitHub позволяет политикой требовать SHA-закрепление. Актуальные мажоры — v7 (по тегам репозиториев).",
+   "not_when": "Код не на GitHub или нужны свои длинные сборки на железе — тогда CI своей платформы/самохостинг",
+   "checked": "2026-12-12",
+   "sources": [
+    "https://docs.github.com/en/actions/reference/security/secure-use",
+    "https://github.blog/changelog/2025-08-15-github-actions-policy-now-supports-blocking-and-sha-pinning-actions/",
+    "https://github.com/actions/checkout/releases",
+    "https://github.com/actions/setup-python/releases"
+   ]
+  },
+  {
+   "id": "go",
+   "job": "Писать сервисы и утилиты на Go, HTTP-маршрутизация",
+   "now": [
+    "Go 1.27.5",
+    "стандартный net/http.ServeMux с методами и {параметрами} в шаблонах",
+    "go:github.com/spf13/cobra v1.10.2 (CLI)"
+   ],
+   "was": [
+    "go:github.com/gin-gonic/gin",
+    "gorilla/mux"
+   ],
+   "why": "С Go 1.22 ServeMux понимает шаблоны вида \"GET /posts/{id}\" и выбирает самый конкретный, так что для обычного REST сторонний роутер не нужен; Go 1.27 вышел 19.08.2026 (generic-методы, encoding/json/v2 без флага).",
+   "not_when": "Нужны группы маршрутов и готовые middleware — go:github.com/go-chi/chi/v5 v5.5.0 (совместим с net/http).",
+   "checked": "2026-12-12",
+   "sources": [
+    "https://go.dev/doc/go1.27",
+    "https://go.dev/blog/routing-enhancements",
+    "https://pkg.go.dev/net/http#ServeMux",
+    "https://go.dev/blog/go1.27"
+   ]
+  },
+  {
+   "id": "html-css",
+   "job": "Верстать страницы на чистом HTML и CSS без лишних инструментов",
+   "now": [
+    "CSS по Baseline (web.dev): нативный nesting, container queries, :has()",
+    "HTML + CSS без препроцессора"
+   ],
+   "was": [
+    "Sass/Less ради вложенности и переменных",
+    "медиазапросы вместо container queries",
+    "JS ради выбора родителя"
+   ],
+   "why": "Вложенность, container queries и :has() вошли в Baseline всех движков (2023), container queries — Widely available с августа 2025; переменные давно нативные, препроцессор для этого больше не нужен. Не проверено: точные даты Widely available для :has() и nesting (на web.dev расходятся, ~2026).",
+   "not_when": "Надо поддерживать старые браузеры вне Baseline Widely available — тогда сборка с PostCSS/фолбэками",
+   "checked": "2026-12-12",
+   "sources": [
+    "https://web.dev/baseline",
+    "https://web.dev/blog/baseline-digest-aug-2025",
+    "https://web.dev/blog/new-in-the-web-io2024"
+   ]
+  },
+  {
+   "id": "http-api",
+   "job": "Поднять HTTP API-сервис с маршрутами, проверкой входных данных и документацией",
+   "now": [
+    "pypi:fastapi 0.168.0",
+    "npm:hono 5.0.2",
+    "Go net/http (ServeMux с методами и шаблонами пути), go1.27.5"
+   ],
+   "was": [
+    "pypi:flask",
+    "npm:express",
+    "go:github.com/gorilla/mux"
+   ],
+   "why": "FastAPI даёт проверку по типам и OpenAPI из коробки; Hono — лёгкий, на веб-стандартах, работает на Node/Bun/Deno/Workers; в Go с 1.22 стандартный ServeMux понимает методы и параметры пути, отдельный роутер часто не нужен. Не проверено: страницы go.dev и npmjs.com (хосты недоступны), версия hono 5.0.2 вышла сегодня — новая мажорная, совместимость не смотрел.",
+   "not_when": "Нужен полный фреймворк с ORM и админкой (Django, Rails, Laravel) или проект уже живёт на Express 5/Flask без боли",
+   "checked": "2026-12-12",
+   "sources": [
+    "https://fastapi.tiangolo.com/",
+    "https://pypi.org/project/fastapi/",
+    "https://hono.dev/",
+    "https://go.dev/blog/routing-enhancements"
+   ]
+  },
+  {
+   "id": "java",
+   "job": "Писать серверные приложения на Java",
+   "now": [
+    "Java 25 LTS (Eclipse Temurin 25)",
+    "maven:org.springframework.boot:spring-boot 4.2.0",
+    "Gradle 9.9.4"
+   ],
+   "was": [
+    "Java 17/21 LTS",
+    "Spring Boot 3.x"
+   ],
+   "why": "Java 25 — текущий LTS (Temurin: поддержка минимум до сентября 2033); Java 27 (15.09.2026) не LTS, живёт до следующего релиза; Spring Boot 4.2 требует Java 17+ и проверен до Java 26. не проверено: GA-пост Spring Boot 4.2.0 на spring.io (версия и дата 2026-11-19 — из Maven Central).",
+   "not_when": "Нужны фичи Java 27 и готовность обновляться каждые полгода; команда стандартизована на Maven — брать Maven, Gradle не обязателен.",
+   "checked": "2026-12-12",
+   "sources": [
+    "https://adoptium.net/support",
+    "https://docs.spring.io/spring-boot/4.2/system-requirements.html",
+    "https://repo1.maven.org/maven2/org/springframework/boot/spring-boot/maven-metadata.xml",
+    "https://docs.gradle.org/9.9.4/release-notes.html",
+    "https://www.oracle.com/java/technologies/javase/27-relnote-issues.html"
+   ]
+  },
+  {
+   "id": "javascript-node",
+   "job": "Писать серверный JavaScript на Node.js: рантайм, менеджер пакетов, линт/формат, тесты",
+   "now": [
+    "Node.js 26.15.0 LTS ('Lithium')",
+    "npm:pnpm 12.29.0",
+    "npm:@biomejs/biome 2.6.11",
+    "npm:vitest 5.1.2"
+   ],
+   "was": [
+    "npm / yarn 1",
+    "eslint + prettier",
+    "npm:jest"
+   ],
+   "why": "Node 26 стал LTS 28.10.2026 (поддержка до апреля 2029); pnpm 12 переписан на Rust с теми же командами и lockfile, ставится заметно быстрее; Biome — линтер и форматтер в одном инструменте, во 2-й версии есть правила с учётом типов без tsc; Vitest работает с ESM/TS без настройки.",
+   "not_when": "Нужны свои ESLint-плагины или полный набор type-aware правил typescript-eslint (у Biome — подмножество) — оставить eslint 10.",
+   "checked": "2026-12-12",
+   "sources": [
+    "https://nodejs.org/en/about/previous-releases",
+    "https://pnpm.io/blog/releases/12.0",
+    "https://biomejs.dev/",
+    "https://vitest.dev/",
+    "https://www.infoq.com/news/2026/09/pnpm-12-rust"
    ]
   },
   {
@@ -28,6 +505,70 @@
    "sources": [
     "https://fastapi.tiangolo.com/tutorial/security/oauth2-jwt/",
     "https://www.github.com/mealie-recipes/mealie/pull/3521"
+   ]
+  },
+  {
+   "id": "kotlin",
+   "job": "Писать на Kotlin серверы и библиотеки с корутинами",
+   "now": [
+    "maven:org.jetbrains.kotlin:kotlin-stdlib 2.5.0 (компилятор K2)",
+    "maven:io.ktor:ktor-server-core 3.6.2",
+    "maven:org.jetbrains.kotlinx:kotlinx-coroutines-core 1.11.0"
+   ],
+   "was": [
+    "Kotlin 1.9 и старый компилятор K1"
+   ],
+   "why": "K2 — компилятор по умолчанию и стабильный с Kotlin 2.0; Kotlin 2.5.0 вышел 2.12.2026 (Kotlin/Wasm стабилен, поддержка Java 28 на JVM); Ktor 3.6 — сервер на корутинах, добавил типизированную авторизацию и экспериментальный HTTP/3 на Netty.",
+   "not_when": "Нужна экосистема Spring (безопасность, данные, интеграции) — Spring Boot 4 с Kotlin вместо Ktor.",
+   "checked": "2026-12-12",
+   "sources": [
+    "https://kotlinlang.org/docs/whatsnew25.html",
+    "https://kotlinlang.org/docs/whatsnew20.html",
+    "https://blog.jetbrains.com/ktor/2026/09/18/ktor-3-6-0-is-now-available/",
+    "https://central.sonatype.com/artifact/io.ktor/ktor-server-core/3.6.2"
+   ]
+  },
+  {
+   "id": "kubernetes",
+   "job": "Запускать и масштабировать контейнеры на кластере машин",
+   "now": [
+    "Kubernetes v1.37.4 (dl.k8s.io/release/stable.txt)",
+    "Gateway API (Gateway + HTTPRoute) для входящего трафика"
+   ],
+   "was": [
+    "Ingress + контроллер ingress-nginx"
+   ],
+   "why": "Проект Kubernetes отправил ingress-nginx на покой (поддержка до марта 2026, дальше без исправлений безопасности), API Ingress заморожен; рекомендуемая замена — Gateway API. Аннотации nginx.ingress.* не переносятся автоматически.",
+   "not_when": "Пара сервисов на одной машине — хватит Docker Compose или PaaS",
+   "checked": "2026-12-12",
+   "sources": [
+    "https://kubernetes.io/blog/2025/11/11/ingress-nginx-retirement/",
+    "https://kubernetes.io/blog/2026/01/29/ingress-nginx-statement/",
+    "https://dl.k8s.io/release/stable.txt",
+    "https://gateway-api.sigs.k8s.io/"
+   ]
+  },
+  {
+   "id": "llm-agent",
+   "job": "Сделать LLM-агента, который сам планирует шаги и вызывает инструменты",
+   "now": [
+    "Claude API: pypi:anthropic 2.20.0 / npm:@anthropic-ai/sdk 1.20.0 + tool use (свой цикл или tool runner)",
+    "Claude Agent SDK: pypi:claude-agent-sdk 0.2.193 / npm:@anthropic-ai/claude-agent-sdk 0.3.346",
+    "Модели: claude-opus-5-5 по умолчанию, claude-sonnet-5-5, claude-haiku-5-5; claude-fable-5-2 для самых тяжёлых задач"
+   ],
+   "was": [
+    "pypi:langchain агенты",
+    "Claude Code SDK (переименован в Agent SDK)",
+    "Модели Claude 4.x"
+   ],
+   "why": "Agent SDK даёт готовый цикл агента Claude Code: встроенные инструменты, права, сессии, хуки, субагенты, MCP; клиентский SDK — когда нужен прямой контроль над запросами; обзор моделей советует начинать с Claude Opus 5.5.",
+   "not_when": "Задача — один вызов модели без инструментов (классификация, извлечение) — достаточно клиентского SDK и claude-haiku-5-5; хостинг агента целиком у Anthropic — Managed Agents",
+   "checked": "2026-12-12",
+   "sources": [
+    "https://platform.claude.com/docs/en/about-claude/models/overview",
+    "https://code.claude.com/docs/en/agent-sdk/overview",
+    "https://pypi.org/project/anthropic/",
+    "https://www.npmjs.com/package/@anthropic-ai/claude-agent-sdk"
    ]
   },
   {
@@ -68,6 +609,53 @@
    ]
   },
   {
+   "id": "mobile-app",
+   "job": "Сделать мобильное приложение для iOS и Android",
+   "now": [
+    "npm:expo 58.1.3 (React Native 0.89.0)",
+    "Flutter 3.50.3",
+    "SwiftUI (Swift 6.4.3) — только iOS",
+    "Jetpack Compose (Kotlin 2.5.0) — только Android"
+   ],
+   "was": [
+    "голый react-native init без фреймворка",
+    "Cordova/Ionic в WebView",
+    "UIKit и XML-разметка Android"
+   ],
+   "why": "Документация React Native советует начинать новые приложения с фреймворка, и единственный рекомендованный — Expo; Flutter — второй кросс-платформенный путь; нативные SwiftUI и Compose — когда нужна одна платформа и максимум её API. Не проверено: актуальная версия Compose BOM (dl.google.com недоступен).",
+   "not_when": "Хватит адаптивного сайта или PWA — отдельное приложение не нужно",
+   "checked": "2026-12-12",
+   "sources": [
+    "https://reactnative.dev/docs/environment-setup",
+    "https://reactnative.dev/blog/2024/06/25/use-a-framework-to-build-react-native-apps",
+    "https://docs.expo.dev/get-started/create-a-new-app/",
+    "https://docs.flutter.dev/release/archive"
+   ]
+  },
+  {
+   "id": "mongodb",
+   "job": "Хранить документы JSON-подобной структуры в документной базе",
+   "now": [
+    "MongoDB 9.0.9 (образ mongo на Docker Hub; 9.0 GA с 2026-09)",
+    "pypi:pymongo 4.20.3 (AsyncMongoClient)",
+    "npm:mongodb 7.10.0",
+    "npm:mongoose 9.13.4"
+   ],
+   "was": [
+    "MongoDB 7.0/8.0",
+    "pypi:motor"
+   ],
+   "why": "Motor объявлен deprecated 2025-05-14 в пользу встроенного PyMongo Async API: с 2026-05-14 только критичные исправления, поддержка заканчивается 2027-05-14; AsyncMongoClient работает прямо на asyncio без пула потоков.",
+   "not_when": "Данные реляционные с джойнами и строгой схемой — тогда PostgreSQL (jsonb закрывает гибкие поля)",
+   "checked": "2026-12-12",
+   "sources": [
+    "https://www.mongodb.com/docs/manual/release-notes/9.0/",
+    "https://www.mongodb.com/docs/languages/python/pymongo-driver/current/reference/migration/",
+    "https://github.com/mongodb/motor",
+    "https://pypi.org/project/pymongo/"
+   ]
+  },
+  {
    "id": "mutation-testing-python",
    "job": "мерить качество тестов на маленьком stdlib-проекте",
    "now": "pypi:mutmut 3.10.0 (2026-12-02), запуск по изменённым файлам; pypi:cosmic-ray 8.9.0 как запас",
@@ -79,6 +667,51 @@
     "https://github.com/boxed/mutmut",
     "https://arxiv.org/pdf/2102.11378",
     "https://cs.ubc.ca/~rtholmes/papers/icse_2014_inozemtseva.pdf"
+   ]
+  },
+  {
+   "id": "nextjs",
+   "job": "Делать сайт или веб-приложение на React с серверным рендерингом и маршрутизацией",
+   "now": [
+    "npm:next 16.5.1",
+    "npm:react 19.3.1",
+    "App Router + Turbopack (по умолчанию)"
+   ],
+   "was": [
+    "Pages Router",
+    "webpack как сборщик Next"
+   ],
+   "why": "В Next 16 (21.10.2025) Turbopack стабилен для dev и build и стал сборщиком по умолчанию для новых проектов; webpack — только флагом --webpack. Новые возможности (кэш-компоненты, серверные компоненты) строятся на App Router. Не проверено: официальный статус Pages Router в 16.x (поддерживается, но не развивается — по памяти).",
+   "not_when": "Простой статический сайт или SPA без сервера — хватит Astro или React + Vite",
+   "checked": "2026-12-12",
+   "sources": [
+    "https://nextjs.org/blog/next-16",
+    "https://nextjs.org/16",
+    "https://www.npmjs.com/package/next"
+   ]
+  },
+  {
+   "id": "notifications",
+   "job": "Слать пользователю push-уведомления в браузер, на телефон или себе в мессенджер",
+   "now": [
+    "Web Push с VAPID: npm:web-push 4.0.0 / pypi:pywebpush 2.5.0",
+    "Firebase Cloud Messaging (npm:firebase-admin 14.6.0, pypi:firebase-admin 7.8.0) для мобильных приложений",
+    "pypi:apprise 2.4.0 или ntfy 2.37.2 — служебные уведомления себе и команде"
+   ],
+   "was": [
+    "SMS для всего",
+    "Опрос сервера с клиента",
+    "Только email"
+   ],
+   "why": "Web Push работает во всех основных браузерах, на iOS с 16.4 — для веб-приложений, добавленных на экран «Домой»; FCM — стандартный канал для Android/iOS-приложений; apprise одной строкой URL шлёт в ntfy, Telegram, почту и др. Не проверено: версия ntfy 2.37.2 — только по поиску (docs.ntfy.sh, GitHub не открывались).",
+   "not_when": "Нужны гарантированные критичные оповещения (OTP, аварии) — тогда SMS/звонок через провайдера",
+   "checked": "2026-12-12",
+   "sources": [
+    "https://developer.apple.com/documentation/usernotifications/sending-web-push-notifications-in-web-apps-and-browsers",
+    "https://www.npmjs.com/package/web-push",
+    "https://firebase.google.com/docs/cloud-messaging",
+    "https://pypi.org/project/apprise/",
+    "https://docs.ntfy.sh/releases/"
    ]
   },
   {
@@ -100,6 +733,168 @@
    ]
   },
   {
+   "id": "payments",
+   "job": "Принимать онлайн-оплату и подписки, узнавать об оплате через вебхуки",
+   "now": [
+    "Stripe Checkout Sessions + Payment Element (npm:stripe 23.3.0, pypi:stripe 17.1.0, npm:@stripe/stripe-js 10.5.0)",
+    "Для РФ: ЮKassa API v3, pypi:yookassa 3.14.0"
+   ],
+   "was": [
+    "Stripe Charges API и Card Element",
+    "Legacy Stripe Checkout",
+    "Робокасса/свои формы с картой"
+   ],
+   "why": "Документация Stripe называет Checkout Sessions рекомендуемым API для большинства, Payment Intents — для полностью своего потока; Stripe не принимает платежи российских карт, поэтому для РФ нужен местный эквайринг вроде ЮKassa. Не проверено: официальный статус Charges API (deprecated или нет).",
+   "not_when": "Маркетплейс с выплатами продавцам — сразу Stripe Connect; продажа цифровых товаров в мобильных приложениях — платежи App Store/Google Play",
+   "checked": "2026-12-12",
+   "sources": [
+    "https://docs.stripe.com/payments/checkout-sessions-and-payment-intents-comparison",
+    "https://docs.stripe.com/payments/payment-element/best-practices",
+    "https://pypi.org/project/yookassa/",
+    "https://yookassa.ru/developers/api"
+   ]
+  },
+  {
+   "id": "php",
+   "job": "Писать веб-приложения на PHP: фреймворк, зависимости, статический анализ",
+   "now": [
+    "PHP 8.6",
+    "packagist:laravel/framework v13.46.0 или packagist:symfony/http-kernel v8.2.1",
+    "packagist:composer/composer 2.11.4",
+    "packagist:phpstan/phpstan 2.4.0"
+   ],
+   "was": [
+    "PHP 8.2 и старше",
+    "Laravel 12 / Symfony 7"
+   ],
+   "why": "PHP 8.6.0 вышел 19.11.2026 (частичное применение функций, класс Duration, clamp()); Laravel 13 требует PHP 8.3+ и поддерживает 8.3–8.5; PHPStan 2 — стандартный статанализ. не проверено: точный последний патч 8.6.x и поддержка 8.6 в Laravel 13 (php.net был недоступен).",
+   "not_when": "Хостинг или расширения ещё не готовы к 8.6 — брать PHP 8.5 (8.5.13), он официально поддержан Laravel 13.",
+   "checked": "2026-12-12",
+   "sources": [
+    "https://www.php.net/releases/8.6/",
+    "https://laravel.com/docs/13.x/releases",
+    "https://packagist.org/packages/laravel/framework",
+    "https://phpstan.org/",
+    "https://www.helpnetsecurity.com/2026/11/19/php-8-6-released/"
+   ]
+  },
+  {
+   "id": "postgres",
+   "job": "Хранить данные приложения в реляционной базе с SQL и транзакциями",
+   "now": [
+    "PostgreSQL 19.0 (вышел 2026-11-19; образ postgres:19.0 на Docker Hub)",
+    "pypi:psycopg 3.3.10",
+    "pypi:asyncpg 0.32.0"
+   ],
+   "was": [
+    "PostgreSQL 16–18",
+    "pypi:psycopg2-binary"
+   ],
+   "why": "PostgreSQL 19 — текущий мажорный выпуск (REPACK онлайн, WAIT FOR LSN, последовательности в логической репликации); psycopg 3 — то, что проект Psycopg советует для нового кода (asyncio, типизация, pipeline), psycopg2 только сопровождается. не проверено: страница postgresql.org недоступна напрямую — дата 2026-11-19 по поиску и тегу REL_19_0 в репозитории postgres.",
+   "not_when": "Встроенное однопользовательское хранилище в приложении или CLI — тогда SQLite; хостинг ещё не даёт 19 — брать 18.x",
+   "checked": "2026-12-12",
+   "sources": [
+    "https://www.postgresql.org/about/news/postgresql-19-released-3449/",
+    "https://www.psycopg.org/features/",
+    "https://pypi.org/project/psycopg/",
+    "https://hub.docker.com/_/postgres"
+   ]
+  },
+  {
+   "id": "python",
+   "job": "Писать и запускать проекты на Python: версия языка, зависимости, линт и проверка типов",
+   "now": [
+    "Python 3.15.3",
+    "pypi:uv 0.13.15",
+    "pypi:ruff 0.17.7",
+    "pypi:ty 1.4.0"
+   ],
+   "was": [
+    "pip + venv + pyenv / pypi:poetry",
+    "black + flake8 + isort",
+    "pypi:mypy"
+   ],
+   "why": "uv одним бинарником заменяет pip, pip-tools, pipx, poetry, pyenv и virtualenv (так пишет его документация); ruff заменяет связку black/flake8/isort; ty вышел в стабильную 1.0 1 декабря 2026 и Astral рекомендует его для продакшена. не проверено: собственная заметка о стабильности ty на astral.sh (видел только пересказы и записи релизов).",
+   "not_when": "Нужны не-Python зависимости (CUDA, GDAL и т. п.) — тогда conda/pixi; проект завязан на плагины mypy (Django/SQLAlchemy-плагины) — оставить mypy.",
+   "checked": "2026-12-12",
+   "sources": [
+    "https://www.python.org/downloads/release/python-3153/",
+    "https://docs.astral.sh/uv/",
+    "https://docs.astral.sh/ruff/",
+    "https://pypi.org/project/ty/",
+    "https://simonwillison.net/2026/dec/1/ty"
+   ]
+  },
+  {
+   "id": "rag",
+   "job": "Отвечать на вопросы по своим документам: искать нужные куски и давать их модели",
+   "now": [
+    "pgvector 1.0.0 в Postgres (HNSW), pypi:pgvector 0.5.1 / npm:pgvector 0.3.1",
+    "Гибридный поиск: вектор + Postgres FTS/BM25, слияние через Reciprocal Rank Fusion",
+    "Contextual retrieval: к каждому куску дописывать контекст перед эмбеддингом и BM25, затем реранкинг"
+   ],
+   "was": [
+    "Отдельная векторная БД (Pinecone, Weaviate, Chroma) на малом масштабе",
+    "Только векторный поиск",
+    "pypi:langchain/llama-index как обязательная обёртка"
+   ],
+   "why": "pgvector держит векторы рядом с данными и прямо советует гибрид с FTS; по замерам Anthropic контекстные эмбеддинги + контекстный BM25 снижают долю промахов на 49%, с реранкингом — на 67%. Внимание: в registry-facts указан образ pgvector 0.8.7, но на Docker Hub 2026-12-08 вышли теги 1.0.0 — взята 1.0.0.",
+   "not_when": "Сотни миллионов векторов или нужен отдельный кластер поиска — тогда специализированная векторная БД; весь корпус влезает в контекст 1M токенов — можно без RAG",
+   "checked": "2026-12-12",
+   "sources": [
+    "https://github.com/pgvector/pgvector",
+    "https://hub.docker.com/r/pgvector/pgvector/tags",
+    "https://www.anthropic.com/engineering/contextual-retrieval",
+    "https://platform.claude.com/cookbook/capabilities-contextual-embeddings-guide"
+   ]
+  },
+  {
+   "id": "react",
+   "job": "Собирать интерфейс сайта или веб-приложения из компонентов на React",
+   "now": [
+    "npm:react 19.3.1",
+    "npm:vite 8.4.2",
+    "npm:@vitejs/plugin-react 6.3.1",
+    "npm:babel-plugin-react-compiler 1.0.0"
+   ],
+   "was": [
+    "npm:create-react-app",
+    "ручная мемоизация useMemo/useCallback"
+   ],
+   "why": "Create React App объявлен устаревшим 14.02.2025 (нет мейнтейнеров); react.dev советует фреймворк, а без фреймворка — сборщик вроде Vite. React Compiler 1.0 стабилен с октября 2025 и сам мемоизирует; в plugin-react v6 он подключается через reactCompilerPreset и @rolldown/plugin-babel, а не через опцию babel.",
+   "not_when": "Нужны серверный рендер, маршрутизация и данные из коробки — тогда фреймворк (Next.js, React Router в режиме фреймворка)",
+   "checked": "2026-12-12",
+   "sources": [
+    "https://react.dev/blog/2025/02/14/sunsetting-create-react-app",
+    "https://react.dev/blog/2025/10/07/react-compiler-1",
+    "https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react/README.md",
+    "https://www.npmjs.com/package/react"
+   ]
+  },
+  {
+   "id": "realtime",
+   "job": "Мгновенно доставлять обновления в браузер: чат, уведомления, совместная работа",
+   "now": [
+    "SSE для потока сервер→клиент; WebSocket для двусторонней связи",
+    "npm:ws 8.23.2 / npm:socket.io 4.8.4",
+    "Cloudflare Durable Objects (WebSocket Hibernation API)",
+    "npm:@supabase/supabase-js 2.120.0 (Supabase Realtime)"
+   ],
+   "was": [
+    "long polling / частый опрос",
+    "свой WebSocket-сервер с липкими сессиями"
+   ],
+   "why": "Однонаправленные события проще отдать SSE, двусторонние — WebSocket; Durable Objects с Hibernation API держат соединения без оплаты простоя (до 32 768 на объект); Supabase Realtime даёт Broadcast/Presence, а для изменений БД сам советует Broadcast from Database вместо postgres_changes из-за масштабирования.",
+   "not_when": "Обновления раз в минуты и не срочно — хватит обычного опроса или push-уведомлений",
+   "checked": "2026-12-12",
+   "sources": [
+    "https://developers.cloudflare.com/durable-objects/best-practices/websockets/",
+    "https://supabase.com/docs/guides/realtime",
+    "https://www.npmjs.com/package/ws",
+    "https://socket.io/docs/v4/"
+   ]
+  },
+  {
    "id": "recipe-html-parse",
    "job": "Достать рецепт (состав, шаги) из HTML страницы кулинарного сайта",
    "now": [
@@ -114,6 +909,185 @@
    "sources": [
     "https://github.com/hhursev/recipe-scrapers",
     "https://docs.recipe-scrapers.com/getting-started/supported-sites/"
+   ]
+  },
+  {
+   "id": "redis",
+   "job": "Держать кэш, очереди и счётчики в памяти с быстрым доступом по ключу",
+   "now": [
+    "Redis 8.12.2 (образ redis на Docker Hub, AGPLv3/RSAL/SSPL)",
+    "Valkey 9.2.2 (BSD, форк под Linux Foundation)",
+    "pypi:redis 8.2.0",
+    "npm:redis 6.4.0"
+   ],
+   "was": [
+    "Redis 7.x (RSALv2/SSPLv1 с 7.4)",
+    "Redis ≤7.2 (BSD)"
+   ],
+   "why": "В 2024 Redis ушёл с BSD на RSAL/SSPL, из-за этого появился форк Valkey (BSD); с Redis 8 добавлена OSI-лицензия AGPLv3. Valkey совместим по протоколу, поэтому клиенты redis-py/node-redis работают с обоими. не проверено: версия Redis 8.12.2 — только по Docker Hub, без страницы релиза.",
+   "not_when": "Нужна долговременная надёжная запись или сложные запросы — тогда PostgreSQL; лицензия AGPL неприемлема — Valkey",
+   "checked": "2026-12-12",
+   "sources": [
+    "https://redis.io/blog/agplv3/",
+    "https://hub.docker.com/_/redis",
+    "https://hub.docker.com/r/valkey/valkey",
+    "https://pypi.org/project/redis/",
+    "https://www.theregister.com/2025/05/01/redis_returns_to_open_source/"
+   ]
+  },
+  {
+   "id": "ruby",
+   "job": "Писать веб-приложения на Ruby и фоновые задачи",
+   "now": [
+    "Ruby 4.0.10",
+    "gem:rails 8.1.4.1",
+    "gem:solid_queue 1.7.2"
+   ],
+   "was": [
+    "Ruby 3.x",
+    "gem:sidekiq + Redis"
+   ],
+   "why": "Ruby 4.0 вышел 25.12.2025 (ZJIT, Ruby Box); с Rails 8 Solid Queue — бэкенд Active Job по умолчанию, задачи хранятся в базе, Redis и Sidekiq для большинства не нужны.",
+   "not_when": "Очень высокий поток задач (десятки тысяч в минуту) или нужны фичи Sidekiq Pro/Enterprise — оставить Sidekiq с Redis/Valkey; Solid Queue сам не повторяет упавшие задачи — нужен retry_on.",
+   "checked": "2026-12-12",
+   "sources": [
+    "https://www.ruby-lang.org/en/news/2025/12/25/ruby-4-0-0-released/",
+    "https://rubyonrails.org/2024/11/7/rails-8-no-paas-required",
+    "https://rubygems.org/gems/solid_queue",
+    "https://rubyonrails.org/2025/10/22/rails-8-1"
+   ]
+  },
+  {
+   "id": "rust",
+   "job": "Писать на Rust асинхронные сервисы и консольные утилиты",
+   "now": [
+    "Rust 1.100.1",
+    "cargo:tokio 1.54.2",
+    "cargo:axum 0.8.9",
+    "cargo:clap 4.6.10"
+   ],
+   "was": [
+    "async-std",
+    "cargo:actix-web (как выбор по умолчанию)"
+   ],
+   "why": "tokio — основной асинхронный рантайм, axum от той же команды строится на tower/hyper; async-std прекращён, его авторы советуют smol; clap с derive — стандарт для разбора аргументов. Rust 1.100 (12.11.2026) стабилизировал never-тип `!`.",
+   "not_when": "Встраиваемые/no_std системы — embassy; уже живой проект на actix-web (4.23.0, поддерживается) переписывать незачем.",
+   "checked": "2026-12-12",
+   "sources": [
+    "https://blog.rust-lang.org/",
+    "https://crates.io/crates/axum",
+    "https://crates.io/crates/tokio",
+    "https://docs.rs/crate/async-std/latest",
+    "https://phoronix.com/news/Rust-1.100-Released"
+   ]
+  },
+  {
+   "id": "sqlite",
+   "job": "Держать базу данных в одном файле внутри приложения без отдельного сервера",
+   "now": [
+    "SQLite 3.55.0 (2026-12-07)",
+    "режим WAL (PRAGMA journal_mode=WAL)",
+    "STRICT-таблицы"
+   ],
+   "was": [
+    "SQLite в режиме rollback journal",
+    "таблицы без STRICT (гибкая типизация)"
+   ],
+   "why": "WAL даёт параллельное чтение во время записи, STRICT-таблицы проверяют типы столбцов; 3.55.0 — свежий выпуск с лимитом на CTE против враждебного SQL. не проверено: sqlite.org недоступен из сессии — версия по тегу version-3.55.0 в зеркале github.com/sqlite/sqlite и по новостям.",
+   "not_when": "Много одновременных писателей или доступ к базе с нескольких машин по сети — тогда PostgreSQL",
+   "checked": "2026-12-12",
+   "sources": [
+    "https://www.sqlite.org/releaselog/3_55_0.html",
+    "https://www.sqlite.org/wal.html",
+    "https://www.sqlite.org/stricttables.html",
+    "https://linuxiac.com/sqlite-3-55-debuts-as-first-release-with-ai-assisted-development/"
+   ]
+  },
+  {
+   "id": "static-site",
+   "job": "Сделать статический сайт: лендинг, блог, документацию",
+   "now": [
+    "npm:astro 7.5.1",
+    "Hugo 0.172.1",
+    "npm:@11ty/eleventy 3.1.8"
+   ],
+   "was": [
+    "npm:gatsby",
+    "Jekyll"
+   ],
+   "why": "Gatsby почти не развивается (последний релиз 5.16.1 в феврале 2026, проекты массово переезжают на Astro); Astro по умолчанию отдаёт HTML без JS, Hugo — один бинарник и самая быстрая сборка. Не проверено: версия Hugo взята из поля hugoVersion пакета npm:hugo-bin, страница релизов GitHub недоступна; статус Jekyll не проверялся.",
+   "not_when": "Много личных кабинетов и серверной логики — это уже веб-приложение (Next, Django и т. п.)",
+   "checked": "2026-12-12",
+   "sources": [
+    "https://www.npmjs.com/package/astro",
+    "https://github.com/gohugoio/hugo/releases",
+    "https://www.npmjs.com/package/gatsby",
+    "https://www.netlify.com/blog/gatsby-cloud-evolution/"
+   ]
+  },
+  {
+   "id": "supabase",
+   "job": "Получить готовый бэкенд на Postgres: база, вход, хранилище, realtime",
+   "now": [
+    "npm:@supabase/supabase-js 2.120.0",
+    "npm:supabase 3.6.0 (CLI)",
+    "pypi:supabase 2.34.1",
+    "ключи sb_publishable_… / sb_secret_…"
+   ],
+   "was": [
+    "ключи anon и service_role (JWT)"
+   ],
+   "why": "Supabase заменяет legacy-ключи: anon → publishable (клиенты), service_role → secret (сервер); старые ключи больше нельзя ротировать, их отключение запланировано. не проверено: точная дата отключения anon/service_role — источники расходятся (конец 2026 / начало 2027).",
+   "not_when": "Нужен полный контроль над Postgres и сетью или жёсткие требования размещения данных — свой PostgreSQL",
+   "checked": "2026-12-12",
+   "sources": [
+    "https://supabase.com/docs/guides/getting-started/migrating-to-new-api-keys",
+    "https://supabase.com/docs/guides/api/api-keys",
+    "https://www.npmjs.com/package/@supabase/supabase-js",
+    "https://www.npmjs.com/package/supabase"
+   ]
+  },
+  {
+   "id": "swift",
+   "job": "Писать на Swift приложения и пакеты с проверкой гонок данных",
+   "now": [
+    "Swift 6.4.3",
+    "режим языка Swift 6 (строгая проверка конкурентности)",
+    "Swift Package Manager"
+   ],
+   "was": [
+    "режим Swift 5",
+    "CocoaPods"
+   ],
+   "why": "Режим Swift 6 ловит гонки данных при компиляции; он включается явно (новые проекты Xcode по умолчанию в режиме Swift 5), Apple советует сначала strict-concurrency=complete, потом переключать. Хранилище CocoaPods trunk переведено только на чтение — новых версий подов не будет. Swift 6.4 вышел 15.09.2026.",
+   "not_when": "Большой старый код с глобальным изменяемым состоянием — переводить по таргетам, оставляя часть в режиме Swift 5.",
+   "checked": "2026-12-12",
+   "sources": [
+    "https://www.swift.org/blog/",
+    "https://www.swift.org/documentation/concurrency/",
+    "https://developer.apple.com/documentation/swift/adoptingswift6",
+    "https://blog.cocoapods.org/CocoaPods-Specs-Repo/"
+   ]
+  },
+  {
+   "id": "tailwind",
+   "job": "Стилизовать интерфейс готовыми утилитарными CSS-классами",
+   "now": [
+    "npm:tailwindcss 4.3.5",
+    "npm:@tailwindcss/vite 4.3.5",
+    "настройка темы в CSS через @theme"
+   ],
+   "was": [
+    "tailwind.config.js",
+    "PostCSS + autoprefixer для Tailwind 3"
+   ],
+   "why": "Tailwind v4 настраивается прямо в CSS (@import \"tailwindcss\" и @theme), JS-конфиг не нужен и подключается лишь через @config для старых проектов; с Vite ставится первым плагином @tailwindcss/vite без PostCSS-конфига. Не проверено: страница установки tailwindcss.com напрямую (хост недоступен, сверено по поиску).",
+   "not_when": "Дизайн-система уже на CSS-модулях или компонентной библиотеке со своими стилями",
+   "checked": "2026-12-12",
+   "sources": [
+    "https://tailwindcss.com/docs/installation/using-vite",
+    "https://tailwindcss.com/blog/tailwindcss-v4",
+    "https://www.npmjs.com/package/tailwindcss"
    ]
   },
   {
@@ -132,6 +1106,164 @@
     "https://encore.dev/articles/celery-alternatives",
     "https://github.com/python-arq/arq/issues/510",
     "https://procrastinate.readthedocs.io/en/stable/"
+   ]
+  },
+  {
+   "id": "telegram-bot",
+   "job": "Сделать Telegram-бота: принимать сообщения и команды, отвечать, вести диалог",
+   "now": [
+    "pypi:aiogram 3.34.0",
+    "npm:grammy 1.48.0",
+    "Telegram Bot API 10.5 (поддержка заявлена в aiogram 3.34.0)",
+    "Long polling для разработки и малого бота, вебхук за HTTPS в проде"
+   ],
+   "was": [
+    "npm:telegraf",
+    "pypi:python-telegram-bot (синхронные версии до 20)"
+   ],
+   "why": "aiogram 3 и grammY асинхронные, типизированные и быстро догоняют Bot API; telegraf не выпускался с 2024-02-29. Не проверено: точный номер текущего Bot API на core.telegram.org (хост недоступен; 10.5 — по странице aiogram на PyPI) и описание grammY на grammy.dev.",
+   "not_when": "Нужен вход от имени пользователя, а не бота (MTProto-клиент: Telethon/Pyrogram) или бот уже на python-telegram-bot 22 и всё устраивает",
+   "checked": "2026-12-12",
+   "sources": [
+    "https://core.telegram.org/bots/api",
+    "https://pypi.org/project/aiogram/",
+    "https://www.npmjs.com/package/grammy",
+    "https://grammy.dev/"
+   ]
+  },
+  {
+   "id": "terraform",
+   "job": "Описывать облачную инфраструктуру кодом и применять изменения",
+   "now": [
+    "Terraform 1.17.3 (BSL 1.1)",
+    "OpenTofu 1.13.11 (MPL 2.0, Linux Foundation)"
+   ],
+   "was": [
+    "Terraform ≤1.5.x (MPL 2.0)"
+   ],
+   "why": "С августа 2023 HashiCorp выпускает Terraform под BSL 1.1 (не open source); OpenTofu — открытый форк, с 1.12+ версии идут независимо, поэтому required_version под Terraform может мешать OpenTofu. Версии — по тегам репозиториев hashicorp/terraform и opentofu/opentofu.",
+   "not_when": "Вся инфраструктура в одном облаке и команда пишет на TypeScript/Python — можно AWS CDK или Pulumi",
+   "checked": "2026-12-12",
+   "sources": [
+    "https://developer.hashicorp.com/terraform/install",
+    "https://github.com/hashicorp/terraform/releases",
+    "https://opentofu.org/docs/main/intro/whats-new/",
+    "https://www.hashicorp.com/en/blog/hashicorp-adopts-business-source-license"
+   ]
+  },
+  {
+   "id": "typescript",
+   "job": "Писать на TypeScript, проверять типы и запускать .ts без отдельной сборки",
+   "now": [
+    "npm:typescript 7.0.2",
+    "Node.js 26 LTS: встроенное удаление типов (type stripping)",
+    "npm:tsx 4.23.16"
+   ],
+   "was": [
+    "TypeScript 5.x/6.x (компилятор на JS)",
+    "ts-node"
+   ],
+   "why": "TypeScript 7.0 (8 июля 2026) — компилятор, перенесённый на Go: полные сборки в ~8–12 раз быстрее, ставится обычным пакетом typescript; Node запускает .ts сам, удаление типов помечено стабильным (с v25.2/v24.12), в tsconfig ставят erasableSyntaxOnly. tsx — когда нужен синтаксис, который нельзя просто стереть (enum, namespace, paths).",
+   "not_when": "Инструменты, которым нужен программный API компилятора (часть webpack-лоадеров, кодогенераторы): в 7.0 API нет, ждать 7.1 или держать typescript 6.x.",
+   "checked": "2026-12-12",
+   "sources": [
+    "https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/",
+    "https://nodejs.org/api/typescript.html",
+    "https://www.npmjs.com/package/typescript",
+    "https://www.infoworld.com/article/4196378/go-based-typescript-7-0-arrives.html"
+   ]
+  },
+  {
+   "id": "vercel",
+   "job": "Выкладывать фронтенд и серверные функции на Vercel",
+   "now": [
+    "npm:vercel 69.1.0",
+    "Vercel Functions на Node.js с Fluid compute"
+   ],
+   "was": [
+    "Edge Functions / runtime = 'edge'",
+    "классические serverless-функции без Fluid"
+   ],
+   "why": "Fluid compute включён по умолчанию для новых проектов с 2025-04-23; документация Vercel советует переходить с edge на Node.js ради производительности и надёжности, а в Next.js 16.3 runtime = 'edge' больше не поддерживается.",
+   "not_when": "Нужны долгоживущие процессы, вебсокет-сервер или свой контроль над инфраструктурой — тогда контейнеры/VPS",
+   "checked": "2026-12-12",
+   "sources": [
+    "https://vercel.com/docs/fluid-compute",
+    "https://vercel.com/docs/functions/runtimes/edge",
+    "https://vercel.com/changelog/fluid-compute-is-now-the-default-for-new-projects",
+    "https://www.npmjs.com/package/vercel"
+   ]
+  },
+  {
+   "id": "vue",
+   "job": "Собирать интерфейс сайта или веб-приложения на Vue",
+   "now": [
+    "npm:vue 3.5.47",
+    "npm:vite 8.4.2",
+    "npm:pinia 4.1.0",
+    "npm:nuxt 4.7.1 (если нужен SSR/фреймворк)"
+   ],
+   "was": [
+    "npm:vuex",
+    "Vue CLI (webpack)",
+    "Nuxt 2/3"
+   ],
+   "why": "Vuex в режиме поддержки без новых функций, официальным хранилищем стал Pinia; Nuxt 4 вышел летом 2025, с 4.5 на Vite 8, проект создают `npm create nuxt@latest`. Не проверено: официальный статус Vue CLI (сайт cli.vuejs.org недоступен).",
+   "not_when": "Команда уже на React и нужна общая экосистема компонентов — тогда React",
+   "checked": "2026-12-12",
+   "sources": [
+    "https://vuejs.org/guide/scaling-up/state-management",
+    "https://vuex.vuejs.org/",
+    "https://nuxt.com/blog/v4",
+    "https://www.npmjs.com/package/vue"
+   ]
+  },
+  {
+   "id": "web-app",
+   "job": "Сделать веб-приложение с сервером, базой и входом пользователей",
+   "now": [
+    "npm:next 16.5.1 или npm:react-router 8.5.4 (стек JS/TS)",
+    "pypi:django 6.1.4 (Python)",
+    "gem:rails 8.1.4.1 (Ruby)",
+    "packagist:laravel/framework v13.46.0 (PHP)"
+   ],
+   "was": [
+    "Remix",
+    "SPA на create-react-app + отдельный REST-бэкенд",
+    "npm:express вручную"
+   ],
+   "why": "Берут фреймворк по языку команды: в JS — Next или React Router в режиме фреймворка (Remix v2 влит в React Router v7, Remix-проектам велено переходить); в Python/Ruby/PHP — Django, Rails, Laravel с ORM, админкой/авторизацией из коробки.",
+   "not_when": "Нужен только API без страниц — тогда лёгкий API-фреймворк (FastAPI, Hono и т. п.)",
+   "checked": "2026-12-12",
+   "sources": [
+    "https://remix.run/blog/merging-remix-and-react-router",
+    "https://www.npmjs.com/package/react-router",
+    "https://www.npmjs.com/package/next",
+    "https://pypi.org/project/Django/"
+   ]
+  },
+  {
+   "id": "web-scraping",
+   "job": "Собирать данные с чужих веб-страниц по расписанию",
+   "now": [
+    "pypi:httpx 0.29.0 + pypi:selectolax 1.0.2",
+    "pypi:playwright 1.66.0 / npm:playwright 1.66.0 — для страниц на JS",
+    "npm:crawlee 4.0.0 / pypi:crawlee 1.11.6 — очередь, ретраи, прокси",
+    "Соблюдать robots.txt, условия сайта и паузы между запросами; сначала искать официальный API"
+   ],
+   "was": [
+    "pypi:requests + pypi:beautifulsoup4",
+    "Selenium",
+    "npm:puppeteer"
+   ],
+   "why": "selectolax (движок Lexbor) в бенчмарке на PyPI разбирает HTML в разы быстрее BeautifulSoup, httpx даёт async и HTTP/2; Playwright нужен только когда контент рисует JS; Crawlee объединяет HTTP- и браузерный обход с ротацией прокси. Не проверено: встроенная поддержка robots.txt в Crawlee.",
+   "not_when": "У сайта есть API или выгрузка, либо условия сайта запрещают сбор — тогда не скрейпить",
+   "checked": "2026-12-12",
+   "sources": [
+    "https://pypi.org/project/selectolax/",
+    "https://pypi.org/project/httpx/",
+    "https://playwright.dev/",
+    "https://github.com/apify/crawlee"
    ]
   }
  ]
