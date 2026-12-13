@@ -28,7 +28,7 @@ main = origin/main = `3ee3c3d`, CI зелёный. Push сделала «Поч�
 | Починка 16 ошибок (local_80b2014c) | В1/В2: подложка, ночь | `69f4031` ночь `--plant`; `3ee3c3d` подложка В1 не зависит от настроек git (602 теста); запустила облачный повтор 10 и 12 → ветка `v1/rerun2-10-12` | ждёт облако |
 | Описание Проводника (local_322ed4b7) | тест эталона на неполном клоне | `3afb37d`, skip с причиной, 599 тестов | свободна |
 | Dark factory (local_3289632c) | В1/В2, ROADMAP | только пересказывает итоги «Починки» | свободна, ждёт вас |
-| Библиотека (local_50685c6e) | опыт Gleam/Zig | опыт закончен | свободна, ждёт вас |
+| Библиотека (local_50685c6e) | правки по опыту 2 (docs/library-review-2026-12-13.md §5) | работает | — |
 | Облако (б) строки эталона | `etalon/*.json` | PR #10 `claude/zen-cerf-l7zcc4`: 17 строк перепроверено, CI зелёный, правит только свои файлы | ждёт слияния |
 | Облако (а) эталон-библиотека | `etalon/tech/` | ветки ещё нет | работает |
 | Облако (в) проверки книги | 7 записей `craft/` | ветки ещё нет | работает |
@@ -71,6 +71,7 @@ main = origin/main = `3ee3c3d`, CI зелёный. Push сделала «Поч�
 | `craft/dotnet*`/`csharp-dotnet.md`, `php.md`, `go.md`, `java.md`, `kotlin.md`, `kubernetes.md`, `swift.md` | облачная (в) — ещё не запущена | не трогать |
 | `scripts/etalon.py` | ночная очередь (задача «нет независимого источника») | (а) и (б) не трогают |
 | `scripts/alarms.py`, `scripts/cost.py`, `hooks/` | ночная очередь | только через очередь |
+| `scripts/hooks/gate.py`, `scripts/hooks/session_start.py`, `scripts/rules.py` (craft_checks, quick_checks), `scripts/manifests.py`, `scripts/sign.py`, `agents/scout.md`, `skills/provodnik/{SKILL,task,build,agents}.md`, их тесты | Библиотека — правки по опыту 2 (13.12) | не трогать до коммита |
 | всё прочее (`craft/` остальное, `skills/`, `agents/`, `scripts/` остальное) | свободно — сначала вписать строку сюда | — |
 
 ## Очередь (по порядку)
