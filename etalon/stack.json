@@ -188,7 +188,7 @@
     "CMake 3.x со старым cmake_minimum_required",
     "Conan 1.x"
    ],
-   "why": "C++23 почти полностью поддержан (GCC: «most of the changes», Clang: Partial, у MSVC нет extended floating-point и portable assumptions); C++26 в GCC 16 «highly experimental», рефлексия (-freflection) и контракты (-fcontracts, по черновику N5003) экспериментальны, в Clang рефлексии и контрактов нет, у MSVC таблицы языка C++26 нет; CMake 4 убрал совместимость с версиями до 3.5; vcpkg рекомендует manifest-режим. не проверено: публикация C++26 в ISO (iso.org и open-std.org недоступны).",
+   "why": "C++23 почти полностью поддержан (GCC: «most of the changes», Clang: Partial, у MSVC нет extended floating-point и portable assumptions); C++26 в GCC 16 «highly experimental», рефлексия (-freflection) и контракты (-fcontracts, по черновику N5003) экспериментальны, в Clang рефлексии и контрактов нет, у MSVC таблицы языка C++26 нет; CMake 4 убрал совместимость с версиями до 3.5; vcpkg рекомендует manifest-режим. C++26 ISO ещё не издал: по отчёту конвенора WG21 N5056 (2026-07-28) он в голосовании DIS; итог голосования не проверен (iso.org отвечает 403), isocpp.org/std/status на 2026-12-13 — «C++26 work in progress».",
    "not_when": "Встраиваемые тулчейны вендоров без C++23 — держаться их стандарта; проект уже на Bazel/Meson — не переводить на CMake ради моды.",
    "checked": "2026-12-13",
    "sources": [
@@ -199,7 +199,9 @@
     "https://cmake.org/cmake/help/latest/release/4.5.html",
     "https://cmake.org/cmake/help/latest/release/4.0.html",
     "https://learn.microsoft.com/en-us/vcpkg/concepts/manifest-mode",
-    "https://pypi.org/pypi/conan/json"
+    "https://pypi.org/pypi/conan/json",
+    "https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2026/n5056.pdf",
+    "https://isocpp.org/std/status"
    ]
   },
   {
@@ -939,7 +941,7 @@
     "Redis 7.4–7.x (только RSALv2/SSPLv1)",
     "Redis ≤7.2 (BSD)"
    ],
-   "why": "С 7.4 Redis ушёл с BSD на RSAL/SSPL, из-за этого появился форк Valkey (BSD-3); с Redis 8 к ним добавлена OSI-лицензия AGPLv3. Valkey совместим по протоколу, поэтому клиенты redis-py/node-redis работают с обоими. не проверено: что Valkey ведётся под Linux Foundation (valkey.io недоступен из сессии).",
+   "why": "С 7.4 Redis ушёл с BSD на RSAL/SSPL, из-за этого появился форк Valkey (BSD-3); с Redis 8 к ним добавлена OSI-лицензия AGPLv3. Valkey совместим по протоколу, поэтому клиенты redis-py/node-redis работают с обоими. Valkey ведётся под Linux Foundation с 2024-03-28 (пресс-релиз LF; valkey.io: «backed by the Linux Foundation»).",
    "not_when": "Нужна долговременная надёжная запись или сложные запросы — тогда PostgreSQL; лицензия AGPL неприемлема — Valkey",
    "checked": "2026-12-13",
    "sources": [
@@ -948,6 +950,8 @@
     "https://redis.io/legal/licenses/",
     "https://raw.githubusercontent.com/valkey-io/valkey/9.2.2/00-RELEASENOTES",
     "https://raw.githubusercontent.com/valkey-io/valkey/unstable/COPYING",
+    "https://www.linuxfoundation.org/press/linux-foundation-launches-open-source-valkey-community",
+    "https://valkey.io/",
     "https://pypi.org/pypi/redis/json",
     "https://registry.npmjs.org/redis"
    ]
