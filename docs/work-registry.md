@@ -84,8 +84,8 @@ main = origin/main = `3ee3c3d`, CI зелёный. Push сделала «Поч�
 | строки `etalon/stack.json`, `etalon/solutions.json`, `etalon/sources.json` | облачная (б) — ещё не запущена | не трогать |
 | `craft/dotnet*`/`csharp-dotnet.md`, `php.md`, `go.md`, `java.md`, `kotlin.md`, `kubernetes.md`, `swift.md` | облачная (в) — ещё не запущена | не трогать |
 | `scripts/etalon.py` | ночная очередь (задача «нет независимого источника») | (а) и (б) не трогают |
-| `scripts/alarms.py`, `tests/test_alarms*` | Описание Проводника — `diff.noprefix` (задача от 11:40, по слову владельца); после коммита — снова ночная очередь | не трогать |
-| `scripts/cost.py` | ночная очередь | только через очередь |
+| `scripts/alarms.py`, `tests/test_alarms*` | ночная очередь (правка `diff.noprefix` сделана «Описанием Проводника», `375b3f6`) | только через очередь |
+| `scripts/cost.py`, `tests/test_cost.py`, строка «cost.py» в `docs/runs/night-queue.md` | Dark factory — память `cost.py` (задача от 11:50, по слову владельца) | не трогать |
 | `scripts/hooks/gate.py`, `scripts/hooks/session_start.py`, `scripts/rules.py` (craft_checks, quick_checks), `scripts/manifests.py`, `scripts/sign.py`, `agents/scout.md`, `skills/provodnik/{SKILL,task,build,agents}.md`, их тесты | Библиотека — правки по опыту 2 (13.12), закоммичено | свободно |
 | всё прочее (`craft/` остальное, `skills/`, `agents/`, `scripts/` остальное) | свободно — сначала вписать строку сюда | — |
 
@@ -132,7 +132,7 @@ kubeconform (`craft/kubernetes.md`), swift build/test (`craft/swift.md`). Пра
 
 ## Ждёт решения владельца
 
-- [ ] «Dark factory» снова свободна (её задача оказалась уже сделанной). **[Дать `cost.py` из ночной очереди] [Архивировать]**
+- [x] 11:50 — «Dark factory» получила `cost.py` из ночной очереди.
 
 - [x] 11:40 — «дай им задачи»: `alarms.py` → «Описание Проводника», цель в ROADMAP → «Dark factory».
 
