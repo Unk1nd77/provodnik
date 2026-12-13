@@ -91,7 +91,7 @@ main = origin/main = `3ee3c3d`, CI зелёный. Push сделала «Поч�
 | `scripts/alarms.py`, `tests/test_alarms*` | ночная очередь (правка `diff.noprefix` сделана «Описанием Проводника», `375b3f6`) | только через очередь |
 | `scripts/cost.py`, `tests/test_cost.py` | свободно: задача закрыта «Dark factory», `215d8ab` (пик 226 → 56 МБ, 615 тестов) | сначала вписать строку |
 | `ROUTE.md`, `route/`, `.claude/` в корне | Dark factory — маршрут задачи `cost.py`, не в git (заведены по слову владельца) | не трогать; владелец решает: в git, в `.gitignore` или удалить |
-| `scripts/hooks/gate.py`, `scripts/hooks/session_start.py`, `scripts/rules.py` (craft_checks, quick_checks), `scripts/manifests.py`, `scripts/sign.py`, `scripts/decisions.py`, `agents/scout.md`, `skills/provodnik/{SKILL,task,build,agents}.md`, их тесты | Библиотека — правки по опыту 2 (13.12), закоммичено | свободно |
+| `scripts/hooks/gate.py`, `scripts/hooks/session_start.py`, `scripts/rules.py` (craft_checks, quick_checks), `scripts/manifests.py`, `scripts/sign.py`, `scripts/decisions.py`, `hooks/hooks.json`, `agents/scout.md`, `skills/provodnik/{SKILL,task,build,agents}.md`, их тесты | Библиотека — правки по опыту 2 (13.12), закоммичено | свободно |
 | всё прочее (`craft/` остальное, `skills/`, `agents/`, `scripts/` остальное) | свободно — сначала вписать строку сюда | — |
 
 ## Очередь (по порядку)
@@ -219,6 +219,9 @@ main = origin/main = `d14dc1b`, CI зелёный, рабочая папка ч�
 3. PR с итогом В1 (`v1/summary`): 4 из 4 — веха В1 по критерию «≥ 3 из 4» проходит; слияние и закрытие вехи.
 4. burmalda: PR #19 `fix/ci-main` готов, CI зелёный — слияние; затем #18 → #16 → #17 (их проверки красные из-за main).
 5. `fix/einstein-salvage`: «Dark factory» ждёт вашего слова в своей сессии на push и PR.
+6. «Библиотека»: проба `--plugin-dir` — живой прогон `claude -p`, около $1; ждёт слова владельца.
+7. К сведению: с `ac1d4de` ворота отказывают в найме разведчика, ревьюера, аудитора и критика через Agent/Task
+   в обход `sign.py` — это действует на все сессии с включённым Проводником.
 
 Решение 18:50 местного: PR #12 слит (`648f6d1`), `check` на main зелёный.
 
