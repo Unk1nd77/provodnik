@@ -1,0 +1,200 @@
+# Журнал прогона записи «go» — 2026-12-13 12:00 UTC
+# Машина: Linux 6.18.44-fc-v1607 x86_64 (облачная сессия, Linux). $S = /tmp/claude-0/s/235517658719/scratchpad
+# Инструменты: go version go1.27.5 linux/amd64
+# Образцы: docs/runs/craft-check-2026-12/samples/go/<образец>
+
+======== образец: good
+$ test -z "$(gofmt -l .)"
+
+→ код 0
+
+$ go vet ./...
+
+→ код 0
+
+$ go test ./...
+?   	example.com/shop	[no test files]
+ok  	example.com/shop/internal/price	(cached)
+→ код 0
+
+$ go mod tidy -diff
+
+→ код 0
+
+$ go list -f '{{if or .TestGoFiles .XTestGoFiles}}{{.ImportPath}}{{end}}' ./... | grep -q .
+
+→ код 0
+
+======== образец: bad-fmt
+$ test -z "$(gofmt -l .)"
+
+→ код 1
+
+$ go vet ./...
+
+→ код 0
+
+$ go test ./...
+?   	example.com/shop	[no test files]
+ok  	example.com/shop/internal/price	(cached)
+→ код 0
+
+$ go mod tidy -diff
+
+→ код 0
+
+$ go list -f '{{if or .TestGoFiles .XTestGoFiles}}{{.ImportPath}}{{end}}' ./... | grep -q .
+
+→ код 0
+
+======== образец: bad-vet
+$ test -z "$(gofmt -l .)"
+
+→ код 0
+
+$ go vet ./...
+main.go:18:14: fmt.Printf format %d has arg "x" of wrong type string
+→ код 1
+
+$ go test ./...
+FAIL	example.com/shop [build failed]
+ok  	example.com/shop/internal/price	(cached)
+FAIL
+# example.com/shop
+./main.go:18:14: fmt.Printf format %d has arg "x" of wrong type string
+→ код 1
+
+$ go mod tidy -diff
+
+→ код 0
+
+$ go list -f '{{if or .TestGoFiles .XTestGoFiles}}{{.ImportPath}}{{end}}' ./... | grep -q .
+
+→ код 0
+
+======== образец: bad-test
+$ test -z "$(gofmt -l .)"
+
+→ код 0
+
+$ go vet ./...
+
+→ код 0
+
+$ go test ./...
+?   	example.com/shop	[no test files]
+--- FAIL: TestWithTax (0.00s)
+    --- FAIL: TestWithTax/обычная (0.00s)
+        price_test.go:19: WithTax(1000, 20) = 1200, <nil>
+FAIL
+FAIL	example.com/shop/internal/price	0.003s
+FAIL
+→ код 1
+
+$ go mod tidy -diff
+
+→ код 0
+
+$ go list -f '{{if or .TestGoFiles .XTestGoFiles}}{{.ImportPath}}{{end}}' ./... | grep -q .
+
+→ код 0
+
+======== образец: bad-tidy
+$ test -z "$(gofmt -l .)"
+
+→ код 0
+
+$ go vet ./...
+
+→ код 0
+
+$ go test ./...
+?   	example.com/shop	[no test files]
+ok  	example.com/shop/internal/price	(cached)
+→ код 0
+
+$ go mod tidy -diff
+diff current/go.mod tidy/go.mod
+--- current/go.mod
++++ tidy/go.mod
+@@ -1,5 +1,3 @@
+ module example.com/shop
+ 
+ go 1.27.5
+-
+-require golang.org/x/text v0.20.0
+→ код 1
+
+$ go list -f '{{if or .TestGoFiles .XTestGoFiles}}{{.ImportPath}}{{end}}' ./... | grep -q .
+
+→ код 0
+
+======== образец: empty-dir
+$ test -z "$(gofmt -l .)"
+
+→ код 0
+
+$ go vet ./...
+pattern ./...: directory prefix . does not contain main module or its selected dependencies
+→ код 1
+
+$ go test ./...
+FAIL	./... [setup failed]
+FAIL
+# ./...
+pattern ./...: directory prefix . does not contain main module or its selected dependencies
+→ код 1
+
+$ go mod tidy -diff
+go: go.mod file not found in current directory or any parent directory; see 'go help modules'
+→ код 1
+
+$ go list -f '{{if or .TestGoFiles .XTestGoFiles}}{{.ImportPath}}{{end}}' ./... | grep -q .
+pattern ./...: directory prefix . does not contain main module or its selected dependencies
+→ код 1
+
+======== образец: empty-mod
+$ test -z "$(gofmt -l .)"
+
+→ код 0
+
+$ go vet ./...
+go: warning: "./..." matched no packages
+no packages to vet
+→ код 1
+
+$ go test ./...
+go: warning: "./..." matched no packages
+no packages to test
+→ код 1
+
+$ go mod tidy -diff
+go: warning: "all" matched no packages
+→ код 0
+
+$ go list -f '{{if or .TestGoFiles .XTestGoFiles}}{{.ImportPath}}{{end}}' ./... | grep -q .
+go: warning: "./..." matched no packages
+→ код 1
+
+======== образец: empty-notests
+$ test -z "$(gofmt -l .)"
+
+→ код 0
+
+$ go vet ./...
+
+→ код 0
+
+$ go test ./...
+?   	example.com/shop	[no test files]
+?   	example.com/shop/internal/price	[no test files]
+→ код 0
+
+$ go mod tidy -diff
+
+→ код 0
+
+$ go list -f '{{if or .TestGoFiles .XTestGoFiles}}{{.ImportPath}}{{end}}' ./... | grep -q .
+
+→ код 1
+
