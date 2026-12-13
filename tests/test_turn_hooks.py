@@ -673,7 +673,8 @@ class JournalTests(Stand):
             "hookSpecificOutput"]["additionalContext"]
 
     def test_fresh_crash_is_reported(self):
-        self.write_journal(datetime.datetime.now() - datetime.timedelta(hours=1))
+        # «сейчас», а не час назад: файл хука в свежей копии репозитория может быть моложе часа
+        self.write_journal(datetime.datetime.now())
         text = self.start()
         self.assertIn("падали 1 раз", text)
         self.assertIn("KeyError", text)
@@ -681,6 +682,31 @@ class JournalTests(Stand):
     def test_old_crash_is_not_reported(self):
         self.write_journal(datetime.datetime.now() - datetime.timedelta(hours=25))
         self.assertNotIn("падали", self.start())
+
+    def test_crash_of_hook_fixed_later_is_not_reported(self):
+        """Файл хука изменён позже сбоя — сбой уже исправлен (guard 12.12 пугал после починки)."""
+        sys.path.insert(0, HOOKS)
+        import journal
+        hooks = os.path.join(self.home, "hooks")
+        os.makedirs(hooks)
+        now = datetime.datetime.now()
+        for name, edit in (("guard", 1), ("gate", 3)):  # файл правлен N часов назад
+            path = self.put(name + ".py", "", base=hooks)
+            stamp = (now - datetime.timedelta(hours=edit)).timestamp()
+            os.utime(path, (stamp, stamp))
+        with open(os.path.join(self.state, "hook-errors.log"), "w") as handle:
+            # guard упал до правки (исправлен), gate — после, у trace_hook файла нет
+            for name, crash in (("guard", 3), ("gate", 1), ("trace_hook", 2)):
+                when = (now - datetime.timedelta(hours=crash)).isoformat(timespec="seconds")
+                handle.write(f"{when} {name}: KeyError: 'x' @ \n")
+        saved = journal.PATH
+        journal.PATH = os.path.join(self.state, "hook-errors.log")
+        try:
+            count, last = journal.recent(root=None, hooks=hooks)  # строки без [копии]: смотрим все копии
+        finally:
+            journal.PATH = saved
+        self.assertEqual(count, 2)
+        self.assertIn(" trace_hook: ", last)
 
     def test_no_journal_no_line(self):
         self.assertNotIn("падали", self.start())
