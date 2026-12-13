@@ -209,14 +209,15 @@ def rows_of(path, broken=None):
         broken.append(bad)
 
 
-def parse(path):
+def parse(path, outputs=True):
     """Запись разговора -> список ходов. Ход: запрос человека, ответы модели, вызовы инструментов.
     Два прохода по строке: все строки разом в памяти не держатся (В1: записи по 400 МБ на 8 ГБ ОЗУ
-    уводили машину в своп)."""
+    уводили машину в своп). outputs=False — выводы инструментов не собираются вовсе (output None,
+    конец вызова — время вызова): счёту расхода они не нужны, а это почти весь объём записи."""
     results, broken = {}, []
     for row in rows_of(path, broken):
         content = message_of(row).get("content")
-        if row.get("type") == "user" and isinstance(content, list):
+        if outputs and row.get("type") == "user" and isinstance(content, list):
             for block in content:
                 if isinstance(block, dict) and block.get("type") == "tool_result":
                     results[block.get("tool_use_id")] = (block.get("content"), row.get("timestamp"),

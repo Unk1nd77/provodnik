@@ -150,6 +150,45 @@ class CostTest(unittest.TestCase):
             answer("2026-12-01T16:00:01Z", "l1", {"file_path": self.project + "/a.py"})])
         self.assertEqual(cost.totals(self.report())[1]["answers"], 1)
 
+    def big_log(self):
+        """Свой разговор с субагентом и чужой, у всех вызовов — выводы инструментов, в т.ч. с путём проекта."""
+        def result(ts, ident, text):
+            return {"type": "user", "timestamp": ts, "message": {"role": "user", "content": [
+                {"type": "tool_result", "tool_use_id": "t" + ident, "content": text}]}}
+        out = "вывод " * 2000 + self.project + "/x.py"
+        write(os.path.join(self.own, "s14.jsonl"), [
+            prompt("2026-12-01T17:00:00Z"), answer("2026-12-01T17:00:01Z", "m1", {"command": "ls"}),
+            result("2026-12-01T17:00:05Z", "m1", out), answer("2026-12-01T17:00:06Z", "m2")])
+        write(os.path.join(self.own, "s14", "subagents", "x.jsonl"), [
+            prompt("2026-12-01T17:01:00Z"), answer("2026-12-01T17:01:01Z", "m3", {"command": "ls"}),
+            result("2026-12-01T17:01:02Z", "m3", out)])
+        write(os.path.join(self.other, "s15.jsonl"), [
+            prompt("2026-12-01T18:00:00Z"),
+            answer("2026-12-01T18:00:01Z", "n1", {"file_path": self.project + "/a.py"}),
+            result("2026-12-01T18:00:02Z", "n1", out),
+            prompt("2026-12-01T18:05:00Z", "другое"),
+            answer("2026-12-01T18:05:01Z", "n2", {"command": "ls"}), result("2026-12-01T18:05:02Z", "n2", out)])
+
+    def test_tool_outputs_are_not_kept(self):
+        """Выводы инструментов — почти весь объём записи; для счёта они не нужны и в памяти не держатся."""
+        self.big_log()
+        turns = cost.turns_of(os.path.join(self.own, "s14.jsonl"))
+        tools = [t for turn in turns for t in turn["tools"]]
+        self.assertTrue(tools)
+        self.assertEqual([t["output"] for t in tools], [None] * len(tools))
+
+    def test_count_without_outputs_equals_full_parse(self):
+        self.big_log()
+        lean = self.report()
+        old = cost.turns_of
+        cost.turns_of = cost.tracing.parse  # прежний разбор: с выводами инструментов
+        try:
+            full = self.report()
+        finally:
+            cost.turns_of = old
+        self.assertEqual(lean, full)
+        self.assertEqual(cost.totals(lean)[2]["answers"], 4)
+
     def test_home_shortcut_matches(self):
         home = os.path.expanduser("~")
         found = cost.pattern_for(os.path.join(home, "Downloads", "proj"))

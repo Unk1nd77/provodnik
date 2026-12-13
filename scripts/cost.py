@@ -85,6 +85,11 @@ def tally_turns(turns, since, table, unpriced, keep, seen):
     return acc, first, last
 
 
+def turns_of(path):
+    """Ходы разговора без выводов инструментов: для счёта нужны только ответы модели и пути в вызовах."""
+    return tracing.parse(path, outputs=False)
+
+
 def touches(turn, found):
     return any(found.search(json.dumps(tool["input"], ensure_ascii=False)) for tool in turn["tools"])
 
@@ -101,12 +106,12 @@ def session(path, since, table, unpriced, seen, found=None):
     """Расход одного разговора. found=None — разговор свой, считаем всё; иначе только ходы с путём проекта
     (и у главного агента, и у субагентов)."""
     keep = (lambda turn: True) if found is None else (lambda turn: touches(turn, found))
-    main_acc, first, last = tally_turns(tracing.parse(path), since, table, unpriced, keep, seen)
+    main_acc, first, last = tally_turns(turns_of(path), since, table, unpriced, keep, seen)
     sub_acc, counted = zero(), 0
     for _, sub in tracing.subagents(path):
         if found is not None and not mentions(sub, found):
             continue
-        acc, f, l = tally_turns(tracing.parse(sub), since, table, unpriced, keep, seen)
+        acc, f, l = tally_turns(turns_of(sub), since, table, unpriced, keep, seen)
         if acc["answers"]:
             counted += 1
             sub_acc = merge(sub_acc, acc)
