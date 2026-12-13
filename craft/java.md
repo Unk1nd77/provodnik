@@ -3,10 +3,10 @@ id: java
 вид: основа
 применяется: ext=.java; files=pom.xml,mvnw
 покрывает:
-проверено: 2026-12-12
-статус: черновик — в прогоне не проверено
-источники: https://docs.gradle.org/current/userguide/gradle_wrapper.html https://docs.gradle.org/current/userguide/toolchains.html https://docs.gradle.org/current/userguide/version_catalogs.html https://gradle.org/releases/ https://maven.apache.org/guides/introduction/introduction-to-the-standard-directory-layout.html https://github.com/junit-team/junit-framework/releases https://github.com/affaan-m/ECC/tree/main/rules/java
-проверки: test -x ./gradlew -o -x ./mvnw || if [ -x ./gradlew ]; then ./gradlew build; else ./mvnw -B verify; fi
+проверено: 2026-12-13
+статус: проверено в прогоне 2026-12-13 — Gradle 9.9.4 и Maven 3.9.11 (обёртки), JDK 25, JUnit 6; образцы правильный, сломанный, пустой (docs/runs/craft-check-2026-12.md)
+источники: https://docs.gradle.org/current/userguide/gradle_wrapper.html https://docs.gradle.org/current/userguide/toolchains.html https://docs.gradle.org/current/userguide/version_catalogs.html https://gradle.org/releases/ https://maven.apache.org/guides/introduction/introduction-to-the-standard-directory-layout.html https://github.com/junit-team/junit-framework/releases https://maven.apache.org/surefire/maven-surefire-plugin/test-mojo.html https://github.com/affaan-m/ECC/tree/main/rules/java
+проверки: test -x ./gradlew -o -x ./mvnw || if [ -x ./gradlew ]; then ./gradlew build; else ./mvnw -B verify -DfailIfNoTests=true; fi || find . -path '*/src/test/java/*' -name '*.java' | grep -q .
 ---
 # Основа: проект на Java
 
@@ -19,7 +19,7 @@ id: java
 - Версии зависимостей — в каталоге `gradle/libs.versions.toml`, в сборке — `libs.<имя>`. Новая зависимость — только с карточкой решения.
 - Устройство: `src/main/java`, `src/test/java`, ресурсы — `src/main/resources`. Тесты — JUnit (Jupiter) через `useJUnitPlatform()`.
 - Данные — `record` и неизменяемые поля (`final`, `List.copyOf`). `Optional` — только как возвращаемое значение. `null` не возвращать из коллекций.
-- Готово, когда: `./gradlew build` (или `./mvnw -B verify`) зелёный — он компилирует, гоняет тесты и проверки.
+- Готово, когда: `./gradlew build` (или `./mvnw -B verify -DfailIfNoTests=true`) зелёный — он компилирует, гоняет тесты и проверки.
 
 ## Устройство
 
@@ -58,10 +58,12 @@ id: java
 - После смены toolchain демон помнит старое — `./gradlew --stop`.
 - Сравнение строк и обёрток через `==`; `equals` без `hashCode`.
 - Ресурсы без `try-with-resources` — файлы и соединения не закрываются.
+- Пустой набор тестов: Gradle 9 роняет `test`, если тестовые классы есть, а тестов в них нет, но без `src/test` проходит; Maven без `-DfailIfNoTests=true` проходит в обоих случаях. Отсюда флаг и поиск `src/test/java` в проверках.
+- Maven берёт JDK из `JAVA_HOME` (toolchain Gradle тут не поможет): `release 25` на JDK 21 — «release version 25 not supported».
 
 ## Готово, когда
 
-- `./gradlew build` (или `./mvnw -B verify`) — зелёный, без новых предупреждений компилятора;
+- `./gradlew build` (или `./mvnw -B verify -DfailIfNoTests=true`) — зелёный, без новых предупреждений компилятора;
 - тесты есть на каждый класс с логикой и падают, если её сломать;
 - обёртка и `libs.versions.toml` в гите, версия JDK задана toolchain;
 - в README одна команда запуска (`./gradlew run` или `java -jar …`), и она работает в чистой папке.

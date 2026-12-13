@@ -26,7 +26,7 @@ class LanguageEntriesTest(unittest.TestCase):
             with self.subTest(rid):
                 entry = self.entries[rid]
                 self.assertEqual(entry["kind"], "основа")
-                self.assertTrue(entry["status"].startswith("черновик"))
+                self.assertTrue(entry["status"].startswith(("черновик", "проверено в прогоне")))
                 self.assertGreaterEqual(len(entry["sources"]), 2)
                 self.assertTrue(all(s.startswith("https://") for s in entry["sources"]))
                 self.assertTrue(entry["checks"])

@@ -2,11 +2,11 @@
 id: kotlin
 вид: основа
 применяется: ext=.kt
-покрывает: gradle-plugin:org.jlleitschuh.gradle.ktlint
-проверено: 2026-12-12
-статус: черновик — в прогоне не проверено
-источники: https://kotlinlang.org/docs/gradle-configure-project.html https://kotlinlang.org/docs/coding-conventions.html https://kotlinlang.org/docs/jvm-test-using-junit.html https://kotlinlang.org/docs/releases.html https://kotlinlang.org/docs/whatsnew25.html https://raw.githubusercontent.com/pinterest/ktlint/master/documentation/snapshot/docs/install/integrations.md https://raw.githubusercontent.com/JLLeitschuh/ktlint-gradle/main/README.md https://github.com/affaan-m/ECC/tree/main/rules/kotlin
-проверки: test -x ./gradlew || ./gradlew build
+покрывает: gradle-plugin:io.gitlab.arturbosch.detekt
+проверено: 2026-12-13
+статус: проверено в прогоне 2026-12-13 — Kotlin 2.5.0, Gradle 9.8.1 (обёртка), JDK 21, detekt 1.23.8; образцы правильный, сломанный, пустой (docs/runs/craft-check-2026-12.md)
+источники: https://kotlinlang.org/docs/gradle-configure-project.html https://kotlinlang.org/docs/coding-conventions.html https://kotlinlang.org/docs/jvm-test-using-junit.html https://kotlinlang.org/docs/releases.html https://kotlinlang.org/docs/whatsnew25.html https://raw.githubusercontent.com/detekt/detekt/main/README.md https://plugins.gradle.org/plugin/io.gitlab.arturbosch.detekt https://github.com/affaan-m/ECC/tree/main/rules/kotlin
+проверки: test -x ./gradlew || ./gradlew build || find . -path '*/src/test/kotlin/*' -name '*.kt' | grep -q .
 ---
 # Основа: проект на Kotlin (JVM, Gradle)
 
@@ -19,8 +19,8 @@ id: kotlin
 - Gradle — **9.8.1** в обёртке (`./gradlew wrapper --gradle-version=9.8.1`): это верхняя версия, с которой проверен Kotlin 2.5.0 (диапазон 8.14–9.8.1). Новее — только когда JetBrains расширит совместимость.
 - Тесты — `testImplementation(kotlin("test"))` и `tasks.test { useJUnitPlatform() }`, запуск `./gradlew test`.
 - Код: `val` по умолчанию, `data class` и `copy()` для данных, `sealed` иерархии с исчерпывающим `when` без `else`. Оператор `!!` — нельзя.
-- Стиль — **ktlint** через плагин `id("org.jlleitschuh.gradle.ktlint")`: `ktlintCheck` входит в `check`, исправить — `./gradlew ktlintFormat`.
-- Готово, когда: `./gradlew build` зелёный — в нём компиляция, тесты и ktlint.
+- Стиль и запахи кода — **detekt** (слово владельца 13.12): `id("io.gitlab.arturbosch.detekt") version "1.23.8"`, `detekt { buildUponDefaultConfig = true }`; задача `detekt` входит в `check`. detekt 2.0 (`dev.detekt`) — пока альфа, только по карточке.
+- Готово, когда: `./gradlew build` зелёный — в нём компиляция, тесты и detekt.
 
 ## Устройство
 
@@ -50,7 +50,7 @@ id: kotlin
 - `GlobalScope`, `runBlocking` в рабочем коде (кроме `main` и тестов).
 - `catch (e: Exception)` без повторного броска внутри корутины — глотает отмену.
 - `var` в `data class`; изменяемые коллекции наружу (`MutableList` в публичном API).
-- Второй форматтер рядом с ktlint (ktfmt, Spotless со своими правилами); detekt — только по карточке решения, как дополнение.
+- Второй линтер или форматтер рядом с detekt (ktlint, ktfmt, Spotless со своими правилами) без карточки решения.
 - Секреты в `gradle.properties` в гите.
 
 ## Частые ошибки
@@ -58,12 +58,13 @@ id: kotlin
 - `jvmTarget` Kotlin и `targetCompatibility` Java расходятся — в Gradle 8+ это ошибка сборки; лечится toolchain, а не правкой режима проверки.
 - Забыт `useJUnitPlatform()` — тесты молча не запускаются.
 - Kotlin 2.5 включил проверку неиспользуемого результата: предупреждение — повод исправить, а не подавить.
-- Плагин detekt 2.0 сменил id (`dev.detekt`); копировать старые примеры с `io.gitlab.arturbosch.detekt` к 2.x нельзя.
+- Плагин detekt 2.0 сменил id (`dev.detekt`) и пакеты; примеры 1.x и 2.x не смешивать. detekt 1.23.8 под Gradle 9.8.1 пишет «Deprecated Gradle features… incompatible with Gradle 10» — сборку не роняет.
+- Пустой набор тестов: Gradle 9 роняет `test`, если тестовые классы есть, а тестов нет, но без `src/test` проходит — отсюда поиск `src/test/kotlin` в проверках.
 - `object` с изменяемым состоянием — скрытая глобальная переменная.
 
 ## Готово, когда
 
 - `./gradlew build` — зелёный (компиляция, тесты, проверки);
-- `./gradlew ktlintCheck` — без замечаний (входит в `build`);
+- `./gradlew detekt` — без замечаний (входит в `build`);
 - тесты есть на каждую функцию с логикой и падают, если её сломать;
 - в README одна команда запуска (`./gradlew run`), и она работает в чистой папке.

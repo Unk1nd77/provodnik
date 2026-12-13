@@ -3,10 +3,10 @@ id: go
 вид: основа
 применяется: ext=.go; files=go.mod,go.sum,go.work
 покрывает:
-проверено: 2026-12-12
-статус: черновик — в прогоне не проверено
+проверено: 2026-12-13
+статус: проверено в прогоне 2026-12-13 — Go 1.27.5; образцы правильный, сломанный, пустой (docs/runs/craft-check-2026-12.md)
 источники: https://go.dev/doc/modules/layout https://go.dev/ref/mod https://go.dev/doc/modules/managing-dependencies https://pkg.go.dev/cmd/go https://pkg.go.dev/testing https://pkg.go.dev/log/slog https://github.com/affaan-m/ECC/tree/main/rules/golang
-проверки: test -z "$(gofmt -l .)" || go vet ./... || go test ./... || go mod tidy -diff
+проверки: test -z "$(gofmt -l .)" || go vet ./... || go test ./... || go mod tidy -diff || go list -f '{{if or .TestGoFiles .XTestGoFiles}}{{.ImportPath}}{{end}}' ./... | grep -q .
 ---
 # Основа: проект на Go
 
@@ -54,6 +54,7 @@ id: go
 
 - Полагаться на то, что `go test` сам вызывает vet: он запускает только часть проверок. Нужен отдельный `go vet ./...`.
 - Смотреть код выхода `gofmt -l`: он 0 даже при неотформатированных файлах — проверять, что вывод пуст.
+- `go test ./...` без единого `_test.go` пишет `[no test files]` и выходит с кодом 0 — поэтому в проверках `go list … | grep -q .`: хоть один пакет с тестами.
 - Кэш тестов прячет нестабильный тест: для перепроверки `go test -count=1 ./...`; гонки — `go test -race ./...`.
 - Замыкание переменной цикла и общие данные между горутинами без `sync.Mutex` или каналов.
 - `defer` в цикле держит ресурсы до выхода из функции — вынести тело цикла в функцию.

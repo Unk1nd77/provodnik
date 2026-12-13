@@ -3,10 +3,10 @@ id: swift
 вид: основа
 применяется: ext=.swift; files=Package.swift,Package.resolved
 покрывает: swiftpm:apple/swift-log
-проверено: 2026-12-12
-статус: черновик — в прогоне не проверено
+проверено: 2026-12-13
+статус: проверено в прогоне 2026-12-13 — Swift 6.4.3 (Linux, образ swift:latest); образцы правильный, сломанный, пустой (docs/runs/craft-check-2026-12.md)
 источники: https://www.swift.org/getting-started/cli-swiftpm/ https://www.swift.org/install/ https://www.swift.org/blog/swift-6.4-released/ https://docs.swift.org/latest/documentation/packagemanagerdocs/creatingswiftpackage https://docs.swift.org/latest/documentation/packagemanagerdocs/resolvingpackageversions https://raw.githubusercontent.com/swiftlang/swift-migration-guide/main/Guide.docc/EnableDataRaceSafety.md https://github.com/swiftlang/swift-format https://github.com/swiftlang/swift-testing https://raw.githubusercontent.com/apple/swift-log/main/README.md https://github.com/affaan-m/ECC/tree/main/rules/swift
-проверки: swift build || swift test || swift format lint --strict --recursive Sources Tests
+проверки: swift build -Xswiftc -warnings-as-errors || swift test || test -n "$(swift test list)" || swift format lint --strict --recursive Sources Tests
 ---
 # Основа: проект на Swift (SwiftPM)
 
@@ -53,6 +53,8 @@ id: swift
 ## Частые ошибки
 
 - `swift format lint` без `--strict` выходит с кодом 0 даже с замечаниями стиля.
+- `swift build` без `treatAllWarnings` в цели выходит с кодом 0 при предупреждениях — проверка собирает с `-Xswiftc -warnings-as-errors` (удалённые зависимости вроде swift-log это не ломает).
+- Тестовая цель без единого `@Test` — `swift test` зелёный («0 tests»); отсюда `swift test list` в проверках.
 - Ждать, что `Package.resolved` закрепит версии у тех, кто подключил твою библиотеку: он действует только для корневого пакета.
 - Флаг покрытия `--enable-code-coverage` устарел — теперь `--enable-coverage`.
 - Сильные ссылки в замыканиях, которые хранит объект, — цикл удержания; `[weak self]` там, где замыкание живёт дольше вызова.
@@ -60,7 +62,7 @@ id: swift
 
 ## Готово, когда
 
-- `swift build` — без ошибок и предупреждений;
-- `swift test` — зелёный, тесты есть на каждую функцию с логикой;
+- `swift build -Xswiftc -warnings-as-errors` — без ошибок;
+- `swift test` — зелёный, `swift test list` не пуст, тесты есть на каждую функцию с логикой;
 - `swift format lint --strict --recursive Sources Tests` — код выхода 0;
 - в README одна команда запуска (`swift run <имя>`), и она работает в чистой папке.
