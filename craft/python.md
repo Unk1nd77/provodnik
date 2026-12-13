@@ -4,7 +4,7 @@ id: python
 применяется: ext=.py; files=pyproject.toml,requirements*.txt,setup.py
 покрывает: pypi:pytest, pypi:ruff
 проверено: 2026-12-12
-статус: черновик — в прогоне не проверено
+статус: проверено в прогоне 2026-12-13 (HTTP API на Python, SQLite, Docker, CI)
 источники: https://docs.astral.sh/uv/concepts/projects/init/ https://docs.astral.sh/uv/concepts/projects/layout/ https://docs.astral.sh/uv/concepts/projects/sync/ https://docs.astral.sh/ruff/linter/ https://docs.astral.sh/ruff/formatter/ https://docs.pytest.org/en/stable/explanation/goodpractices.html https://github.com/affaan-m/ECC/tree/main/rules/python
 проверки: uv lock --check || uv run --locked ruff check . && uv run --locked ruff format --check . || uv run --locked pytest -q
 ---
@@ -14,11 +14,12 @@ id: python
 
 ## Коротко
 
-- Проект и зависимости — только через **uv**: `uv init` (приложение, `src/`-устройство), `uv add <пакет>`, `uv add --dev pytest ruff`, запуск — `uv run …`. `pyproject.toml` и `uv.lock` — в гит, `.venv` — нет. Python — поддерживаемая ветка, новый проект — текущая (3.15); `requires-python` и `.python-version` согласованы.
+- Проект и зависимости — только через **uv**: `uv init --python 3.15` (приложение, `src/`-устройство; без `--python` возьмёт Python машины), `uv add <пакет>`, `uv add --dev pytest ruff`, запуск — `uv run …`. `pyproject.toml` и `uv.lock` — в гит, `.venv` — нет. Python — поддерживаемая ветка, новый проект — текущая (3.15); `requires-python` и `.python-version` согласованы.
 - Устройство: `src/<пакет>/` — код, `tests/` — рядом, вне пакета. Один вход: `[project.scripts]` или `python -m <пакет>`.
 - Стандартная библиотека прежде пакетов. Новый пакет — только с карточкой решения (ворота).
 - Настройки и секреты — из окружения (`os.environ`), не в коде и не в гите.
 - Ошибки не глотать: никаких `except: pass` и `except Exception` без записи в журнал и повторного броска.
+- ruff — с правилами `S` (bandit): S608 ловит SQL, собранный из строк, там, где grep не видит.
 - Готово, когда: `uv lock --check` проходит, `uv run ruff check .` и `uv run ruff format --check .` чисты, `uv run pytest -q` зелёный, программа запускается одной командой из README.
 
 ## Устройство
@@ -36,8 +37,8 @@ id: python
     test_<модуль>.py
 ```
 
-- `uv init` (uv 0.12+; на более старом — `uv init --package`) создаёт приложение с `src/`-устройством, точкой входа `[project.scripts]` и сборщиком `uv_build`; `--lib` — библиотеку (с `py.typed`), `--no-package` — один `main.py` без установки (только для одноразовых скриптов).
-- ruff — зависимостью разработки (`uv add --dev ruff`), чтобы версия была закреплена в `uv.lock`; набор правил — явно, `[tool.ruff.lint] select = [...]`, а не умолчание, которое меняется между версиями. Форматирование — `ruff format`; импорты он не сортирует — правило `I` в линтере.
+- Сначала `uv --version`: на старом uv (до 0.12) `uv init` даёт плоский `main.py` — обновить (`uv self update` или пакет `uv` с PyPI через `pipx`) или `uv init --package`. `uv init` (uv 0.12+) создаёт приложение с `src/`-устройством, точкой входа `[project.scripts]` и сборщиком `uv_build`; `--lib` — библиотеку (с `py.typed`), `--no-package` — один `main.py` без установки (только для одноразовых скриптов).
+- ruff — зависимостью разработки (`uv add --dev ruff`), чтобы версия была закреплена в `uv.lock`; набор правил — явно, а не умолчание, которое меняется между версиями: `select = ["E", "F", "W", "I", "B", "UP", "S"]`, в тестах снять `S101` (`per-file-ignores`). Форматирование — `ruff format`; импорты он не сортирует — правило `I` в линтере.
 - pytest: тесты вне пакета, режим импорта `importlib` (`[tool.pytest.ini_options] addopts = "--import-mode=importlib"`).
 - Логика отдельно от ввода-вывода: функцию, которая считает, можно проверить тестом без сети и файлов.
 
@@ -54,6 +55,7 @@ id: python
 ## Частые ошибки
 
 - `--frozen` не проверяет, что `uv.lock` свежий: для проверки — `uv lock --check` или `--locked` у `uv run`/`uv sync`.
+- `uv init` в папке, где уже есть `.git`, не создаёт `.gitignore` — написать его самому до первого коммита (запись `git`).
 - `uvx ruff` берёт закэшированную, возможно старую версию — запускать `uv run ruff` из зависимостей проекта.
 - pytest без найденных тестов выходит с кодом 5 — это провал, а не «пусто, значит, хорошо».
 - Тест проверяет заглушку, а не код; тест без `assert`. Тест должен падать, если сломать проверяемое.
