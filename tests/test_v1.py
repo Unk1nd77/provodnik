@@ -16,6 +16,24 @@ import v1  # noqa: E402
 CHANGED = 'def f(rows):\n    out = []\n    for r in rows:\n        if r.get("skip"):\n            continue\n    return out\n'
 
 
+WISHES = '''import re
+
+
+def judge(step, log):
+    """Брак, пожелание или правка без отметки.
+
+    - «пожелание» — коммит с отметкой `Пожелание: шаг N`: новое, не брак.
+    """
+    marked = re.compile(rf"(?im)^\\s*брак:\\s*шаг\\s*{re.escape(step)}(?![\\d.])")
+    wished = re.compile(rf"(?im)^\\s*пожелание:\\s*шаг\\s*{re.escape(step)}(?![\\d.])")
+    item = {"defects": [], "wishes": [], "unmarked": []}
+    for message in log:
+        bucket = "defects" if marked.search(message) else "wishes" if wished.search(message) else "unmarked"
+        item[bucket].append(message)
+    return item
+'''
+
+
 class PlantTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -60,6 +78,15 @@ class PlantTest(unittest.TestCase):
         spoil = v1.plant(self.wt, self.base)
         self.assertIsNotNone(spoil, v1.MISS)
         self.assertEqual(spoil["file"], "scripts/b.py")
+
+    def test_ternary_branch_choice_is_a_place(self):
+        """Облачный повтор 10 (v1/rerun2-10-12): 8 добавленных строк, plant_miss — правка вида задачи 10."""
+        self.write("scripts/a.py", WISHES)
+        spoil = v1.plant(self.wt, self.base)
+        self.assertIsNotNone(spoil, v1.MISS)
+        self.assertEqual(spoil["kind"], "условие")
+        self.assertIn("if not marked.search(message)", spoil["now"])
+        compile(self.read("scripts/a.py"), "a.py", "exec")
 
     def test_miss_leaves_a_trace(self):
         self.write("scripts/a.py", "def f(rows):\n    return list(rows)\n")

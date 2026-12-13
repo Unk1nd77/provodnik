@@ -196,9 +196,9 @@ def main():
     try:
         if rules.route_info(project) is None:
             template = os.path.join(ROOT, "skills", "provodnik", "templates", "ROUTE.md")
-            raise ValueError(f"в {project} нет ROUTE.md — сначала маршрут: cp {template} {project}/ROUTE.md, "
-                             "впиши масштаб и бюджет, затем повтори эту команду (разведчика в обход sign.py "
-                             "не запускай: карточку без подписи ворота не примут)")
+            raise ValueError(f"в {project} нет ROUTE.md — сначала маршрут: прочитай шаблон {template} (Read) и "
+                             f"запиши заполненный в {project}/ROUTE.md (Write), с масштабом и бюджетом, затем повтори "
+                             "эту команду (разведчика в обход sign.py не запускай: карточку без подписи ворота не примут)")
         if args[0] == "list":
             for rel, row in sorted(signatures(project).items()):
                 ok = "подписан" if verified(project, rel) else "ИЗМЕНЁН после подписи или удалён"

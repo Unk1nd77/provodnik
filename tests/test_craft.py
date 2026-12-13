@@ -315,6 +315,11 @@ class GapTest(unittest.TestCase):
         self.assertEqual(self.gap("src/main.rs"), "rust")
         self.assertEqual(self.gap("web/app.tsx"), "typescript")
 
+    def test_deviation_line_may_name_several_technologies(self):
+        self.deviation("- gleam / wisp, `mist`: книги нет — по карточке 002 — слово пользователя\n")
+        self.assertEqual({"gleam", "wisp", "mist"} - craft.noted(self.project), set())
+        self.assertIsNone(self.gap("src/app.gleam"))
+
     def test_niche_languages_are_a_gap_not_silence(self):
         """Опыт 13.12: Gleam и Zig ворота не видели — пробел книги не звучал."""
         for rel, tech in (("src/app.gleam", "gleam"), ("src/main.zig", "zig"), ("lib/a.ex", "elixir"),

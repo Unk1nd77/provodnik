@@ -414,6 +414,13 @@ class GateRouteFirstTests(Hooks):
         self.assertEqual(self.hook_with("Write", {"file_path": os.path.join(self.p, "a" + self.ext), "content": "x"})[0],
                          "allow")
 
+    def test_shell_repository_itself_needs_no_route(self):
+        """Слово владельца 13.12: репозиторий оболочки работает без маршрута — «код до маршрута» к нему не применяется."""
+        inside = os.path.join(ROOT, "scripts", "x_route_first_probe" + self.ext)
+        decision, reason = self.hook_with("Write", {"file_path": inside, "content": "x"})
+        self.assertEqual(decision, "allow", reason)
+        self.assertFalse(os.path.exists(inside))
+
     def test_without_provodnik_nothing_changes(self):
         self.assertEqual(self.hook_with("Write", {"file_path": os.path.join(self.p, "a" + self.ext), "content": "x"},
                                         transcript=False)[0], "allow")
@@ -447,6 +454,12 @@ class GateBypassTests(Hooks):
         self.assertEqual(decision, "deny")
         self.assertIn("sign.py", reason)
         self.assertEqual(self.bash("cat > route/decisions/002.md <<'EOF'\nx\nEOF"), "deny")
+
+    def test_signed_card_is_not_removed(self):
+        for command in ("rm route/decisions/001-zig.md", "cd x && mv route/reviews/a.md /tmp/", "git rm route/decisions/1.md"):
+            with self.subTest(command):
+                self.assertEqual(self.bash(command), "deny")
+        self.assertEqual(self.bash("rm -rf build/"), "allow")
 
 
 class GuardShlexRegression(Hooks):

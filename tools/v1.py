@@ -128,6 +128,10 @@ PLANTS = [  # (вид, шаблон, замена) — по добавленны
     ("принадлежность", r"^\s*(?:if|elif|return|while)\b.*?\s(in)\s", {"in": "not in"}),
     ("истина", r"\b(True|False)\b", {"True": "False", "False": "True"}),
     ("цикл", r"^\s*(continue|break)\s*$", {"continue": "break", "break": "continue"}),
+    # повтор 10 и 12 (облако, второй): в задаче 10 строитель выбирал ветку тернарником
+    # «"defects" if marked… else "wishes" if wished… else …» — ни одного вида выше; обращаем условие
+    ("условие", r"\S\s(if)\s(?!not\b)(?=.*\selse\b)", {"if": "if not"}),
+    ("условие", r"^\s*(if|elif)\s(?!not\b)", {"if": "if not", "elif": "elif not"}),
 ]
 
 

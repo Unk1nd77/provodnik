@@ -420,6 +420,11 @@ class CraftChecksTest(Project):
         os.remove(os.path.join(self.p, "src", "main.zig"))
         self.assertEqual(rules.craft_checks(self.p), [])
 
+    def test_folder_without_route_has_no_law_checks(self):
+        """Репозиторий оболочки без ROUTE.md (слово владельца 13.12): законы маршрута к нему не применяются."""
+        os.remove(os.path.join(self.p, "ROUTE.md"))
+        self.assertEqual(rules.quick_checks(self.p), [])
+
 
 class HumanTest(Project):
     def test_projects_are_remembered_without_temporary_folders(self):

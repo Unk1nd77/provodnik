@@ -162,6 +162,9 @@ def process_gates(command, paths):
     if re.search(r"craft\.py\s+take\b[^;&|\n]*(?:>\s*/dev/null|>\s*&?\s*/dev/null|\|\s*(?:true|head|tail))", command):
         deny("`craft.py take` с выводом в никуда — запись книги надо прочитать: это инструкция, а не отметка. "
              "Выполни без перенаправления и собери по ней.")
+    if re.search(r"(?:^|[;&|]\s*)(?:rm|mv|unlink|git\s+rm)\b[^;&|\n]*route/(?:decisions|reviews)/", command):
+        deny("подписанные карточки и отчёты проверок (route/decisions, route/reviews) не удаляются и не переносятся: "
+             "негодную карточку заменяет новый заказ через sign.py, а старая остаётся в истории (опыт 3, 13.12).")
     for path in paths:
         if re.search(r"(^|/)route/decisions/[^/]+\.md$", path.replace(os.sep, "/")):
             deny(f"{path} — карточку решения пишет только разведчик через `python3 "
@@ -205,6 +208,8 @@ def skill_calls(record):
 def route_first(path, event):
     """Код вне проекта с ROUTE.md, а Проводник включён: сначала маршрут и «До кода», потом код."""
     import craft  # noqa: E402
+    if os.path.realpath(path).startswith(os.path.realpath(ROOT) + os.sep):
+        return  # сама оболочка работает без маршрута (слово владельца 13.12)
     if not craft.tech_of(path) or not provodnik_on(event.get("transcript_path")):
         return
     print(json.dumps({"hookSpecificOutput": {

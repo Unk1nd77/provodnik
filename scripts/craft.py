@@ -185,9 +185,9 @@ def noted(project):
     """Что записано в отступлениях: первые слова строк «<имя>: …» (id записи или технология)."""
     out = set()
     for line in rules.read(os.path.join(project, DEVIATIONS)).splitlines():
-        match = re.match(r"\s*[-*]?\s*`?([\w-]+)`?\s*:\s*\S", line)
-        if match:
-            out.add(match.group(1).lower())
+        match = re.match(r"\s*[-*]?\s*((?:`?[\w.-]+`?\s*[/,]\s*)*`?[\w.-]+`?)\s*:\s*\S", line)
+        if match:  # «gleam / wisp, mist: книги нет» — все имена (опыт 3, 13.12)
+            out.update(name.strip(" `").lower() for name in re.split(r"[/,]", match.group(1)))
     return out
 
 
