@@ -4,7 +4,7 @@ id: http-api
 применяется: deps=pypi:fastapi,pypi:flask,pypi:litestar,pypi:djangorestframework,npm:express,npm:fastify,npm:hono,npm:@nestjs/core,npm:koa,cargo:axum,cargo:actix-web; code=(?m)^@app\.get\("/|(?m)^@app\.post\("/|(?m)^@router\.get\("/|(?m)^@router\.post\("/|http\.HandleFunc\(|ListenAndServe\(
 покрывает: pypi:fastapi, pypi:uvicorn, pypi:httpx2, pypi:flask, npm:express, npm:fastify, npm:hono, cargo:axum
 проверено: 2026-12-12
-статус: проверено в прогоне 2026-12-13 (HTTP API на Python, SQLite, Docker, CI)
+статус: проверено в прогоне 2026-12-13 (HTTP API на Python, SQLite, Docker, CI) — docs/runs/craft/2026-12-13-A.md
 источники: https://github.com/OWASP/API-Security/blob/master/editions/2023/en/0x11-t10.md https://github.com/OWASP/CheatSheetSeries/blob/master/cheatsheets/REST_Security_Cheat_Sheet.md https://github.com/OWASP/CheatSheetSeries/blob/master/cheatsheets/Authorization_Cheat_Sheet.md
 проверки: ! grep -rInE "allow_origins *= *\[ *['\"]\*['\"]|origin: *['\"]\*['\"]" --exclude-dir=.git --exclude-dir=node_modules --exclude-dir=.venv --exclude-dir=route .
 ---

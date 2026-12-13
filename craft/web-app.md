@@ -4,7 +4,7 @@ id: web-app
 применяется: deps=npm:next,npm:nuxt,npm:@sveltejs/kit,npm:@remix-run/node,npm:react-router,pypi:django,npm:@angular/core,npm:vite; code=dangerouslySetInnerHTML|v-html=|mark_safe\(|autoescape off
 покрывает: npm:next, npm:nuxt, npm:@sveltejs/kit, pypi:django
 проверено: 2026-12-12
-статус: проверено в прогоне 2026-12-13 (веб-приложение TS/React/Tailwind, только клиентская часть SPA)
+статус: проверено в прогоне 2026-12-13 (веб-приложение TS/React/Tailwind, только клиентская часть SPA) — docs/runs/craft/2026-12-13-B.md
 источники: https://github.com/OWASP/CheatSheetSeries/blob/master/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.md https://github.com/OWASP/CheatSheetSeries/blob/master/cheatsheets/Content_Security_Policy_Cheat_Sheet.md https://github.com/OWASP/CheatSheetSeries/blob/master/cheatsheets/Session_Management_Cheat_Sheet.md https://github.com/OWASP/CheatSheetSeries/blob/master/cheatsheets/Authorization_Cheat_Sheet.md
 проверки: ! grep -rInE "@csrf_exempt|csrf *: *false|WTF_CSRF_ENABLED *= *False" --exclude-dir=.git --exclude-dir=node_modules --exclude-dir=.venv --exclude-dir=route .
 ---

@@ -4,7 +4,7 @@ id: sqlite
 применяется: deps=npm:better-sqlite3,npm:sqlite3,pypi:aiosqlite,pypi:sqlite-utils,cargo:rusqlite; code=import sqlite3|from sqlite3 import|node:sqlite|bun:sqlite
 покрывает: npm:better-sqlite3, npm:sqlite3, pypi:aiosqlite, pypi:sqlite-utils, cargo:rusqlite
 проверено: 2026-12-13
-статус: проверено в прогоне 2026-12-13 (HTTP API на Python, SQLite, Docker, CI)
+статус: проверено в прогоне 2026-12-13 (HTTP API на Python, SQLite, Docker, CI) — docs/runs/craft/2026-12-13-A.md
 источники: https://sqlite.org/foreignkeys.html https://sqlite.org/wal.html https://sqlite.org/pragma.html https://sqlite.org/stricttables.html https://sqlite.org/lang_vacuum.html https://nodejs.org/api/sqlite.html https://raw.githubusercontent.com/python/cpython/main/Doc/library/sqlite3.rst https://raw.githubusercontent.com/WiseLibs/better-sqlite3/master/docs/api.md
 проверки: ! git ls-files 2>/dev/null | grep -E '\.(db|sqlite|sqlite3)(-wal|-shm|-journal)?$' || ! grep -rnE '(^|[^[:alnum:]_])(f["'\'']{1,3}|`)[[:space:]]*(SELECT|INSERT|UPDATE|DELETE) [^`"'\'']*\{' --include=*.py --include=*.js --include=*.ts --exclude-dir=node_modules --exclude-dir=.venv --exclude-dir=.git . || grep -rqiE 'foreign_keys|node:sqlite' --include=*.py --include=*.js --include=*.ts --include=*.rs --include=*.sql --exclude-dir=node_modules --exclude-dir=.venv --exclude-dir=.git .
 ---

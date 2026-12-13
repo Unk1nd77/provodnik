@@ -4,7 +4,7 @@ id: react
 применяется: ext=.jsx,.tsx; deps=npm:react,npm:react-dom; code=from ['"]react['"]
 покрывает: npm:react, npm:react-dom, npm:eslint-plugin-react-hooks, npm:babel-plugin-react-compiler, npm:@testing-library/react, npm:@testing-library/user-event
 проверено: 2026-12-13
-статус: проверено в прогоне 2026-12-13 (веб-приложение TS/React/Tailwind)
+статус: проверено в прогоне 2026-12-13 (веб-приложение TS/React/Tailwind) — docs/runs/craft/2026-12-13-B.md
 источники: https://react.dev/learn/creating-a-react-app https://react.dev/learn/build-a-react-app-from-scratch https://react.dev/learn/you-might-not-need-an-effect https://react.dev/learn/rendering-lists https://react.dev/learn/react-compiler/introduction https://react.dev/learn/react-compiler/installation https://react.dev/reference/eslint-plugin-react-hooks https://react.dev/reference/react/useActionState https://react.dev/blog/2025/02/14/sunsetting-create-react-app
 проверки: npx --no-install eslint . || grep -qE "eslint-plugin-react-hooks|eslint-config-next" package.json
 ---

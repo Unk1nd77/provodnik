@@ -4,7 +4,7 @@ id: tailwind
 применяется: files=tailwind.config.js,tailwind.config.ts,tailwind.config.cjs,tailwind.config.mjs; deps=npm:tailwindcss,npm:@tailwindcss/vite,npm:@tailwindcss/postcss,npm:@tailwindcss/cli; code=@import ["']tailwindcss["']
 покрывает: npm:tailwindcss, npm:@tailwindcss/vite, npm:@tailwindcss/postcss, npm:@tailwindcss/cli, npm:prettier-plugin-tailwindcss
 проверено: 2026-12-13
-статус: проверено в прогоне 2026-12-13 (веб-приложение TS/React/Tailwind)
+статус: проверено в прогоне 2026-12-13 (веб-приложение TS/React/Tailwind) — docs/runs/craft/2026-12-13-B.md
 источники: https://tailwindcss.com/docs/upgrade-guide https://tailwindcss.com/docs/detecting-classes-in-source-files https://tailwindcss.com/docs/theme https://tailwindcss.com/docs/styling-with-utility-classes https://tailwindcss.com/docs/dark-mode https://tailwindcss.com/docs/functions-and-directives https://tailwindcss.com/docs/compatibility https://raw.githubusercontent.com/tailwindlabs/prettier-plugin-tailwindcss/main/README.md
 проверки: ! grep -rInE "^\s*@tailwind\s+(base|components|utilities)" --include=*.css --include=*.vue --include=*.svelte --exclude-dir=node_modules --exclude-dir=.git . || ! grep -rInE "[\"'\` ](bg|text|border|ring|fill|stroke|from|via|to|shadow|outline|decoration)-\\$\{" --include=*.js --include=*.jsx --include=*.ts --include=*.tsx --include=*.vue --include=*.svelte --exclude-dir=node_modules --exclude-dir=.git --exclude-dir=dist . || test -z "$(ls tailwind.config.* 2>/dev/null)" -o -n "$(grep -rlE '^\s*@config ' --include=*.css --exclude-dir=node_modules . 2>/dev/null)"
 ---
