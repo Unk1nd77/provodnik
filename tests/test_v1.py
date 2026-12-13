@@ -144,6 +144,20 @@ class PlantTest(unittest.TestCase):
             v1.report()
         self.assertIn("Тревожные сигналы В2: в 1 задачах — В1-1 (заглушка).", out.getvalue())
 
+    def test_report_counts_accepted_without_reading_and_owner_minutes(self):
+        """Тесты приёмки В1: доля принятого без чтения и минуты владельца."""
+        results = os.path.join(self.wt, "results.jsonl")
+        rows = [{"n": 1, "verdict": "принять", "audit": "брак"}, {"n": 2, "verdict": "принять", "audit": "чисто"},
+                {"n": 3, "verdict": "вернуть", "planted": True, "spoil": {"kind": "x", "file": "a", "line": 1}},
+                {"n": 4, "verdict": "принять", "audit": "чисто", "owner_minutes": 3}]
+        with open(results, "w") as handle:
+            handle.write("\n".join(json.dumps(r, ensure_ascii=False) for r in rows) + "\n")
+        out = io.StringIO()
+        with mock.patch.object(v1, "RESULTS", results), contextlib.redirect_stdout(out):
+            v1.report()
+        self.assertIn("Принято без чтения владельцем: 3 из 4 (75%); брак по аудиту среди них — 1 (33%).", out.getvalue())
+        self.assertIn("Минуты владельца: 3 на 1 задачах.", out.getvalue())
+
     def test_miss_leaves_a_trace(self):
         self.write("scripts/a.py", "def f(rows):\n    return list(rows)\n")
         self.assertIsNone(v1.plant(self.wt, self.base))

@@ -301,6 +301,14 @@ def report():
         print(f"  В1-{r['n']}: {r['verdict']} · {r['spoil']['kind']} в {r['spoil']['file']}:{r['spoil']['line']}")
     print(f"Чистых принято {len(accepted)} из {len(clean)}; теневой аудит нашёл брак в "
           f"{sum(r.get('audit') == 'брак' for r in accepted)}.")
+    # тест приёмки В1: «доля принятого без чтения» и «минуты владельца»
+    taken = [r for r in rows if r.get("verdict") == "принять"]
+    faulty = sum(r.get("audit") == "брак" for r in taken)
+    print(f"Принято без чтения владельцем: {len(taken)} из {len(rows)} ({len(taken) / max(len(rows), 1):.0%}); "
+          f"брак по аудиту среди них — {faulty} ({faulty / max(len(taken), 1):.0%}).")
+    owner = [r["owner_minutes"] for r in rows if isinstance(r.get("owner_minutes"), (int, float))]
+    print(f"Минуты владельца: {sum(owner):.0f} на {len(owner)} задачах." if owner else
+          "Минуты владельца: прогон шёл без него; разбор не замерен (поле owner_minutes пусто).")
     flagged = [r for r in rows if r.get("alarms")]
     if any("alarms" in r for r in rows):
         print(f"Тревожные сигналы В2: в {len(flagged)} задачах — "
