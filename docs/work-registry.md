@@ -88,7 +88,7 @@ kubeconform (`craft/kubernetes.md`), swift build/test (`craft/swift.md`). Пра
 | Репозиторий | Состояние | Ждёт владельца |
 |---|---|---|
 | Unk1nd77/burmalda | PR #16 (npm audit), #17 (README), #18 (браузерные тесты) с 05.12, у всех красная проверка; CI на main красный с 05.12 | решить: чинить CI main первым или закрыть PR |
-| Unk1nd77/minecraftrustbuild (`~/Downloads/minecraftrustbuild`) | main впереди origin на 8 коммитов, 3 файла не сохранены; сессия «Мод Horizon на Rust» жива, простаивает | push по слову; кто владеет несохранённым — спросить сессию |
+| Unk1nd77/minecraftrustbuild (`~/Downloads/minecraftrustbuild`) | main впереди origin на 8 коммитов. Не сохранены: `mods/agent-npc/native-probe/`, `route/decisions/005-…` — сессии native-probe (local_dc89c125), коммитит она после проверки шага 4.1 в игре; `route/reviews/` — отчёт ревью сессии «Мод Horizon на Rust», в нём почта владельца, репозиторий публичный — не коммитится намеренно | push 8 коммитов; проверить шаг 4.1 в игре; убрать почту из отчёта ревью или держать его вне репозитория |
 | wyddy7/videogen (`~/Downloads/videogen`, `~/Downloads/videogen-topic-data`) | чужой репозиторий, два клона-двойника на разных ветках; движения в Unk1nd77 нет | какой клон живой |
 | Unk1nd77/sticker-wall (`~/Downloads/StickerWall`) | чисто, последний коммит 05.12 | — |
 
