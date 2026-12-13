@@ -409,6 +409,21 @@ class GateGapTests(Hooks):
                                  "allow")
 
 
+class GateSignedRoleTests(Hooks):
+    """Опыт 3 (13.12): разведчик и ревьюер звались через Agent, мимо подписи."""
+    hook = GATE
+
+    def test_signed_roles_go_through_sign_py(self):
+        for role in ("provodnik:scout", "provodnik:code-reviewer", "auditor"):
+            with self.subTest(role):
+                decision, reason = self.run_hook(GATE, "Agent", {"subagent_type": role, "prompt": "x"})
+                self.assertEqual((decision, "sign.py run" in reason), ("deny", True), reason[:200])
+
+    def test_other_agents_pass(self):
+        self.assertEqual(self.decide("Agent", {"subagent_type": "provodnik:planner", "prompt": "x"}), "allow")
+        self.assertEqual(self.decide("Task", {"subagent_type": "Explore", "prompt": "x"}), "allow")
+
+
 class GateRouteFirstTests(Hooks):
     """Опыт 13.12 (Gleam, Zig): ROUTE.md писали вместе с кодом или после — ворота молчали."""
     hook = GATE

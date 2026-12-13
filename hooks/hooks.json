@@ -30,7 +30,7 @@
     ],
     "PreToolUse": [
       {
-        "matcher": "Write|Edit|MultiEdit|Bash",
+        "matcher": "Write|Edit|MultiEdit|Bash|Agent|Task",
         "hooks": [
           {
             "type": "command",

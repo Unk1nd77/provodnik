@@ -231,6 +231,20 @@ def route_first(path, event):
     sys.exit(0)
 
 
+SIGNED_ROLES = ("scout", "code-reviewer", "security-reviewer", "auditor", "critic")  # как sign.ROLES
+
+
+def signed_role(data, cwd):
+    """Разведчик и проверяющие в проекте — только через sign.py: ответ Agent не подписан и не засчитывается (опыт 3)."""
+    role = (data.get("subagent_type") or "").split(":")[-1]
+    project = find_project(cwd)
+    if role not in SIGNED_ROLES or not project:
+        return
+    deny(f"{role} в проекте зовётся только через sign.py: python3 {os.path.join(ROOT, 'scripts', 'sign.py')} run "
+         f"{project} {role} --task <файл или текст>" + ("" if role == "scout" else " --step <шаг>")
+         + ". Ответ агента без подписи не годится ни как карточка, ни как проверка шага.")
+
+
 def main():
     event = json.loads(sys.stdin.read(), strict=False)  # strict=False: сырые управляющие символы в строках не роняют хук
     tool, data = event.get("tool_name"), event.get("tool_input") or {}
@@ -240,6 +254,9 @@ def main():
     import manifests  # noqa: E402
 
     new_deps, new_part, project = [], "", None
+    if tool in ("Agent", "Task"):
+        signed_role(data, cwd)
+        return
     if tool == "Bash":
         command = data.get("command") or ""
         written = written_by_command(command, cwd)
