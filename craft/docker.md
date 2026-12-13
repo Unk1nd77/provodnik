@@ -3,9 +3,9 @@ id: docker
 вид: основа
 применяется: files=Dockerfile,Dockerfile.*,*.Dockerfile,.dockerignore,compose.yaml,compose.yml,docker-compose.yml,docker-compose.yaml,Containerfile; code=(?ms)^FROM\s+\S+.*^RUN\s|(?ms)^FROM\s+\S+.*^CMD\s|(?ms)^FROM\s+\S+.*^ENTRYPOINT\s
 покрывает:
-проверено: 2026-12-12
+проверено: 2026-12-13
 статус: черновик — в прогоне не проверено
-источники: https://raw.githubusercontent.com/docker/docs/main/content/manuals/build/building/best-practices.md https://raw.githubusercontent.com/docker/docs/main/content/manuals/build/building/secrets.md https://raw.githubusercontent.com/docker/docs/main/content/reference/compose-file/version-and-name.md https://raw.githubusercontent.com/docker/docs/main/content/manuals/compose/intro/compose-application-model.md https://raw.githubusercontent.com/moby/buildkit/master/frontend/dockerfile/docs/reference.md
+источники: https://docs.docker.com/build/building/best-practices/ https://docs.docker.com/build/building/secrets/ https://docs.docker.com/reference/dockerfile/ https://docs.docker.com/reference/compose-file/version-and-name/ https://docs.docker.com/compose/intro/compose-application-model/ https://docs.docker.com/reference/compose-file/services/ https://docs.docker.com/reference/cli/docker/compose/config/
 проверки: ! grep -rInE "^FROM[[:space:]]+(--platform=[^[:space:]]+[[:space:]]+)?[^[:space:]]+:latest([[:space:]@]|$)" --include=Dockerfile --include=Dockerfile.* --include=*.Dockerfile --exclude-dir=node_modules --exclude-dir=.git . || test -z "$(grep -rLiE '^USER[[:space:]]+[^[:space:]]' --include=Dockerfile --include=Dockerfile.* --include=*.Dockerfile --exclude=*.dockerignore --exclude-dir=node_modules --exclude-dir=.git .)" || test ! -f Dockerfile -o -f .dockerignore || if command -v docker >/dev/null && test -n "$(ls compose.yaml compose.yml docker-compose.yaml docker-compose.yml 2>/dev/null)"; then docker compose config -q; fi
 ---
 # Основа: образ Docker и compose
@@ -42,11 +42,11 @@ HEALTHCHECK --interval=30s --timeout=3s CMD ["node", "dist/healthcheck.js"]
 CMD ["node", "dist/server.js"]
 ```
 
-- Один контейнер — одна задача: приложение, база, кэш — разные сервисы compose.
+- Один контейнер — одна задача: приложение, база, кэш — разные сервисы.
 - `apt-get update && apt-get install -y --no-install-recommends …` — в одном `RUN`, в конце `rm -rf /var/lib/apt/lists/*`. Труба в `RUN` — с `set -o pipefail &&`.
-- `ADD` — только для загрузки по URL с `--checksum=sha256:…`, иначе `COPY`.
+- `ADD` — для загрузки по URL (с `--checksum=sha256:…`) или распаковки архива; иначе `COPY`.
 - Секрет сборки: `RUN --mount=type=secret,id=npmrc,target=/root/.npmrc npm ci` + `docker build --secret id=npmrc,src=$HOME/.npmrc .` — в слоях не остаётся.
-- `HEALTHCHECK` — командой, которая есть в образе (в distroless нет `curl`); в compose — `healthcheck:` и `condition: service_healthy`.
+- `HEALTHCHECK` — командой, которая есть в образе (в distroless нет `curl`); в compose — `healthcheck:` + `condition: service_healthy`.
 
 ```yaml
 # compose.yaml
@@ -70,18 +70,16 @@ volumes: {db-data: {}}
 - Секреты в `ARG`, `ENV`, `COPY .env`, открытым текстом в `compose.yaml`; `.env` в гите.
 - Root без строки в `route/craft-deviations.md`; `sudo` в образе (нужен — `gosu`).
 - Shell-форма `CMD npm start`: процесс не PID 1, `docker stop` ждёт и убивает.
-- Компиляторы, `git`, dev-зависимости в финальной стадии.
 
 ## Частые ошибки
 
 - `COPY . .` до установки зависимостей — кэш сбрасывается при каждой правке.
-- Нет `.dockerignore` — в образ уходят `.git`, `node_modules`, `.env`.
 - `USER` есть, а файлы от root — приложение не пишет в свою папку: `COPY --chown`.
-- Порт базы опубликован наружу — публикуй только нужное, на `127.0.0.1`. Внутри контейнера слушать `0.0.0.0`.
+- Порт базы опубликован наружу — публикуй только нужное, на `127.0.0.1`; в контейнере слушать `0.0.0.0`.
 
 ## Готово, когда
 
-- `docker build .` проходит, в финальном образе нет инструментов сборки, `docker run --rm <образ> id -u` ≠ 0;
+- `docker build .` проходит, в финальном образе нет компиляторов, `git` и dev-зависимостей, `docker run --rm <образ> id -u` ≠ 0;
 - `docker compose up` поднимает всё, сервисы `healthy`;
 - данные переживают `docker compose down` (без `-v`);
 - проверки из заголовка проходят.

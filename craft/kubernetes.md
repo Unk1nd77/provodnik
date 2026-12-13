@@ -3,16 +3,16 @@ id: kubernetes
 вид: основа
 применяется: files=kustomization.yaml,kustomization.yml,Chart.yaml; code=(?m)^kind: Deployment|(?m)^kind: StatefulSet|(?m)^kind: DaemonSet|(?m)^kind: CronJob|(?m)^apiVersion: apps/v1
 покрывает:
-проверено: 2026-12-12
+проверено: 2026-12-13
 статус: черновик — в прогоне не проверено
-источники: https://raw.githubusercontent.com/kubernetes/website/main/content/en/docs/concepts/configuration/manage-resources-containers.md https://raw.githubusercontent.com/kubernetes/website/main/content/en/docs/concepts/workloads/pods/probes.md https://raw.githubusercontent.com/kubernetes/website/main/content/en/docs/concepts/security/pod-security-standards.md https://raw.githubusercontent.com/kubernetes/website/main/content/en/docs/concepts/security/secrets-good-practices.md https://raw.githubusercontent.com/kubernetes/website/main/content/en/docs/concepts/overview/working-with-objects/common-labels.md
+источники: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/ https://kubernetes.io/docs/concepts/workloads/pods/probes/ https://kubernetes.io/docs/concepts/security/pod-security-standards/ https://kubernetes.io/docs/concepts/security/secrets-good-practices/ https://kubernetes.io/docs/concepts/overview/working-with-objects/common-labels/ https://kubernetes.io/docs/tasks/run-application/configure-pdb/ https://kubernetes.io/docs/concepts/workloads/controllers/deployment/
 проверки: ! grep -rInE "^[[:space:]-]*image:[[:space:]]*[\"']?[^\"'[:space:]]+:latest([\"'[:space:]@]|$)" --include=*.y*ml --exclude-dir=node_modules --exclude-dir=.git . || ! grep -rInE "^[[:space:]]*(privileged|allowPrivilegeEscalation|hostNetwork|hostPID|hostIPC):[[:space:]]*true" --include=*.y*ml --exclude-dir=node_modules --exclude-dir=.git . || ! grep -rlE "^kind:[[:space:]]*Secret[[:space:]]*$" --include=*.y*ml --exclude-dir=templates --exclude-dir=node_modules --exclude-dir=.git .
 ---
 # Основа: манифесты Kubernetes (kustomize, Helm)
 
 ## Коротко
 
-- У каждого контейнера — `resources.requests` (cpu, memory) и `limits.memory` (сверх лимита памяти — OOM-убийство).
+- У каждого контейнера — `resources.requests` (cpu, memory) и `limits.memory` (превысил — ядро может убить: `OOMKilled`).
 - Пробы: `readinessProbe` — когда давать трафик, `livenessProbe` — только на настоящий тупик, `startupProbe` — для медленного старта.
 - `securityContext` (профиль Restricted): `runAsNonRoot: true`, `allowPrivilegeEscalation: false`, `capabilities.drop: ["ALL"]`, `seccompProfile.type: RuntimeDefault`; плюс `readOnlyRootFilesystem: true`.
 - Образ — по точному тегу или digest, не `:latest` и не без тега.
@@ -27,7 +27,7 @@ deploy/
   base/        kustomization.yaml, deployment.yaml, service.yaml, configmap.yaml, pdb.yaml
   overlays/    dev/, prod/ — kustomization.yaml с патчами (реплики, ресурсы, образ)
 ```
-Helm (`Chart.yaml`, `values.yaml`, `templates/`) — если нужен пакет для чужих установок; своё приложение — проще kustomize. Одно из двух.
+Helm (`Chart.yaml`, `values.yaml`, `templates/`) — для пакета чужим установкам; своё приложение — проще kustomize. Одно из двух.
 
 ```yaml
 spec:
@@ -59,7 +59,7 @@ spec:
 ```
 
 - По SIGTERM: не принимать новое, доделать текущее, выйти до `terminationGracePeriodSeconds`. Процесс — PID 1 в exec-форме (см. `docker`).
-- Состояние (база, очередь) — StatefulSet с PVC или управляемый сервис, не Deployment.
+- Состояние (база, очередь) — StatefulSet с PVC или управляемый сервис.
 
 ## Запрещено
 
@@ -70,16 +70,15 @@ spec:
 
 ## Частые ошибки
 
-- Liveness проверяет базу и другие сервисы — сбой зависимости перезапускает все поды, под нагрузкой — каскадом.
+- Liveness проверяет базу и соседние сервисы, а не тупик самого процесса — перезапуски под нагрузкой, каскадный сбой.
 - Нет `startupProbe` у медленного старта — liveness убивает под до готовности.
-- `readOnlyRootFilesystem` без `emptyDir` для `/tmp` — падение при записи.
-- Маленький `limits.cpu` — троттлинг и рост задержек.
+- `readOnlyRootFilesystem` без `emptyDir` для `/tmp` — сбой записи.
+- Маленький `limits.cpu` — троттлинг, рост задержек.
 - PDB с `minAvailable`, равным числу реплик, — узел не дренируется.
-- Метка `version` в `selector` (он неизменяем) — следующий релиз не применится.
+- Метка `version` в `selector` Deployment (он неизменяем) — релиз не применится.
 
 ## Готово, когда
 
-- `kubectl kustomize deploy/overlays/prod` или `helm lint` и `helm template` проходят без ошибок;
-- у каждого контейнера есть ресурсы, пробы и `securityContext` из «Коротко»;
+- `kubectl kustomize deploy/overlays/prod` или `helm lint` + `helm template` без ошибок;
 - проверки из заголовка проходят;
-- на тестовом кластере rollout завершается, `kubectl delete pod` проходит без ошибок у клиентов.
+- на тестовом кластере rollout завершается, `kubectl delete pod` не даёт ошибок клиентам.

@@ -1,12 +1,12 @@
 ---
 id: github-actions
 вид: основа
-применяется: files=action.yml,action.yaml,dependabot.yml,actions.lock; code=(?m)^\s*runs-on:|(?m)^\s*-?\s*uses:\s*[\w.-]+/[\w./-]+@
+применяется: files=action.yml,action.yaml,.github/workflows/*.yml,.github/workflows/*.yaml,.github/dependabot.yml; code=(?m)^\s*runs-on:|(?m)^\s*-?\s*uses:\s*[\w.-]+/[\w./-]+@
 покрывает:
-проверено: 2026-12-12
+проверено: 2026-12-13
 статус: черновик — в прогоне не проверено
-источники: https://raw.githubusercontent.com/github/docs/main/content/actions/reference/security/secure-use.md https://raw.githubusercontent.com/github/docs/main/content/actions/tutorials/authenticate-with-github_token.md https://raw.githubusercontent.com/github/docs/main/content/actions/concepts/security/openid-connect.md https://raw.githubusercontent.com/github/docs/main/content/actions/concepts/security/workflow-dependency-lockfiles.md https://raw.githubusercontent.com/github/docs/main/content/actions/reference/workflows-and-actions/workflow-syntax.md https://raw.githubusercontent.com/rhysd/actionlint/main/README.md https://raw.githubusercontent.com/actions/checkout/main/README.md
-проверки: test -z "$(grep -L '^permissions:' .github/workflows/*.y*ml 2>/dev/null)" || test -f .github/workflows/actions.lock -o -z "$(grep -rhoE "uses:[[:space:]]*[\"']?[A-Za-z0-9_.-]+/[^@[:space:]\"']+@[^[:space:]\"'#]+" .github 2>/dev/null | grep -vE '@[0-9a-f]{40}$' | grep -vE "uses:[[:space:]]*[\"']?(actions|github)/")" || ! grep -rnE '\$\{\{[^}]*github\.(head_ref|event\.(issue|pull_request|comment|review|review_comment|discussion|discussion_comment|pages|commits|head_commit)[^}]*\.(title|body|message|name|email|ref|label))' .github/workflows 2>/dev/null | grep -vE '^[^:]+:[0-9]+:[[:space:]]*(-[[:space:]]*)?(if|[A-Za-qs-z_][A-Za-z0-9_-]*|r|r[A-Za-tv-z0-9_-][A-Za-z0-9_-]*|ru|ru[A-Za-mo-z0-9_-][A-Za-z0-9_-]*|run[A-Za-z0-9_-]+):' || if command -v actionlint >/dev/null && test -d .github/workflows; then actionlint; fi
+источники: https://docs.github.com/en/actions/reference/security/secure-use https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax https://docs.github.com/en/actions/tutorials/authenticate-with-github_token https://docs.github.com/en/actions/concepts/security/openid-connect https://docs.github.com/en/code-security/dependabot/working-with-dependabot/keeping-your-actions-up-to-date-with-dependabot https://raw.githubusercontent.com/rhysd/actionlint/main/README.md https://raw.githubusercontent.com/actions/checkout/main/README.md
+проверки: test -z "$(grep -L '^permissions:' .github/workflows/*.y*ml 2>/dev/null)" || test -z "$(grep -rhoE "uses:[[:space:]]*[\"']?[A-Za-z0-9_.-]+/[^@[:space:]\"']+@[^[:space:]\"'#]+" .github 2>/dev/null | grep -vE '@[0-9a-f]{40}$' | grep -vE "uses:[[:space:]]*[\"']?(actions|github)/")" || ! grep -rnE '\$\{\{[^}]*github\.(head_ref|event\.(issue|pull_request|comment|review|review_comment|discussion|discussion_comment|pages|commits|head_commit)[^}]*\.(title|body|message|name|email|ref|label))' .github/workflows 2>/dev/null | grep -vE '^[^:]+:[0-9]+:[[:space:]]*(-[[:space:]]*)?(if|[A-Za-qs-z_][A-Za-z0-9_-]*|r|r[A-Za-tv-z0-9_-][A-Za-z0-9_-]*|ru|ru[A-Za-mo-z0-9_-][A-Za-z0-9_-]*|run[A-Za-z0-9_-]+):' || if command -v actionlint >/dev/null && test -d .github/workflows; then actionlint; fi
 ---
 # Основа: рабочие процессы GitHub Actions
 
@@ -58,7 +58,6 @@ updates:
 
 - Деплой — отдельная задача с `environment: production` (ревьюеры, свои секреты) и `permissions: {id-token: write, contents: read}` для OIDC.
 - Повторяющиеся шаги — составной action (`.github/actions/<имя>/action.yml`) или переиспользуемый workflow (`on: workflow_call`); его вызов (`jobs.<id>.uses`) — тоже по SHA.
-- Если включён lockfile (`.github/workflows/actions.lock`, генерирует `gh actions-lock`) — он заменяет ручное закрепление по SHA; руками не править.
 
 ## Запрещено
 
