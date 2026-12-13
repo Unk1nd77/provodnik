@@ -5,6 +5,7 @@ import io
 import json
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -23,6 +24,84 @@ def row(ident="jwt-python", **extra):
             "sources": ["https://a.example/1", "https://b.example/2"]}
     base.update(extra)
     return base
+
+
+def git(repo, *args):
+    return subprocess.run(["git", "-C", repo, *args], capture_output=True, text=True)
+
+
+def ref_problems(repo, solved):
+    """Ссылки эталона решений в git-папке repo: (ошибки, коммиты, которых нет в неполной истории).
+    None — repo не внутри git (в worktree .git — файл, это тоже git). Проверяются все ссылки:
+    недостающий коммит в неполном клоне не останавливает проверку остальных."""
+    if git(repo, "rev-parse", "--is-inside-work-tree").stdout.strip() != "true":
+        return None
+    shallow = git(repo, "rev-parse", "--is-shallow-repository").stdout.strip() == "true"
+    errors, missing = [], []
+    for item in solved:
+        for ref in item["refs"]:
+            if ref.startswith("commit:"):
+                if git(repo, "cat-file", "-e", ref[7:] + "^{commit}").returncode != 0:
+                    (missing if shallow else errors).append(f"{item['id']}: {ref}")
+            elif ref.startswith("run:") and not os.path.exists(os.path.join(repo, ref[4:])):
+                errors.append(f"{item['id']}: {ref}")
+    return errors, missing
+
+
+class RefProblemsTest(unittest.TestCase):
+    """ref_problems: неполный клон проверяет все ссылки, worktree считается git-папкой."""
+    GIT = ["git", "-c", "core.hooksPath=/dev/null", "-c", "user.name=t", "-c", "user.email=t@t",
+           "-c", "commit.gpgsign=false"]
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.full = os.path.join(os.path.realpath(self.tmp.name), "full")
+        os.makedirs(self.full)
+        self.run_git(self.full, "init", "-q", "-b", "main")
+        self.old = self.commit("a.txt", "один")
+        self.new = self.commit("b.txt", "два")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def run_git(self, repo, *args):
+        return subprocess.run(self.GIT + ["-C", repo, *args], check=True, capture_output=True,
+                              text=True).stdout.strip()
+
+    def commit(self, name, text):
+        with open(os.path.join(self.full, name), "w") as handle:
+            handle.write(text)
+        self.run_git(self.full, "add", name)
+        self.run_git(self.full, "commit", "-q", "-m", name)
+        return self.run_git(self.full, "rev-parse", "HEAD")
+
+    def solved(self):
+        return [{"id": "старый", "refs": ["commit:" + self.old[:7]]},
+                {"id": "новый", "refs": ["commit:" + self.new[:7], "run:b.txt"]},
+                {"id": "битый", "refs": ["run:нет-такого.txt"]}]
+
+    def test_shallow_clone_checks_every_ref_and_lists_missing(self):
+        shallow = os.path.join(os.path.dirname(self.full), "shallow")
+        subprocess.run(["git", "clone", "-q", "--depth", "1", "file://" + self.full, shallow], check=True,
+                       capture_output=True)
+        errors, missing = ref_problems(shallow, self.solved())
+        self.assertEqual(missing, ["старый: commit:" + self.old[:7]])
+        self.assertEqual(errors, ["битый: run:нет-такого.txt"], "ссылка после недостающего коммита проверена")
+
+    def test_full_history_missing_commit_is_an_error(self):
+        solved = self.solved()[:2] + [{"id": "чужой", "refs": ["commit:0123456"]}]
+        self.assertEqual(ref_problems(self.full, solved), (["чужой: commit:0123456"], []))
+
+    def test_worktree_is_checked_not_skipped(self):
+        tree = os.path.join(os.path.dirname(self.full), "tree")
+        self.run_git(self.full, "worktree", "add", "-q", tree)
+        self.assertTrue(os.path.isfile(os.path.join(tree, ".git")), "в worktree .git — файл")
+        self.assertEqual(ref_problems(tree, self.solved()), (["битый: run:нет-такого.txt"], []))
+
+    def test_not_a_repository(self):
+        plain = os.path.join(os.path.dirname(self.full), "plain")
+        os.makedirs(plain)
+        self.assertIsNone(ref_problems(plain, self.solved()))
 
 
 class EtalonTest(unittest.TestCase):
@@ -339,23 +418,15 @@ class RealEtalonTest(unittest.TestCase):
 
     def test_real_solution_refs_exist_in_git(self):
         """Ссылка commit:<хеш> в эталоне решений ведёт на настоящий коммит, run:<путь> — на файл."""
-        import subprocess
         solved = etalon.load(os.path.join(REPO, "etalon", "solutions.json"))
-        if not os.path.isdir(os.path.join(REPO, ".git")):
+        checked = ref_problems(REPO, solved)
+        if checked is None:
             self.skipTest("нет git-истории")
-        shallow = subprocess.run(["git", "-C", REPO, "rev-parse", "--is-shallow-repository"],
-                                 capture_output=True, text=True).stdout.strip() == "true"
-        for item in solved:
-            for ref in item["refs"]:
-                if ref.startswith("commit:"):
-                    found = subprocess.run(["git", "-C", REPO, "cat-file", "-e", ref[7:] + "^{commit}"],
-                                           capture_output=True)
-                    if found.returncode != 0 and shallow:
-                        self.skipTest(f"{item['id']}: коммита {ref} нет в неполной истории клона "
-                                      "(shallow); проверка идёт только на полной")
-                    self.assertEqual(found.returncode, 0, f"{item['id']}: нет коммита {ref}")
-                elif ref.startswith("run:"):
-                    self.assertTrue(os.path.exists(os.path.join(REPO, ref[4:])), f"{item['id']}: нет {ref}")
+        errors, missing = checked
+        self.assertEqual(errors, [])
+        if missing:
+            self.skipTest("неполная история клона (shallow), не видны: " + ", ".join(missing)
+                          + "; остальные ссылки проверены")
 
     def test_put_of_existing_row_keeps_real_data(self):
         rows = etalon.load()
