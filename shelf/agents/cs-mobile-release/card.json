@@ -1,0 +1,18 @@
+{
+  "name": "cs-mobile-release",
+  "kind": "agent",
+  "layer": "shelf",
+  "role": "Выпускающий мобильных приложений",
+  "stages": [
+    "выкладка"
+  ],
+  "does": "Агент-выпускающий: запускает проверки скилла mobile-release, решает по выкату и докладывает; сам ничего не загружает в стор.",
+  "hire_when": "Перед отправкой мобильной сборки в стор, после отказа стора, во время поэтапного выката.",
+  "not_when": "Нет мобильного приложения. Без скилла mobile-release не работает — нанимать вместе.",
+  "needs": "Нанятый скилл mobile-release, папки ios/ и android/, для выката — числа сбоев обоих релизов.",
+  "returns": "Вердикт по платформам, блокеры, задачи в консоли стора, решение: расширять, держать или остановить.",
+  "status": "эталон",
+  "source": "engineering/mobile-release/agents/cs-mobile-release.md (github.com/alirezarezvani/claude-skills, коммит 40b19f35dbeb989f87fae219f700cbc7af635a61), MIT",
+  "path": "shelf/agents/cs-mobile-release/agent.md",
+  "catalog": "alirezarezvani/cs-mobile-release"
+}

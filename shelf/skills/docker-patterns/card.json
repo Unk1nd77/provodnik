@@ -13,5 +13,6 @@
   "returns": "Что учесть в Dockerfile и compose.",
   "status": "кандидат",
   "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
-  "path": "shelf/skills/docker-patterns/SKILL.md"
+  "path": "shelf/skills/docker-patterns/SKILL.md",
+  "catalog": "affaan-m/docker-patterns"
 }

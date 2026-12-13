@@ -1,0 +1,19 @@
+{
+  "name": "differential-review",
+  "kind": "skill",
+  "layer": "shelf",
+  "role": "Ревьюер безопасности изменений",
+  "stages": [
+    "безопасность",
+    "ревью"
+  ],
+  "does": "Разбирает диф с прицелом на безопасность: риск по файлам, история git удалённого кода, радиус поражения по числу вызовов, покрытие тестами, сценарии атаки, отчёт файлом.",
+  "hire_when": "Изменение трогает вход, права, криптографию, деньги, внешние вызовы; нужно понять, не вернул ли PR старую уязвимость.",
+  "not_when": "Новый код без базы для сравнения, только документация или форматирование; общая защита кода — эталон security-and-hardening.",
+  "needs": "Диф, PR или коммит и история git.",
+  "returns": "Отчёт в markdown: находки с уровнем, строками, коммитами и сценарием атаки, честные границы покрытия.",
+  "status": "запасной",
+  "source": "plugins/differential-review/skills/differential-review/SKILL.md (github.com/trailofbits/skills, коммит c8b882174a4a67ef0ff56ea9eb1f02fd62e764e5), CC-BY-SA-4.0",
+  "path": "shelf/skills/differential-review/SKILL.md",
+  "catalog": "trailofbits/differential-review"
+}

@@ -1,0 +1,19 @@
+{
+  "name": "agentic-actions-auditor",
+  "kind": "skill",
+  "layer": "shelf",
+  "role": "Аудитор CI с AI-агентами",
+  "stages": [
+    "безопасность",
+    "выкладка"
+  ],
+  "does": "Статически проверяет workflow GitHub Actions, где запускаются Claude Code Action, Gemini CLI, Codex: может ли чужой ввод из PR, issue или комментария дойти до промпта агента, опасные песочницы и списки пользователей.",
+  "hire_when": "В репозитории есть workflow с AI-агентом или его добавляют.",
+  "not_when": "Workflow без AI-агентов (тогда github-actions-hardening по ссылке); не GitHub CI.",
+  "needs": "Папка .github/workflows или owner/repo (тогда читает через gh api).",
+  "returns": "Отчёт: находки по векторам A–I с уровнем, путём данных и исправлением.",
+  "status": "запасной",
+  "source": "plugins/agentic-actions-auditor/skills/agentic-actions-auditor/SKILL.md (github.com/trailofbits/skills, коммит c8b882174a4a67ef0ff56ea9eb1f02fd62e764e5), CC-BY-SA-4.0",
+  "path": "shelf/skills/agentic-actions-auditor/SKILL.md",
+  "catalog": "trailofbits/agentic-actions-auditor"
+}

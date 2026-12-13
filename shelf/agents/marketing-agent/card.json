@@ -13,5 +13,6 @@
   "returns": "Позиционирование, тексты, календарь публикаций.",
   "status": "кандидат",
   "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
-  "path": "shelf/agents/marketing-agent/agent.md"
+  "path": "shelf/agents/marketing-agent/agent.md",
+  "catalog": "affaan-m/marketing-agent"
 }

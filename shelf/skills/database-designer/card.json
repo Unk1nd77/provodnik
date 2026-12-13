@@ -1,0 +1,19 @@
+{
+  "name": "database-designer",
+  "kind": "skill",
+  "layer": "shelf",
+  "role": "Проектировщик базы данных",
+  "stages": [
+    "устройство",
+    "код"
+  ],
+  "does": "Проектирует схему (таблицы, связи, ограничения, нормализация), выбирает СУБД, подбирает индексы под реальные запросы и планирует миграции без простоя с откатом.",
+  "hire_when": "Новые таблицы или изменение схемы, выбор между SQL/NoSQL, медленные запросы и индексы, план миграции данных.",
+  "not_when": "Тонкая настройка конкретной СУБД в эксплуатации (VACUUM, репликация); ORM-специфика миграций — тут лучше affaan-m/database-migrations.",
+  "needs": "Требования к данным или текущая DDL, горячие запросы, СУБД и инструмент миграций проекта.",
+  "returns": "Схему/DDL с ограничениями и ERD (Mermaid), список индексов с обоснованием, скрипты миграций up/down по схеме expand-contract.",
+  "status": "эталон",
+  "source": "engineering/skills/database-designer/SKILL.md (github.com/alirezarezvani/claude-skills, коммит 40b19f35dbeb989f87fae219f700cbc7af635a61), MIT",
+  "path": "shelf/skills/database-designer/SKILL.md",
+  "catalog": "alirezarezvani/database-designer"
+}

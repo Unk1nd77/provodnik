@@ -8,10 +8,11 @@
   ],
   "does": "Цвета, шрифты, отступы и компоненты как единый набор.",
   "hire_when": "Больше трёх экранов и нужна единообразность.",
-  "not_when": "Один-два экрана.",
+  "not_when": "Один-два экрана. Эталон темы «вид» — frontend-design (Anthropic): этот тонкий и опирается на browser MCP и несуществующие команды.",
   "needs": "Направление дизайна.",
   "returns": "Набор значений и компонентов.",
-  "status": "кандидат",
+  "status": "устарел",
   "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
-  "path": "shelf/skills/design-system/SKILL.md"
+  "path": "shelf/skills/design-system/SKILL.md",
+  "catalog": "affaan-m/design-system"
 }

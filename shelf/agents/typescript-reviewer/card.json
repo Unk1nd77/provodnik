@@ -13,5 +13,6 @@
   "returns": "Находки с уровнем и исправлением.",
   "status": "кандидат",
   "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
-  "path": "shelf/agents/typescript-reviewer/agent.md"
+  "path": "shelf/agents/typescript-reviewer/agent.md",
+  "catalog": "affaan-m/typescript-reviewer"
 }

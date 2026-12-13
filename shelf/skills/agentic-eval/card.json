@@ -1,0 +1,19 @@
+{
+  "name": "agentic-eval",
+  "kind": "skill",
+  "layer": "shelf",
+  "role": "Оценщик ответов LLM",
+  "stages": [
+    "код",
+    "проверка-руками"
+  ],
+  "does": "Даёт образцы оценки и доработки ответов LLM: самокритика, генератор-оценщик, LLM-судья, рубрика с весами.",
+  "hire_when": "В проекте вызовы LLM, и качество ответа надо мерить и улучшать циклом, а не на глаз.",
+  "not_when": "Нужен справочник API конкретного провайдера (тогда claude-api по ссылке) или MCP-сервер (mcp-builder по ссылке).",
+  "needs": "Задача для модели и критерии хорошего ответа.",
+  "returns": "Схема цикла оценки: критерии, порог, предел итераций, разбор отказов.",
+  "status": "эталон",
+  "source": "skills/agentic-eval/SKILL.md (github.com/github/awesome-copilot, коммит 661f6a79af554bc8dde726805b757a35b3a6224a), MIT",
+  "path": "shelf/skills/agentic-eval/SKILL.md",
+  "catalog": "github/agentic-eval"
+}

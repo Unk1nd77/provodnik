@@ -8,10 +8,11 @@
   ],
   "does": "Приёмы выкладки: проверки, откат, здоровье сервиса.",
   "hire_when": "Шаг «Выкладка» и подготовка к нему.",
-  "not_when": "Аренда сервера и оплата — это действие пользователя.",
+  "not_when": "Аренда сервера и оплата — это действие пользователя. Эталон темы «выкладка» — shipping-and-launch (с observability-and-instrumentation); этот — справочник шаблонов развёртывания.",
   "needs": "Куда выкладываем, из чего.",
   "returns": "Порядок выкладки и отката.",
-  "status": "кандидат",
+  "status": "запасной",
   "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
-  "path": "shelf/skills/deployment-patterns/SKILL.md"
+  "path": "shelf/skills/deployment-patterns/SKILL.md",
+  "catalog": "affaan-m/deployment-patterns"
 }

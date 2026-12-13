@@ -1,0 +1,19 @@
+{
+  "name": "mobile-release",
+  "kind": "skill",
+  "layer": "shelf",
+  "role": "Выпускающий мобильных приложений",
+  "stages": [
+    "выкладка",
+    "проверка-руками"
+  ],
+  "does": "Перед отправкой в App Store и Google Play проверяет проект тремя скриптами без сети: манифест приватности и строки назначения iOS, целевой API и экспорт компонентов Android, решение о расширении поэтапного выката по числу сбоев.",
+  "hire_when": "Готовится выпуск iOS, Android, Flutter или React Native в стор, стор отклонил сборку, идёт поэтапный выкат.",
+  "not_when": "Веб-приложение; код интерфейса мобильного (тогда vercel-react-native-skills). Таблицы правил сторов датированы 17.11.2026 — после смены правил сверить со ссылками в references.",
+  "needs": "Папки ios/ и android/ проекта; для выката — CSV с числом пользователей и сбоев у прошлого и нового релиза.",
+  "returns": "Вердикт по каждой платформе, блокеры с файлом и строкой, задачи в консоли стора, решение по выкату с числами.",
+  "status": "эталон",
+  "source": "engineering/skills/mobile-release/SKILL.md (github.com/alirezarezvani/claude-skills, коммит 40b19f35dbeb989f87fae219f700cbc7af635a61), MIT",
+  "path": "shelf/skills/mobile-release/SKILL.md",
+  "catalog": "alirezarezvani/mobile-release"
+}

@@ -1,0 +1,18 @@
+{
+  "name": "incremental-implementation",
+  "kind": "skill",
+  "layer": "shelf",
+  "role": "Пошаговый исполнитель",
+  "stages": [
+    "код"
+  ],
+  "does": "Ведёт реализацию тонкими вертикальными срезами: каждый срез тестируется, проверяется и коммитится, проект всё время собирается.",
+  "hire_when": "Изменение затрагивает больше одного файла, берётся очередная задача из плана, хочется написать много кода разом",
+  "not_when": "Правка в одной функции, где объём и так минимален",
+  "needs": "Задача или план с разбивкой; команды тестов и сборки проекта",
+  "returns": "Серия маленьких рабочих коммитов и список замеченного, но не тронутого вне задачи",
+  "status": "эталон",
+  "source": "skills/incremental-implementation/SKILL.md (github.com/addyosmani/agent-skills, коммит 57d90c8b288b6d87787e6451f24af6e095ef4488), MIT",
+  "path": "shelf/skills/incremental-implementation/SKILL.md",
+  "catalog": "addyosmani/incremental-implementation"
+}

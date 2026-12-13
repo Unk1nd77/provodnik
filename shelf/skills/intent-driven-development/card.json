@@ -8,10 +8,11 @@
   ],
   "does": "Превращает расплывчатую задачу в проверяемые критерии приёмки.",
   "hire_when": "Фаза границ первой версии; рискованная переделка.",
-  "not_when": "Мелкая правка с очевидным результатом.",
+  "not_when": "Мелкая правка с очевидным результатом. Эталон темы «требования» — spec-driven-development: короче; этот брать, когда приёмочные критерии надо выводить из рисков.",
   "needs": "Главный сценарий, риски.",
   "returns": "Критерии приёмки с проверками.",
-  "status": "проверен в прогонах 1 и 2",
+  "status": "запасной (был: проверен в прогонах 1 и 2)",
   "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
-  "path": "shelf/skills/intent-driven-development/SKILL.md"
+  "path": "shelf/skills/intent-driven-development/SKILL.md",
+  "catalog": "affaan-m/intent-driven-development"
 }

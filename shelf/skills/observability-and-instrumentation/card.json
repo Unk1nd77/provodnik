@@ -1,0 +1,19 @@
+{
+  "name": "observability-and-instrumentation",
+  "kind": "skill",
+  "layer": "shelf",
+  "role": "Инженер наблюдаемости",
+  "stages": [
+    "выкладка",
+    "код"
+  ],
+  "does": "Встраивает в код структурные логи, метрики, трассы и оповещения, отвечающие на заранее названные вопросы дежурного.",
+  "hire_when": "Новая служба, эндпоинт, фоновая задача или внешняя интеграция; авария, которую не смогли объяснить по имеющимся данным; настройка алертов.",
+  "not_when": "Отладка сбоя прямо сейчас; профилирование медленного кода; чек-лист дня запуска (это выпускающий).",
+  "needs": "Фича/служба и 2–4 вопроса, на которые должна отвечать телеметрия; текущий стек логов/метрик.",
+  "returns": "Инструментированный код (события, метрики, спаны с correlation id), правила алертов с ранбуками, проверку, что телеметрия реально работает.",
+  "status": "эталон",
+  "source": "skills/observability-and-instrumentation/SKILL.md (github.com/addyosmani/agent-skills, коммит 57d90c8b288b6d87787e6451f24af6e095ef4488), MIT",
+  "path": "shelf/skills/observability-and-instrumentation/SKILL.md",
+  "catalog": "addyosmani/observability-and-instrumentation"
+}

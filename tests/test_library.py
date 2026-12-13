@@ -1,7 +1,9 @@
 """Каталог library.py: какие файлы библиотек считаются скиллами, агентами и инструкциями, как читается
 заголовок, как склеиваются копии и как агент находит нужное. Сеть не нужна."""
+import json
 import os
 import sys
+import tempfile
 import unittest
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -155,6 +157,42 @@ class Find(unittest.TestCase):
         cards = [make("a/b", "curated", "s/1/SKILL.md", "8", "manim-video", "Manim explainers"),
                  make("a/c", "curated", "s/2/SKILL.md", "7", "nim-lang", "Nim language")]
         self.assertEqual([c["name"] for c in library.find(cards, "nim")], ["nim-lang"])
+
+
+class Mark(unittest.TestCase):
+    def cards(self):
+        return [make("a/x", "curated", "s/1/SKILL.md", "1", "tdd"),
+                make("b/y", "curated", "s/2/SKILL.md", "2", "review"),
+                make("c/z", "curated", "s/3/SKILL.md", "3", "other")]
+
+    def test_etalon_wins_over_shelf_and_rest_is_unchecked(self):
+        cards = self.cards()
+        missing = library.mark(cards, {"a/tdd"}, {"a/tdd", "b/review"})
+        self.assertEqual(missing, [])
+        self.assertEqual([c["status"] for c in cards], ["эталон", "на складе", "не проверен"])
+
+    def test_unknown_ids_are_reported(self):
+        self.assertEqual(library.mark(self.cards(), {"a/tdd", "nope/x"}, {"gone/y"}), ["gone/y", "nope/x"])
+
+    def test_remark_resets_old_status(self):
+        cards = self.cards()
+        library.mark(cards, {"a/tdd"}, set())
+        library.mark(cards, set(), set())
+        self.assertEqual({c["status"] for c in cards}, {"не проверен"})
+
+    def test_marks_reads_topics_agents_and_shelf_cards(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            etalons = os.path.join(tmp, "etalon-skills.json")
+            with open(etalons, "w") as handle:
+                json.dump({"topics": {"ревью": {"etalon": "a/tdd", "agent": {"id": "b/review"}},
+                                      "план": {"etalon": "a/tdd", "agent": None, "also": ["d/pair"]}}}, handle)
+            for name, card in (("one", {"catalog": "c/other"}), ("two", {"name": "без каталога"})):
+                os.makedirs(os.path.join(tmp, "shelf", "skills", name))
+                with open(os.path.join(tmp, "shelf", "skills", name, "card.json"), "w") as handle:
+                    json.dump(card, handle)
+            etalon_ids, shelf_ids = library.marks(etalons, os.path.join(tmp, "shelf"))
+        self.assertEqual(etalon_ids, {"a/tdd", "b/review", "d/pair"})
+        self.assertEqual(shelf_ids, {"c/other"})
 
 
 if __name__ == "__main__":

@@ -1,5 +1,5 @@
 {
-  "built": "2026-12-12",
+  "built": "2026-12-13",
   "items": [
     {
       "name": "architect",
@@ -221,6 +221,35 @@
       "cost": "средне"
     },
     {
+      "name": "accessibility-auditor",
+      "kind": "agent",
+      "layer": "shelf",
+      "role": "Аудитор доступности",
+      "stages": [
+        "вид",
+        "ревью"
+      ],
+      "does": "Проверяет интерфейс на соответствие WCAG 2.2 AA: клавиатура, скринридер, контраст, формы, структура, типовые ошибки AI-кода.",
+      "hire_when": "Перед выкладкой пользовательского интерфейса, при жалобах на доступность, при ревью UI, сгенерированного моделью.",
+      "not_when": "Нет пользовательского интерфейса (CLI, библиотека, бэкенд); нужна сборка новых компонентов, а не аудит.",
+      "needs": "Код компонентов/страниц, по возможности запущенная страница и отчёты axe/pa11y.",
+      "returns": "Отчёт: сводка по серьёзности, таблица pass/fail по критериям, находки с SC, местом file:line, способом воспроизведения и конкретным исправлением.",
+      "status": "эталон",
+      "source": "agents/accessibility-auditor.md (github.com/addyosmani/agent-skills, коммит 57d90c8b288b6d87787e6451f24af6e095ef4488), MIT",
+      "path": "shelf/agents/accessibility-auditor/agent.md",
+      "catalog": "addyosmani/accessibility-auditor",
+      "tools": [
+        "Read",
+        "Grep",
+        "Glob",
+        "Bash"
+      ],
+      "internet": false,
+      "writes": false,
+      "model": "наследует",
+      "cost": "как у главного агента"
+    },
+    {
       "name": "build-error-resolver",
       "kind": "agent",
       "layer": "shelf",
@@ -236,6 +265,7 @@
       "status": "кандидат",
       "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
       "path": "shelf/agents/build-error-resolver/agent.md",
+      "catalog": "affaan-m/build-error-resolver",
       "tools": [
         "Read",
         "Write",
@@ -248,6 +278,35 @@
       "writes": true,
       "model": "sonnet",
       "cost": "средне"
+    },
+    {
+      "name": "cs-mobile-release",
+      "kind": "agent",
+      "layer": "shelf",
+      "role": "Выпускающий мобильных приложений",
+      "stages": [
+        "выкладка"
+      ],
+      "does": "Агент-выпускающий: запускает проверки скилла mobile-release, решает по выкату и докладывает; сам ничего не загружает в стор.",
+      "hire_when": "Перед отправкой мобильной сборки в стор, после отказа стора, во время поэтапного выката.",
+      "not_when": "Нет мобильного приложения. Без скилла mobile-release не работает — нанимать вместе.",
+      "needs": "Нанятый скилл mobile-release, папки ios/ и android/, для выката — числа сбоев обоих релизов.",
+      "returns": "Вердикт по платформам, блокеры, задачи в консоли стора, решение: расширять, держать или остановить.",
+      "status": "эталон",
+      "source": "engineering/mobile-release/agents/cs-mobile-release.md (github.com/alirezarezvani/claude-skills, коммит 40b19f35dbeb989f87fae219f700cbc7af635a61), MIT",
+      "path": "shelf/agents/cs-mobile-release/agent.md",
+      "catalog": "alirezarezvani/cs-mobile-release",
+      "tools": [
+        "Read",
+        "Grep",
+        "Glob",
+        "Bash",
+        "Edit"
+      ],
+      "internet": false,
+      "writes": true,
+      "model": "inherit",
+      "cost": "как у главного агента"
     },
     {
       "name": "marketing-agent",
@@ -265,6 +324,7 @@
       "status": "кандидат",
       "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
       "path": "shelf/agents/marketing-agent/agent.md",
+      "catalog": "affaan-m/marketing-agent",
       "tools": [
         "Read",
         "Grep",
@@ -293,6 +353,7 @@
       "status": "кандидат",
       "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
       "path": "shelf/agents/performance-optimizer/agent.md",
+      "catalog": "affaan-m/performance-optimizer",
       "tools": [
         "Read",
         "Write",
@@ -322,6 +383,7 @@
       "status": "кандидат",
       "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
       "path": "shelf/agents/python-reviewer/agent.md",
+      "catalog": "affaan-m/python-reviewer",
       "tools": [
         "Read",
         "Grep",
@@ -332,6 +394,34 @@
       "writes": false,
       "model": "sonnet",
       "cost": "средне"
+    },
+    {
+      "name": "quality-reviewer",
+      "kind": "agent",
+      "layer": "shelf",
+      "role": "Ревьюер-агент",
+      "stages": [
+        "ревью"
+      ],
+      "does": "Независимо, в свежем контексте, проверяет изменение по пяти осям и возвращает структурированный отчёт.",
+      "hire_when": "Нужен взгляд со стороны на готовое изменение перед слиянием",
+      "not_when": "Изменение ещё не доделано; нужен аудит безопасности или тестовой стратегии (для этого отдельные агенты)",
+      "needs": "Диапазон коммитов или дифф и описание задачи",
+      "returns": "Review Summary: вердикт, Critical/Required/Optional/Nits с file:line, что сделано хорошо, история проверки",
+      "status": "эталон",
+      "source": "agents/code-reviewer.md (github.com/addyosmani/agent-skills, коммит 57d90c8b288b6d87787e6451f24af6e095ef4488), MIT",
+      "path": "shelf/agents/quality-reviewer/agent.md",
+      "catalog": "addyosmani/code-reviewer",
+      "tools": [
+        "Read",
+        "Grep",
+        "Glob",
+        "Bash"
+      ],
+      "internet": false,
+      "writes": false,
+      "model": "наследует",
+      "cost": "как у главного агента"
     },
     {
       "name": "rust-reviewer",
@@ -349,6 +439,7 @@
       "status": "кандидат",
       "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
       "path": "shelf/agents/rust-reviewer/agent.md",
+      "catalog": "affaan-m/rust-reviewer",
       "tools": [
         "Read",
         "Grep",
@@ -356,6 +447,92 @@
         "Bash"
       ],
       "internet": false,
+      "writes": false,
+      "model": "sonnet",
+      "cost": "средне"
+    },
+    {
+      "name": "search-specialist",
+      "kind": "agent",
+      "layer": "shelf",
+      "role": "Исследователь в вебе",
+      "stages": [
+        "исследование"
+      ],
+      "does": "Ищет и сверяет информацию по нескольким источникам в интернете и сводит её в краткий отчёт с цитатами.",
+      "hire_when": "Нужен свежий факт, сравнение, обзор рынка/технологии или проверка утверждения по внешним источникам",
+      "not_when": "Ответ уже есть в коде или документации проекта; нет доступа в сеть",
+      "needs": "Чёткий вопрос исследования и, если есть, предпочтительные/запрещённые источники",
+      "returns": "Запросы, находки со ссылками, оценка надёжности источников, противоречия и пробелы",
+      "status": "эталон",
+      "source": "plugins/content-marketing/agents/search-specialist.md (github.com/wshobson/agents, коммит 36715e2bc3094d584612ec4cf91d290bfb526ac8), MIT",
+      "path": "shelf/agents/search-specialist/agent.md",
+      "catalog": "wshobson/search-specialist",
+      "tools": [
+        "Read",
+        "WebSearch",
+        "WebFetch"
+      ],
+      "internet": true,
+      "writes": false,
+      "model": "haiku",
+      "cost": "дёшево"
+    },
+    {
+      "name": "security-auditor",
+      "kind": "agent",
+      "layer": "shelf",
+      "role": "Аудитор безопасности",
+      "stages": [
+        "безопасность",
+        "ревью"
+      ],
+      "does": "Проверяет изменение или компонент на эксплуатируемые уязвимости по OWASP Top 10 (и LLM Top 10) и выдаёт отчёт с серьёзностью и исправлениями.",
+      "hire_when": "Перед выкладкой, после изменений в auth/вводе/API/платежах/зависимостях, по запросу «проверь безопасность».",
+      "not_when": "Нужно написать защищённый код с нуля (это скилл) или общее код-ревью без фокуса на безопасности.",
+      "needs": "Дифф, файлы или компонент для проверки; контекст: кто пользователи, где данные.",
+      "returns": "Отчёт: сводка по серьёзности, находки с файлом:строкой, воздействием, PoC для Critical/High и конкретным исправлением; отмеченные хорошие практики.",
+      "status": "эталон",
+      "source": "agents/security-auditor.md (github.com/addyosmani/agent-skills, коммит 57d90c8b288b6d87787e6451f24af6e095ef4488), MIT",
+      "path": "shelf/agents/security-auditor/agent.md",
+      "catalog": "addyosmani/security-auditor",
+      "tools": [
+        "Read",
+        "Grep",
+        "Glob",
+        "Bash"
+      ],
+      "internet": false,
+      "writes": false,
+      "model": "наследует",
+      "cost": "как у главного агента"
+    },
+    {
+      "name": "seo-specialist",
+      "kind": "agent",
+      "layer": "shelf",
+      "role": "SEO-аудитор (агент)",
+      "stages": [
+        "продвижение",
+        "ревью"
+      ],
+      "does": "Проводит SEO-аудит сайта только на чтение и выдаёт находки по важности с точными исправлениями.",
+      "hire_when": "Нужна независимая проверка сайта перед запуском или после переделки",
+      "not_when": "Нет веб-страниц; нужен текст, а не аудит",
+      "needs": "Репозиторий сайта или адреса страниц",
+      "returns": "Отчёт [ВАЖНОСТЬ] / место / проблема / исправление",
+      "status": "эталон",
+      "source": "agents/seo-specialist.md (github.com/affaan-m/ECC, коммит 4adeee6732a12d1540f49a4d50a38ce8c97f9a53), MIT",
+      "path": "shelf/agents/seo-specialist/agent.md",
+      "catalog": "affaan-m/seo-specialist",
+      "tools": [
+        "Read",
+        "Grep",
+        "Glob",
+        "WebSearch",
+        "WebFetch"
+      ],
+      "internet": true,
       "writes": false,
       "model": "sonnet",
       "cost": "средне"
@@ -376,6 +553,7 @@
       "status": "кандидат",
       "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
       "path": "shelf/agents/silent-failure-hunter/agent.md",
+      "catalog": "affaan-m/silent-failure-hunter",
       "tools": [
         "Read",
         "Grep",
@@ -386,6 +564,37 @@
       "writes": false,
       "model": "sonnet",
       "cost": "средне"
+    },
+    {
+      "name": "test-engineer",
+      "kind": "agent",
+      "layer": "shelf",
+      "role": "Тест-инженер (агент)",
+      "stages": [
+        "проверка-руками",
+        "ревью"
+      ],
+      "does": "Анализирует код и существующие тесты, проектирует набор тестов на нужном уровне и находит пробелы в покрытии.",
+      "hire_when": "Нужна тестовая стратегия, разбор покрытия, оценка качества тестов или тест на конкретный баг",
+      "not_when": "Тривиальная правка без поведения",
+      "needs": "Код и существующие тесты",
+      "returns": "Отчёт о покрытии с приоритизированным списком тестов или готовые тесты",
+      "status": "эталон",
+      "source": "agents/test-engineer.md (github.com/addyosmani/agent-skills, коммит 57d90c8b288b6d87787e6451f24af6e095ef4488), MIT",
+      "path": "shelf/agents/test-engineer/agent.md",
+      "catalog": "addyosmani/test-engineer",
+      "tools": [
+        "Read",
+        "Grep",
+        "Glob",
+        "Bash",
+        "Write",
+        "Edit"
+      ],
+      "internet": false,
+      "writes": true,
+      "model": "наследует",
+      "cost": "как у главного агента"
     },
     {
       "name": "typescript-reviewer",
@@ -403,6 +612,7 @@
       "status": "кандидат",
       "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
       "path": "shelf/agents/typescript-reviewer/agent.md",
+      "catalog": "affaan-m/typescript-reviewer",
       "tools": [
         "Read",
         "Grep",
@@ -415,6 +625,93 @@
       "cost": "средне"
     },
     {
+      "name": "web-performance-auditor",
+      "kind": "agent",
+      "layer": "shelf",
+      "role": "Аудитор скорости веба",
+      "stages": [
+        "ревью",
+        "проверка-руками"
+      ],
+      "does": "Находит узкие места загрузки и отрисовки, оценивает влияние на Core Web Vitals и предлагает конкретные исправления.",
+      "hire_when": "Страница медленная, упали показатели Lighthouse/CWV, перед выкладкой тяжёлой фичи.",
+      "not_when": "Бэкенд-производительность без браузера; нет ни кода фронтенда, ни измерений и нужны точные цифры.",
+      "needs": "Исходники фронтенда; по желанию отчёт Lighthouse/PSI JSON, трасса DevTools или доступ к Chrome DevTools MCP.",
+      "returns": "Отчёт: таблица метрик (или «не измерено»), находки по приоритету с местом в коде и исправлением.",
+      "status": "эталон",
+      "source": "agents/web-performance-auditor.md (github.com/addyosmani/agent-skills, коммит 57d90c8b288b6d87787e6451f24af6e095ef4488), MIT",
+      "path": "shelf/agents/web-performance-auditor/agent.md",
+      "catalog": "addyosmani/web-performance-auditor",
+      "tools": [
+        "Read",
+        "Grep",
+        "Glob",
+        "Bash"
+      ],
+      "internet": false,
+      "writes": false,
+      "model": "наследует",
+      "cost": "как у главного агента"
+    },
+    {
+      "name": "agentic-actions-auditor",
+      "kind": "skill",
+      "layer": "shelf",
+      "role": "Аудитор CI с AI-агентами",
+      "stages": [
+        "безопасность",
+        "выкладка"
+      ],
+      "does": "Статически проверяет workflow GitHub Actions, где запускаются Claude Code Action, Gemini CLI, Codex: может ли чужой ввод из PR, issue или комментария дойти до промпта агента, опасные песочницы и списки пользователей.",
+      "hire_when": "В репозитории есть workflow с AI-агентом или его добавляют.",
+      "not_when": "Workflow без AI-агентов (тогда github-actions-hardening по ссылке); не GitHub CI.",
+      "needs": "Папка .github/workflows или owner/repo (тогда читает через gh api).",
+      "returns": "Отчёт: находки по векторам A–I с уровнем, путём данных и исправлением.",
+      "status": "запасной",
+      "source": "plugins/agentic-actions-auditor/skills/agentic-actions-auditor/SKILL.md (github.com/trailofbits/skills, коммит c8b882174a4a67ef0ff56ea9eb1f02fd62e764e5), CC-BY-SA-4.0",
+      "path": "shelf/skills/agentic-actions-auditor/SKILL.md",
+      "catalog": "trailofbits/agentic-actions-auditor"
+    },
+    {
+      "name": "agentic-eval",
+      "kind": "skill",
+      "layer": "shelf",
+      "role": "Оценщик ответов LLM",
+      "stages": [
+        "код",
+        "проверка-руками"
+      ],
+      "does": "Даёт образцы оценки и доработки ответов LLM: самокритика, генератор-оценщик, LLM-судья, рубрика с весами.",
+      "hire_when": "В проекте вызовы LLM, и качество ответа надо мерить и улучшать циклом, а не на глаз.",
+      "not_when": "Нужен справочник API конкретного провайдера (тогда claude-api по ссылке) или MCP-сервер (mcp-builder по ссылке).",
+      "needs": "Задача для модели и критерии хорошего ответа.",
+      "returns": "Схема цикла оценки: критерии, порог, предел итераций, разбор отказов.",
+      "status": "эталон",
+      "source": "skills/agentic-eval/SKILL.md (github.com/github/awesome-copilot, коммит 661f6a79af554bc8dde726805b757a35b3a6224a), MIT",
+      "path": "shelf/skills/agentic-eval/SKILL.md",
+      "catalog": "github/agentic-eval"
+    },
+    {
+      "name": "api-and-interface-design",
+      "kind": "skill",
+      "layer": "shelf",
+      "role": "Проектировщик интерфейсов",
+      "stages": [
+        "устройство",
+        "код",
+        "ревью"
+      ],
+      "does": "Проектирует стабильные, трудные для неправильного использования API и границы модулей: контракт, ошибки, валидация, совместимость, пагинация, идемпотентность.",
+      "hire_when": "Новые эндпоинты REST/GraphQL, контракт между фронтом и бэком или модулями, изменение публичного интерфейса, операции с повтором (платежи, очереди).",
+      "not_when": "Внутренние функции без внешних потребителей; чистая реализация по уже утверждённому контракту.",
+      "needs": "Сценарии использования и потребители интерфейса, существующие соглашения API проекта.",
+      "returns": "Контракт (типы входа/выхода, коды и формат ошибок, пагинация, правила версионирования/идемпотентности) и чек-лист проверки дизайна.",
+      "status": "эталон",
+      "source": "skills/api-and-interface-design/SKILL.md (github.com/addyosmani/agent-skills, коммит 57d90c8b288b6d87787e6451f24af6e095ef4488), MIT",
+      "path": "shelf/skills/api-and-interface-design/SKILL.md",
+      "catalog": "addyosmani/api-and-interface-design"
+    },
+    {
       "name": "architecture-decision-records",
       "kind": "skill",
       "layer": "shelf",
@@ -424,12 +721,31 @@
       ],
       "does": "Оформляет решение коротким документом: контекст, выбор, альтернативы, последствия.",
       "hire_when": "Выбрана технология или устройство, которое дорого менять.",
-      "not_when": "Мелкое обратимое решение.",
+      "not_when": "Мелкое обратимое решение. Для ADR и документации эталон — documentation-and-adrs, для устройства системы — architecture-designer.",
       "needs": "Решение и альтернативы.",
       "returns": "Файлы в docs/adr/.",
-      "status": "проверен в прогоне 2",
+      "status": "запасной (был: проверен в прогоне 2)",
       "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
-      "path": "shelf/skills/architecture-decision-records/SKILL.md"
+      "path": "shelf/skills/architecture-decision-records/SKILL.md",
+      "catalog": "affaan-m/architecture-decision-records"
+    },
+    {
+      "name": "architecture-designer",
+      "kind": "skill",
+      "layer": "shelf",
+      "role": "Архитектор",
+      "stages": [
+        "устройство"
+      ],
+      "does": "Проектирует устройство системы: из требований выбирает шаблоны, рисует схему, записывает ключевые решения с компромиссами в виде ADR.",
+      "hire_when": "Новая система или крупная часть, выбор между подходами/технологиями (монолит или сервисы, какая БД), разбор существующего устройства перед большой переделкой",
+      "not_when": "Мелкая фича внутри уже сложившегося устройства; дизайн одной функции/класса; только схема БД",
+      "needs": "Одобренные требования (спецификация), ограничения (бюджет, нагрузка, команда, хостинг), текущий код если есть",
+      "returns": "Сводку требований, схему Mermaid, ADR по ключевым решениям, рекомендации по технологиям, риски и меры",
+      "status": "эталон",
+      "source": "plugin/skills/architecture-designer/SKILL.md (github.com/Jeffallan/claude-skills, коммит 06f89ecb6b66044e720cc2d8c082546ee1c1e038), MIT",
+      "path": "shelf/skills/architecture-designer/SKILL.md",
+      "catalog": "jeffallan/architecture-designer"
     },
     {
       "name": "browser-qa",
@@ -441,12 +757,32 @@
       ],
       "does": "Порядок прохода сайта в браузере: сценарии, ширины, ошибки.",
       "hire_when": "Перед итогом у сайта или веб-приложения (закон 5).",
-      "not_when": "Нет интерфейса.",
+      "not_when": "Нет интерфейса. Эталон темы «проверка-руками» — verification-before-completion, браузер локально — webapp-testing; этот привязан к claude-in-chrome/browserbase и проверке на staging.",
       "needs": "Адрес и главный сценарий.",
       "returns": "Что пройдено, что сломано.",
-      "status": "кандидат",
+      "status": "устарел",
       "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
-      "path": "shelf/skills/browser-qa/SKILL.md"
+      "path": "shelf/skills/browser-qa/SKILL.md",
+      "catalog": "affaan-m/browser-qa"
+    },
+    {
+      "name": "ci-cd-and-automation",
+      "kind": "skill",
+      "layer": "shelf",
+      "role": "Настройщик CI",
+      "stages": [
+        "выкладка",
+        "проверка-руками"
+      ],
+      "does": "Настраивает конвейер CI/CD с обязательными воротами качества, секретами, защитой веток и откатом, и возвращает падения CI в цикл исправления.",
+      "hire_when": "В проекте нет CI, добавляются или меняются проверки, CI медленный или падает, нужно автоматизировать выкладку/превью.",
+      "not_when": "Разовый локальный прогон тестов; чек-лист самого запуска в прод (это выпускающий); аудит безопасности workflow (это хардening-скилл).",
+      "needs": "Стек и команды проекта (lint/test/build), платформа CI, куда выкладываем, какие секреты есть.",
+      "returns": "Файлы workflow с воротами качества, настройки защиты веток и зависимых обновлений, план отката, рекомендации по ускорению.",
+      "status": "эталон",
+      "source": "skills/ci-cd-and-automation/SKILL.md (github.com/addyosmani/agent-skills, коммит 57d90c8b288b6d87787e6451f24af6e095ef4488), MIT",
+      "path": "shelf/skills/ci-cd-and-automation/SKILL.md",
+      "catalog": "addyosmani/ci-cd-and-automation"
     },
     {
       "name": "click-path-audit",
@@ -463,7 +799,64 @@
       "returns": "Список кнопок и что с ними не так.",
       "status": "кандидат",
       "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
-      "path": "shelf/skills/click-path-audit/SKILL.md"
+      "path": "shelf/skills/click-path-audit/SKILL.md",
+      "catalog": "affaan-m/click-path-audit"
+    },
+    {
+      "name": "code-review-and-quality",
+      "kind": "skill",
+      "layer": "shelf",
+      "role": "Ревьюер кода (процесс)",
+      "stages": [
+        "ревью"
+      ],
+      "does": "Проводит ревью изменения по пяти осям с метками серьёзности и проверяет, как автор доказал работоспособность.",
+      "hire_when": "Перед слиянием любого изменения, после фичи или багфикса, при приёме кода от другого агента или человека",
+      "not_when": "Нужен только поиск уязвимостей (для этого аудит безопасности) или только упрощение кода",
+      "needs": "Дифф или PR, задача или спецификация, возможность запустить тесты на нужном коммите",
+      "returns": "Список находок с метками Critical/Required/Optional/Nit/FYI и вердикт",
+      "status": "эталон",
+      "source": "skills/code-review-and-quality/SKILL.md (github.com/addyosmani/agent-skills, коммит 57d90c8b288b6d87787e6451f24af6e095ef4488), MIT",
+      "path": "shelf/skills/code-review-and-quality/SKILL.md",
+      "catalog": "addyosmani/code-review-and-quality"
+    },
+    {
+      "name": "code-simplification",
+      "kind": "skill",
+      "layer": "shelf",
+      "role": "Упроститель кода",
+      "stages": [
+        "код",
+        "ревью"
+      ],
+      "does": "Упрощает работающий код ради ясности, не меняя поведения: по одному шагу, с прогоном тестов после каждого.",
+      "hire_when": "Фича работает, но код тяжело читать: глубокая вложенность, длинные функции, дубли, мёртвый код; после ревью с замечаниями о сложности",
+      "not_when": "Код уже чист; код ещё не понят; модуль скоро перепишут; горячий путь, где «проще» значит медленнее",
+      "needs": "Работающий код с тестами и соглашения проекта (CLAUDE.md)",
+      "returns": "Серию маленьких упрощений с зелёными тестами и чистым диффом",
+      "status": "эталон",
+      "source": "skills/code-simplification/SKILL.md (github.com/addyosmani/agent-skills, коммит 57d90c8b288b6d87787e6451f24af6e095ef4488), MIT",
+      "path": "shelf/skills/code-simplification/SKILL.md",
+      "catalog": "addyosmani/code-simplification"
+    },
+    {
+      "name": "database-designer",
+      "kind": "skill",
+      "layer": "shelf",
+      "role": "Проектировщик базы данных",
+      "stages": [
+        "устройство",
+        "код"
+      ],
+      "does": "Проектирует схему (таблицы, связи, ограничения, нормализация), выбирает СУБД, подбирает индексы под реальные запросы и планирует миграции без простоя с откатом.",
+      "hire_when": "Новые таблицы или изменение схемы, выбор между SQL/NoSQL, медленные запросы и индексы, план миграции данных.",
+      "not_when": "Тонкая настройка конкретной СУБД в эксплуатации (VACUUM, репликация); ORM-специфика миграций — тут лучше affaan-m/database-migrations.",
+      "needs": "Требования к данным или текущая DDL, горячие запросы, СУБД и инструмент миграций проекта.",
+      "returns": "Схему/DDL с ограничениями и ERD (Mermaid), список индексов с обоснованием, скрипты миграций up/down по схеме expand-contract.",
+      "status": "эталон",
+      "source": "engineering/skills/database-designer/SKILL.md (github.com/alirezarezvani/claude-skills, коммит 40b19f35dbeb989f87fae219f700cbc7af635a61), MIT",
+      "path": "shelf/skills/database-designer/SKILL.md",
+      "catalog": "alirezarezvani/database-designer"
     },
     {
       "name": "deep-research",
@@ -475,12 +868,13 @@
       ],
       "does": "Многоисточниковое исследование темы с отчётом.",
       "hire_when": "Незнакомая область, высокая ставка, обстоятельная глубина.",
-      "not_when": "Нужны 3–5 фактов — быстрее найти напрямую.",
+      "not_when": "Нужны 3–5 фактов — быстрее найти напрямую. Требует платные MCP firecrawl и exa; эталон исследования — search-first, веб-поиск — агент search-specialist на встроенных WebSearch/WebFetch.",
       "needs": "Вопрос исследования.",
       "returns": "Отчёт со ссылками.",
-      "status": "кандидат",
+      "status": "запасной",
       "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
-      "path": "shelf/skills/deep-research/SKILL.md"
+      "path": "shelf/skills/deep-research/SKILL.md",
+      "catalog": "affaan-m/deep-research"
     },
     {
       "name": "deployment-patterns",
@@ -492,12 +886,13 @@
       ],
       "does": "Приёмы выкладки: проверки, откат, здоровье сервиса.",
       "hire_when": "Шаг «Выкладка» и подготовка к нему.",
-      "not_when": "Аренда сервера и оплата — это действие пользователя.",
+      "not_when": "Аренда сервера и оплата — это действие пользователя. Эталон темы «выкладка» — shipping-and-launch (с observability-and-instrumentation); этот — справочник шаблонов развёртывания.",
       "needs": "Куда выкладываем, из чего.",
       "returns": "Порядок выкладки и отката.",
-      "status": "кандидат",
+      "status": "запасной",
       "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
-      "path": "shelf/skills/deployment-patterns/SKILL.md"
+      "path": "shelf/skills/deployment-patterns/SKILL.md",
+      "catalog": "affaan-m/deployment-patterns"
     },
     {
       "name": "design-system",
@@ -509,12 +904,32 @@
       ],
       "does": "Цвета, шрифты, отступы и компоненты как единый набор.",
       "hire_when": "Больше трёх экранов и нужна единообразность.",
-      "not_when": "Один-два экрана.",
+      "not_when": "Один-два экрана. Эталон темы «вид» — frontend-design (Anthropic): этот тонкий и опирается на browser MCP и несуществующие команды.",
       "needs": "Направление дизайна.",
       "returns": "Набор значений и компонентов.",
-      "status": "кандидат",
+      "status": "устарел",
       "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
-      "path": "shelf/skills/design-system/SKILL.md"
+      "path": "shelf/skills/design-system/SKILL.md",
+      "catalog": "affaan-m/design-system"
+    },
+    {
+      "name": "differential-review",
+      "kind": "skill",
+      "layer": "shelf",
+      "role": "Ревьюер безопасности изменений",
+      "stages": [
+        "безопасность",
+        "ревью"
+      ],
+      "does": "Разбирает диф с прицелом на безопасность: риск по файлам, история git удалённого кода, радиус поражения по числу вызовов, покрытие тестами, сценарии атаки, отчёт файлом.",
+      "hire_when": "Изменение трогает вход, права, криптографию, деньги, внешние вызовы; нужно понять, не вернул ли PR старую уязвимость.",
+      "not_when": "Новый код без базы для сравнения, только документация или форматирование; общая защита кода — эталон security-and-hardening.",
+      "needs": "Диф, PR или коммит и история git.",
+      "returns": "Отчёт в markdown: находки с уровнем, строками, коммитами и сценарием атаки, честные границы покрытия.",
+      "status": "запасной",
+      "source": "plugins/differential-review/skills/differential-review/SKILL.md (github.com/trailofbits/skills, коммит c8b882174a4a67ef0ff56ea9eb1f02fd62e764e5), CC-BY-SA-4.0",
+      "path": "shelf/skills/differential-review/SKILL.md",
+      "catalog": "trailofbits/differential-review"
     },
     {
       "name": "docker-patterns",
@@ -531,7 +946,28 @@
       "returns": "Что учесть в Dockerfile и compose.",
       "status": "кандидат",
       "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
-      "path": "shelf/skills/docker-patterns/SKILL.md"
+      "path": "shelf/skills/docker-patterns/SKILL.md",
+      "catalog": "affaan-m/docker-patterns"
+    },
+    {
+      "name": "documentation-and-adrs",
+      "kind": "skill",
+      "layer": "shelf",
+      "role": "Технический писатель",
+      "stages": [
+        "устройство",
+        "код",
+        "ревью"
+      ],
+      "does": "Записывает решения (ADR) и документацию к коду, вычитывает прозу без потери фактов и проверяет, не устарела ли дока относительно кода.",
+      "hire_when": "Принято архитектурное решение, меняется публичный API, выходит фича, README/доки могли разойтись с кодом.",
+      "not_when": "Очевидный код, одноразовый прототип; длинный нетехнический текст (PRD, статья) — тогда doc-coauthoring по ссылке.",
+      "needs": "Код и история git, контекст решения (варианты, ограничения), существующие доки и их соглашения.",
+      "returns": "ADR/README/changelog/комментарии в принятом в проекте формате и вердикт по устареванию: актуально / устарело / нельзя определить.",
+      "status": "эталон",
+      "source": "skills/documentation-and-adrs/SKILL.md (github.com/addyosmani/agent-skills, коммит 57d90c8b288b6d87787e6451f24af6e095ef4488), MIT",
+      "path": "shelf/skills/documentation-and-adrs/SKILL.md",
+      "catalog": "addyosmani/documentation-and-adrs"
     },
     {
       "name": "documentation-lookup",
@@ -544,12 +980,13 @@
       ],
       "does": "Достаёт свежую документацию библиотек и сервисов.",
       "hire_when": "Нужен точный факт об API, версии, лимите.",
-      "not_when": "Факт уже есть в «Фактах» со свежей датой.",
+      "not_when": "Факт уже есть в «Фактах» со свежей датой. Эталон для сверки с документацией — source-driven-development: этот работает только через сторонний сервис Context7.",
       "needs": "Название библиотеки или сервиса и вопрос.",
       "returns": "Ответ со ссылкой на документацию.",
-      "status": "кандидат",
+      "status": "устарел",
       "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
-      "path": "shelf/skills/documentation-lookup/SKILL.md"
+      "path": "shelf/skills/documentation-lookup/SKILL.md",
+      "catalog": "affaan-m/documentation-lookup"
     },
     {
       "name": "frontend-design-direction",
@@ -561,12 +998,87 @@
       ],
       "does": "Помогает выбрать и зафиксировать вид до вёрстки.",
       "hire_when": "У продукта есть экран и направление не задано пользователем.",
-      "not_when": "Пользователь дал своё направление — следовать ему дословно.",
+      "not_when": "Пользователь дал своё направление — следовать ему дословно. Эталон темы «вид» — frontend-design (Anthropic), на который этот сам ссылается как на канон.",
       "needs": "Аудитория, настроение, ориентиры.",
       "returns": "Настроение, цвета, шрифты, правила.",
-      "status": "проверен в прогоне 1",
+      "status": "устарел (был: проверен в прогоне 1)",
       "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
-      "path": "shelf/skills/frontend-design-direction/SKILL.md"
+      "path": "shelf/skills/frontend-design-direction/SKILL.md",
+      "catalog": "affaan-m/frontend-design-direction"
+    },
+    {
+      "name": "frontend-design",
+      "kind": "skill",
+      "layer": "shelf",
+      "role": "Дизайнер интерфейса",
+      "stages": [
+        "вид"
+      ],
+      "does": "Задаёт осознанное визуальное направление (палитра, шрифты, сетка) под конкретный бриф и проверяет, что результат не выглядит шаблонным и держит базовую доступность.",
+      "hire_when": "Новая страница/экран или переделка внешнего вида, когда важно, чтобы выглядело продуманно, а не «по умолчанию».",
+      "not_when": "Проект уже имеет дизайн-систему и задача — просто собрать по ней; чисто логические/бэкенд изменения; аудит доступности (это к accessibility-auditor).",
+      "needs": "Бриф: что за продукт, для кого, главная задача экрана; существующие токены/бренд, если есть.",
+      "returns": "Короткий дизайн-план (4–6 цветов, шрифты, макет ASCII, принципы) и код интерфейса по нему с самокритикой.",
+      "status": "эталон",
+      "source": "skills/frontend-design/SKILL.md (github.com/anthropics/skills, коммит c82f95bc9d46711013adb11f692bcd915f559ce0), Apache-2.0 (LICENSE.txt в папке)",
+      "path": "shelf/skills/frontend-design/SKILL.md",
+      "catalog": "anthropics/frontend-design"
+    },
+    {
+      "name": "frontend-ui-engineering",
+      "kind": "skill",
+      "layer": "shelf",
+      "role": "Фронтенд-инженер",
+      "stages": [
+        "код",
+        "вид"
+      ],
+      "does": "Собирает пользовательский интерфейс производственного качества: компоненты, состояние, дизайн-система, доступность, адаптивность и все состояния экрана.",
+      "hire_when": "Нужно сделать или изменить страницу, компонент, макет в любом веб-фреймворке.",
+      "not_when": "Бэкенд/CLI без интерфейса; задача — только визуальное направление (frontend-design) или только аудит доступности/скорости.",
+      "needs": "Задача, существующие компоненты и токены проекта, команды тестов/линтера проекта.",
+      "returns": "Код компонентов и отчёт по чек-листу проверки с перечнем того, что не удалось проверить.",
+      "status": "эталон",
+      "source": "skills/frontend-ui-engineering/SKILL.md (github.com/addyosmani/agent-skills, коммит 57d90c8b288b6d87787e6451f24af6e095ef4488), MIT",
+      "path": "shelf/skills/frontend-ui-engineering/SKILL.md",
+      "catalog": "addyosmani/frontend-ui-engineering"
+    },
+    {
+      "name": "git-workflow-and-versioning",
+      "kind": "skill",
+      "layer": "shelf",
+      "role": "Хранитель истории",
+      "stages": [
+        "код",
+        "выкладка"
+      ],
+      "does": "Ведёт работу в git: маленькие атомарные коммиты с понятными сообщениями, короткие ветки, worktree, проверка перед коммитом, версии, теги и changelog.",
+      "hire_when": "Любое изменение кода: коммит, ветка, конфликт, разбиение грязного дерева на коммиты, PR, релиз и выбор версии.",
+      "not_when": "Проект не под git; нужна только выкладка в прод (выпускающий) или настройка CI.",
+      "needs": "Рабочее дерево/дифф и правила проекта (ветка по умолчанию, формат сообщений, есть ли релизы).",
+      "returns": "Набор атомарных коммитов с сообщениями, сводку изменений (что тронуто / что нет / риски), при релизе — версию, тег и запись в changelog.",
+      "status": "эталон",
+      "source": "skills/git-workflow-and-versioning/SKILL.md (github.com/addyosmani/agent-skills, коммит 57d90c8b288b6d87787e6451f24af6e095ef4488), MIT",
+      "path": "shelf/skills/git-workflow-and-versioning/SKILL.md",
+      "catalog": "addyosmani/git-workflow-and-versioning"
+    },
+    {
+      "name": "incremental-implementation",
+      "kind": "skill",
+      "layer": "shelf",
+      "role": "Пошаговый исполнитель",
+      "stages": [
+        "код"
+      ],
+      "does": "Ведёт реализацию тонкими вертикальными срезами: каждый срез тестируется, проверяется и коммитится, проект всё время собирается.",
+      "hire_when": "Изменение затрагивает больше одного файла, берётся очередная задача из плана, хочется написать много кода разом",
+      "not_when": "Правка в одной функции, где объём и так минимален",
+      "needs": "Задача или план с разбивкой; команды тестов и сборки проекта",
+      "returns": "Серия маленьких рабочих коммитов и список замеченного, но не тронутого вне задачи",
+      "status": "эталон",
+      "source": "skills/incremental-implementation/SKILL.md (github.com/addyosmani/agent-skills, коммит 57d90c8b288b6d87787e6451f24af6e095ef4488), MIT",
+      "path": "shelf/skills/incremental-implementation/SKILL.md",
+      "catalog": "addyosmani/incremental-implementation"
     },
     {
       "name": "intent-driven-development",
@@ -578,12 +1090,13 @@
       ],
       "does": "Превращает расплывчатую задачу в проверяемые критерии приёмки.",
       "hire_when": "Фаза границ первой версии; рискованная переделка.",
-      "not_when": "Мелкая правка с очевидным результатом.",
+      "not_when": "Мелкая правка с очевидным результатом. Эталон темы «требования» — spec-driven-development: короче; этот брать, когда приёмочные критерии надо выводить из рисков.",
       "needs": "Главный сценарий, риски.",
       "returns": "Критерии приёмки с проверками.",
-      "status": "проверен в прогонах 1 и 2",
+      "status": "запасной (был: проверен в прогонах 1 и 2)",
       "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
-      "path": "shelf/skills/intent-driven-development/SKILL.md"
+      "path": "shelf/skills/intent-driven-development/SKILL.md",
+      "catalog": "affaan-m/intent-driven-development"
     },
     {
       "name": "market-research",
@@ -600,7 +1113,64 @@
       "returns": "Отчёт с источниками.",
       "status": "кандидат",
       "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
-      "path": "shelf/skills/market-research/SKILL.md"
+      "path": "shelf/skills/market-research/SKILL.md",
+      "catalog": "affaan-m/market-research"
+    },
+    {
+      "name": "mobile-release",
+      "kind": "skill",
+      "layer": "shelf",
+      "role": "Выпускающий мобильных приложений",
+      "stages": [
+        "выкладка",
+        "проверка-руками"
+      ],
+      "does": "Перед отправкой в App Store и Google Play проверяет проект тремя скриптами без сети: манифест приватности и строки назначения iOS, целевой API и экспорт компонентов Android, решение о расширении поэтапного выката по числу сбоев.",
+      "hire_when": "Готовится выпуск iOS, Android, Flutter или React Native в стор, стор отклонил сборку, идёт поэтапный выкат.",
+      "not_when": "Веб-приложение; код интерфейса мобильного (тогда vercel-react-native-skills). Таблицы правил сторов датированы 17.11.2026 — после смены правил сверить со ссылками в references.",
+      "needs": "Папки ios/ и android/ проекта; для выката — CSV с числом пользователей и сбоев у прошлого и нового релиза.",
+      "returns": "Вердикт по каждой платформе, блокеры с файлом и строкой, задачи в консоли стора, решение по выкату с числами.",
+      "status": "эталон",
+      "source": "engineering/skills/mobile-release/SKILL.md (github.com/alirezarezvani/claude-skills, коммит 40b19f35dbeb989f87fae219f700cbc7af635a61), MIT",
+      "path": "shelf/skills/mobile-release/SKILL.md",
+      "catalog": "alirezarezvani/mobile-release"
+    },
+    {
+      "name": "observability-and-instrumentation",
+      "kind": "skill",
+      "layer": "shelf",
+      "role": "Инженер наблюдаемости",
+      "stages": [
+        "выкладка",
+        "код"
+      ],
+      "does": "Встраивает в код структурные логи, метрики, трассы и оповещения, отвечающие на заранее названные вопросы дежурного.",
+      "hire_when": "Новая служба, эндпоинт, фоновая задача или внешняя интеграция; авария, которую не смогли объяснить по имеющимся данным; настройка алертов.",
+      "not_when": "Отладка сбоя прямо сейчас; профилирование медленного кода; чек-лист дня запуска (это выпускающий).",
+      "needs": "Фича/служба и 2–4 вопроса, на которые должна отвечать телеметрия; текущий стек логов/метрик.",
+      "returns": "Инструментированный код (события, метрики, спаны с correlation id), правила алертов с ранбуками, проверку, что телеметрия реально работает.",
+      "status": "эталон",
+      "source": "skills/observability-and-instrumentation/SKILL.md (github.com/addyosmani/agent-skills, коммит 57d90c8b288b6d87787e6451f24af6e095ef4488), MIT",
+      "path": "shelf/skills/observability-and-instrumentation/SKILL.md",
+      "catalog": "addyosmani/observability-and-instrumentation"
+    },
+    {
+      "name": "planning-and-task-breakdown",
+      "kind": "skill",
+      "layer": "shelf",
+      "role": "Планировщик",
+      "stages": [
+        "план"
+      ],
+      "does": "Разбивает одобренные требования на маленькие упорядоченные задачи с критериями приёмки, проверкой и контрольными точками.",
+      "hire_when": "Есть спецификация или ясные требования, а работа слишком велика, чтобы начать; нужно оценить объём или распараллелить",
+      "not_when": "Изменение в одном файле с очевидным объёмом; в спецификации уже есть готовый список задач",
+      "needs": "Спецификация/требования и доступ к коду (только чтение на этапе плана)",
+      "returns": "План (обзор, решения, фазы, риски, открытые вопросы) и список задач с приёмкой, проверкой, зависимостями, файлами и размером",
+      "status": "эталон",
+      "source": "skills/planning-and-task-breakdown/SKILL.md (github.com/addyosmani/agent-skills, коммит 57d90c8b288b6d87787e6451f24af6e095ef4488), MIT",
+      "path": "shelf/skills/planning-and-task-breakdown/SKILL.md",
+      "catalog": "addyosmani/planning-and-task-breakdown"
     },
     {
       "name": "product-lens",
@@ -617,7 +1187,8 @@
       "returns": "Вопросы и вердикт о пользе.",
       "status": "проверен в прогоне 2",
       "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
-      "path": "shelf/skills/product-lens/SKILL.md"
+      "path": "shelf/skills/product-lens/SKILL.md",
+      "catalog": "affaan-m/product-lens"
     },
     {
       "name": "search-first",
@@ -632,9 +1203,30 @@
       "not_when": "Пользователь прямо сказал делать своё и готовое известно.",
       "needs": "Что собираемся делать.",
       "returns": "Найденные готовые решения и вывод: взять, доработать, писать.",
-      "status": "кандидат",
+      "status": "эталон",
       "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
-      "path": "shelf/skills/search-first/SKILL.md"
+      "path": "shelf/skills/search-first/SKILL.md",
+      "catalog": "affaan-m/search-first"
+    },
+    {
+      "name": "security-and-hardening",
+      "kind": "skill",
+      "layer": "shelf",
+      "role": "Защитник кода",
+      "stages": [
+        "безопасность",
+        "код",
+        "устройство"
+      ],
+      "does": "Ведёт разработку через модель угроз и обязательные правила защиты: ввод, авторизация, секреты, заголовки, SSRF, зависимости, персональные данные, LLM-вывод.",
+      "hire_when": "Фича принимает внешний ввод, трогает вход/сессии/права, хранит чувствительные или персональные данные, ходит во внешние сервисы, добавляет зависимости или LLM.",
+      "not_when": "Чисто визуальные правки, внутренний рефакторинг без новых границ доверия; ревью готового диффа — это работа аудитора.",
+      "needs": "Описание фичи или код, где данные пересекают границу доверия; стек проекта (менеджер пакетов, фреймворк).",
+      "returns": "Список границ доверия и угроз, применённые меры защиты в коде, пройденный чек-лист проверки.",
+      "status": "эталон",
+      "source": "skills/security-and-hardening/SKILL.md (github.com/addyosmani/agent-skills, коммит 57d90c8b288b6d87787e6451f24af6e095ef4488), MIT",
+      "path": "shelf/skills/security-and-hardening/SKILL.md",
+      "catalog": "addyosmani/security-and-hardening"
     },
     {
       "name": "security-review",
@@ -646,12 +1238,182 @@
       ],
       "does": "Чек-лист и приёмы для входа, ввода, секретов, загрузок, оплаты.",
       "hire_when": "Пишется код про вход, оплату, загрузку файлов, внешние запросы.",
-      "not_when": "Нужен независимый взгляд — тогда агент security-reviewer.",
+      "not_when": "Нужен независимый взгляд — тогда агент security-reviewer. Эталон темы «безопасность» — security-and-hardening и агент security-auditor.",
       "needs": "Что пишем.",
       "returns": "Что учесть и проверить.",
-      "status": "кандидат",
+      "status": "запасной",
       "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
-      "path": "shelf/skills/security-review/SKILL.md"
+      "path": "shelf/skills/security-review/SKILL.md",
+      "catalog": "affaan-m/security-review"
+    },
+    {
+      "name": "seo",
+      "kind": "skill",
+      "layer": "shelf",
+      "role": "SEO-специалист",
+      "stages": [
+        "продвижение"
+      ],
+      "does": "Проверяет и улучшает видимость сайта в поиске: техническое SEO, мета-теги и заголовки, разметку schema.org, скорость, ключевые слова и внутренние ссылки.",
+      "hire_when": "Сайт или лендинг готовится к запуску или плохо находится в поиске; нужны title/description, sitemap/robots, структурированные данные",
+      "not_when": "У проекта нет публичных веб-страниц (CLI, внутренний сервис); задача — рекламный текст или запуск кампании (тогда marketing-campaign)",
+      "needs": "Код или адреса страниц сайта, главная тема/аудитория, желательно приоритетные запросы",
+      "returns": "Список находок по важности с местом и точным исправлением, предложения title/description, JSON-LD, карту ключевых слов по страницам",
+      "status": "эталон",
+      "source": "skills/seo/SKILL.md (github.com/affaan-m/ECC, коммит 4adeee6732a12d1540f49a4d50a38ce8c97f9a53), MIT",
+      "path": "shelf/skills/seo/SKILL.md",
+      "catalog": "affaan-m/seo"
+    },
+    {
+      "name": "sharp-edges",
+      "kind": "skill",
+      "layer": "shelf",
+      "role": "Аудитор опасных API и настроек",
+      "stages": [
+        "безопасность",
+        "устройство",
+        "ревью"
+      ],
+      "does": "Ищет места, где лёгкий путь ведёт к уязвимости: выбор алгоритма, опасные значения по умолчанию, ноль и пустая строка, отключающие защиту, молчаливые отказы; справочники по 11 языкам.",
+      "hire_when": "Проектируется или проверяется API, схема настроек, обёртка над криптографией, вход и сессии.",
+      "not_when": "Ошибки реализации и бизнес-логики — обычное ревью; производительность.",
+      "needs": "Код API или схема настроек.",
+      "returns": "Список острых углов с уровнем, примером неправильного использования и исправлением.",
+      "status": "запасной",
+      "source": "plugins/sharp-edges/skills/sharp-edges/SKILL.md (github.com/trailofbits/skills, коммит c8b882174a4a67ef0ff56ea9eb1f02fd62e764e5), CC-BY-SA-4.0",
+      "path": "shelf/skills/sharp-edges/SKILL.md",
+      "catalog": "trailofbits/sharp-edges"
+    },
+    {
+      "name": "shipping-and-launch",
+      "kind": "skill",
+      "layer": "shelf",
+      "role": "Выпускающий",
+      "stages": [
+        "выкладка"
+      ],
+      "does": "Готовит выкладку в прод: чек-лист готовности, флаги, поэтапный раскат с порогами, план отката и проверку после запуска.",
+      "hire_when": "Первая выкладка фичи, значимый релиз, миграция данных/инфраструктуры, открытие беты; вопрос «что должно быть готово до запуска».",
+      "not_when": "Настройка самого конвейера CI (это CI-скилл), разбор живой аварии (это отладка), локальные эксперименты.",
+      "needs": "Что выкатываем, куда, есть ли флаги/стейджинг/мониторинг, базовые метрики ошибок и задержки.",
+      "returns": "Заполненный чек-лист перед запуском, план раската по этапам с порогами, документ плана отката, список проверок первого часа.",
+      "status": "эталон",
+      "source": "skills/shipping-and-launch/SKILL.md (github.com/addyosmani/agent-skills, коммит 57d90c8b288b6d87787e6451f24af6e095ef4488), MIT",
+      "path": "shelf/skills/shipping-and-launch/SKILL.md",
+      "catalog": "addyosmani/shipping-and-launch"
+    },
+    {
+      "name": "source-driven-development",
+      "kind": "skill",
+      "layer": "shelf",
+      "role": "Сверщик с документацией",
+      "stages": [
+        "код",
+        "исследование"
+      ],
+      "does": "Определяет версии стека по файлам зависимостей, сверяет код под фреймворк с официальной документацией и указывает источник у каждого решения.",
+      "hire_when": "Код под конкретный фреймворк или библиотеку, где важна версия (формы, роутинг, auth, загрузка данных), заготовки, которые будут копировать по проекту",
+      "not_when": "Чистая логика без зависимости от версии, переименования, опечатки, просьба «быстро, без проверки»",
+      "needs": "Файлы зависимостей проекта и доступ к официальной документации",
+      "returns": "Код по документированным паттернам со ссылками на источники; то, что проверить не удалось, помечено UNVERIFIED",
+      "status": "эталон",
+      "source": "skills/source-driven-development/SKILL.md (github.com/addyosmani/agent-skills, коммит 57d90c8b288b6d87787e6451f24af6e095ef4488), MIT",
+      "path": "shelf/skills/source-driven-development/SKILL.md",
+      "catalog": "addyosmani/source-driven-development"
+    },
+    {
+      "name": "spec-driven-development",
+      "kind": "skill",
+      "layer": "shelf",
+      "role": "Составитель требований",
+      "stages": [
+        "требования"
+      ],
+      "does": "Превращает расплывчатую идею в короткую письменную спецификацию с критериями успеха и границами и ждёт одобрения человека, прежде чем планировать.",
+      "hire_when": "Новый проект, фича или заметное изменение, требования неясны или живут только в голове; работа дольше ~30 минут или затрагивает несколько файлов",
+      "not_when": "Однострочная правка, опечатка, полностью понятная самодостаточная задача; если человек сам не знает, чего хочет — сначала interview-me",
+      "needs": "Идея или запрос человека, доступ к проекту (стек, структура), возможность задавать вопросы",
+      "returns": "Файл спецификации (цель, стек, команды, структура, тесты, границы, критерии успеха, вне объёма, открытые вопросы) и список вопросов на одобрение",
+      "status": "эталон",
+      "source": "skills/spec-driven-development/SKILL.md (github.com/addyosmani/agent-skills, коммит 57d90c8b288b6d87787e6451f24af6e095ef4488), MIT",
+      "path": "shelf/skills/spec-driven-development/SKILL.md",
+      "catalog": "addyosmani/spec-driven-development"
+    },
+    {
+      "name": "systematic-debugging",
+      "kind": "skill",
+      "layer": "shelf",
+      "role": "Отладчик по первопричине",
+      "stages": [
+        "код",
+        "проверка-руками"
+      ],
+      "does": "Перед любым исправлением находит первопричину: воспроизводит, сужает место, проверяет по одной гипотезе, исправляет через падающий тест.",
+      "hire_when": "Любой баг, падающий тест, сломанная сборка, неожиданное поведение, особенно когда «быстрый фикс» не сработал",
+      "not_when": "Сбой заведомо внешний и уже задокументирован; нужна новая функциональность, а не исправление",
+      "needs": "Текст ошибки или симптом, способ воспроизвести, доступ к коду и истории git",
+      "returns": "Названную первопричину, минимальное исправление и регрессионный тест",
+      "status": "эталон",
+      "source": "skills/systematic-debugging/SKILL.md (github.com/obra/superpowers, коммит 522986dabe61efd8bee711a6ffe30df679cf6195), MIT",
+      "path": "shelf/skills/systematic-debugging/SKILL.md",
+      "catalog": "obra/systematic-debugging"
+    },
+    {
+      "name": "test-driven-development",
+      "kind": "skill",
+      "layer": "shelf",
+      "role": "Тестировщик-первопроходец (TDD)",
+      "stages": [
+        "код",
+        "проверка-руками"
+      ],
+      "does": "Сначала пишет падающий тест, потом минимальный код до зелёного, потом рефакторинг; баг начинается с теста, который его воспроизводит.",
+      "hire_when": "Новая логика, исправление бага, изменение поведения, нужно доказать, что код работает",
+      "not_when": "Чистые изменения конфигурации, документации или статического контента без влияния на поведение",
+      "needs": "Репозиторий с тестовым фреймворком (или договорённость его завести), описание нужного поведения или бага",
+      "returns": "Тесты, которые падали до изменения и проходят после, и зелёный полный прогон",
+      "status": "эталон",
+      "source": "skills/test-driven-development/SKILL.md (github.com/addyosmani/agent-skills, коммит 57d90c8b288b6d87787e6451f24af6e095ef4488), MIT",
+      "path": "shelf/skills/test-driven-development/SKILL.md",
+      "catalog": "addyosmani/test-driven-development"
+    },
+    {
+      "name": "vercel-react-native-skills",
+      "kind": "skill",
+      "layer": "shelf",
+      "role": "Разработчик React Native",
+      "stages": [
+        "код",
+        "ревью"
+      ],
+      "does": "Даёт приоритизированные правила для React Native/Expo: списки, анимации, навигация, нативные UI-паттерны, состояние, монорепо.",
+      "hire_when": "Пишете или ревьюите приложение на React Native/Expo, тормозят списки или анимации.",
+      "not_when": "Нативный Swift/Kotlin или Flutter (брать запасные); выпуск в сторы (mobile-release).",
+      "needs": "Код RN/Expo-приложения.",
+      "returns": "Код или замечания со ссылкой на конкретное правило и исправленный пример.",
+      "status": "эталон",
+      "source": "skills/react-native-skills/SKILL.md (github.com/vercel-labs/agent-skills, коммит 18e8440f8e9eebe072fe1617bf19af957e942a97), MIT (заявлена в README и заголовке SKILL.md, файла LICENSE в репозитории нет)",
+      "path": "shelf/skills/vercel-react-native-skills/SKILL.md",
+      "catalog": "vercel-labs/vercel-react-native-skills"
+    },
+    {
+      "name": "verification-before-completion",
+      "kind": "skill",
+      "layer": "shelf",
+      "role": "Контролёр «готово»",
+      "stages": [
+        "проверка-руками",
+        "выкладка"
+      ],
+      "does": "Запрещает объявлять работу сделанной, исправленной или зелёной, пока свежий запуск проверочной команды этого не подтвердил.",
+      "hire_when": "Перед любым «готово», «исправлено», «тесты проходят», перед коммитом или PR, при приёме отчёта субагента",
+      "not_when": "Промежуточные шаги без заявлений о результате",
+      "needs": "Команды, доказывающие заявление (тесты, сборка, линтер, воспроизведение бага), и требования или план",
+      "returns": "Заявление о статусе с доказательством из вывода команд либо честный фактический статус",
+      "status": "эталон",
+      "source": "skills/verification-before-completion/SKILL.md (github.com/obra/superpowers, коммит 522986dabe61efd8bee711a6ffe30df679cf6195), MIT",
+      "path": "shelf/skills/verification-before-completion/SKILL.md",
+      "catalog": "obra/verification-before-completion"
     },
     {
       "name": "verification-loop",
@@ -663,12 +1425,32 @@
       ],
       "does": "Сборка, типы, линтер, тесты, поиск секретов — одним кругом.",
       "hire_when": "Перед коммитом кода и перед выкладкой.",
-      "not_when": "Бэкапы, серверы, документы — это не про них.",
+      "not_when": "Бэкапы, серверы, документы — это не про них. Эталон темы «проверка-руками» — verification-before-completion: короче и строже.",
       "needs": "Проект с командами сборки и тестов.",
       "returns": "Что прошло и что нет.",
-      "status": "кандидат",
+      "status": "запасной",
       "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
-      "path": "shelf/skills/verification-loop/SKILL.md"
+      "path": "shelf/skills/verification-loop/SKILL.md",
+      "catalog": "affaan-m/verification-loop"
+    },
+    {
+      "name": "webapp-testing",
+      "kind": "skill",
+      "layer": "shelf",
+      "role": "Браузерный проверяющий",
+      "stages": [
+        "проверка-руками",
+        "вид"
+      ],
+      "does": "Поднимает локальный сервер и Playwright-скриптом проверяет веб-интерфейс: DOM, клики, скриншоты, логи консоли.",
+      "hire_when": "Изменение во фронтенде локального веб-приложения нужно увидеть и проверить в настоящем браузере",
+      "not_when": "Бэкенд или CLI без браузера; проверка продакшена или staging",
+      "needs": "Локальное веб-приложение и команда его запуска, установленный Python Playwright",
+      "returns": "Скриншоты, найденные селекторы, логи консоли и результат сценария",
+      "status": "эталон",
+      "source": "skills/webapp-testing/SKILL.md (github.com/anthropics/skills, коммит c82f95bc9d46711013adb11f692bcd915f559ce0), Apache-2.0 (LICENSE.txt в папке)",
+      "path": "shelf/skills/webapp-testing/SKILL.md",
+      "catalog": "anthropics/webapp-testing"
     }
   ]
 }

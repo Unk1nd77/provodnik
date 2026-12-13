@@ -13,5 +13,6 @@
   "returns": "Замер до и после, сделанные правки.",
   "status": "кандидат",
   "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
-  "path": "shelf/agents/performance-optimizer/agent.md"
+  "path": "shelf/agents/performance-optimizer/agent.md",
+  "catalog": "affaan-m/performance-optimizer"
 }

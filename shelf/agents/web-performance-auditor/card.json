@@ -1,0 +1,19 @@
+{
+  "name": "web-performance-auditor",
+  "kind": "agent",
+  "layer": "shelf",
+  "role": "Аудитор скорости веба",
+  "stages": [
+    "ревью",
+    "проверка-руками"
+  ],
+  "does": "Находит узкие места загрузки и отрисовки, оценивает влияние на Core Web Vitals и предлагает конкретные исправления.",
+  "hire_when": "Страница медленная, упали показатели Lighthouse/CWV, перед выкладкой тяжёлой фичи.",
+  "not_when": "Бэкенд-производительность без браузера; нет ни кода фронтенда, ни измерений и нужны точные цифры.",
+  "needs": "Исходники фронтенда; по желанию отчёт Lighthouse/PSI JSON, трасса DevTools или доступ к Chrome DevTools MCP.",
+  "returns": "Отчёт: таблица метрик (или «не измерено»), находки по приоритету с местом в коде и исправлением.",
+  "status": "эталон",
+  "source": "agents/web-performance-auditor.md (github.com/addyosmani/agent-skills, коммит 57d90c8b288b6d87787e6451f24af6e095ef4488), MIT",
+  "path": "shelf/agents/web-performance-auditor/agent.md",
+  "catalog": "addyosmani/web-performance-auditor"
+}

@@ -11,7 +11,8 @@
   "not_when": "Пользователь прямо сказал делать своё и готовое известно.",
   "needs": "Что собираемся делать.",
   "returns": "Найденные готовые решения и вывод: взять, доработать, писать.",
-  "status": "кандидат",
+  "status": "эталон",
   "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
-  "path": "shelf/skills/search-first/SKILL.md"
+  "path": "shelf/skills/search-first/SKILL.md",
+  "catalog": "affaan-m/search-first"
 }

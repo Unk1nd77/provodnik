@@ -8,10 +8,11 @@
   ],
   "does": "Многоисточниковое исследование темы с отчётом.",
   "hire_when": "Незнакомая область, высокая ставка, обстоятельная глубина.",
-  "not_when": "Нужны 3–5 фактов — быстрее найти напрямую.",
+  "not_when": "Нужны 3–5 фактов — быстрее найти напрямую. Требует платные MCP firecrawl и exa; эталон исследования — search-first, веб-поиск — агент search-specialist на встроенных WebSearch/WebFetch.",
   "needs": "Вопрос исследования.",
   "returns": "Отчёт со ссылками.",
-  "status": "кандидат",
+  "status": "запасной",
   "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
-  "path": "shelf/skills/deep-research/SKILL.md"
+  "path": "shelf/skills/deep-research/SKILL.md",
+  "catalog": "affaan-m/deep-research"
 }
