@@ -258,7 +258,7 @@ def touches_holdout(tool, data, cwd):
 
 
 def main():
-    event = json.load(sys.stdin)
+    event = json.loads(sys.stdin.read(), strict=False)  # strict=False: сырые управляющие символы в строках не роняют хук
     tool, data = event.get("tool_name") or "", event.get("tool_input") or {}
     cwd = event.get("cwd") or os.getcwd()
     role = os.environ.get("PROVODNIK_ROLE", "")

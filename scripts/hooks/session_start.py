@@ -26,7 +26,7 @@ def looks_like_project(folder):
 
 def main():
     try:
-        event = json.load(sys.stdin)
+        event = json.loads(sys.stdin.read(), strict=False)  # strict=False: сырые управляющие символы в строках не роняют хук
     except ValueError:
         event = {}
     project = event.get("cwd") or os.getcwd()

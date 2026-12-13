@@ -26,7 +26,7 @@ DEFAULT_LIMIT = 20.0
 
 def main():
     try:
-        event = json.load(sys.stdin)
+        event = json.loads(sys.stdin.read(), strict=False)  # strict=False: сырые управляющие символы в строках не роняют хук
     except ValueError:
         return
     path = event.get("transcript_path") or ""
