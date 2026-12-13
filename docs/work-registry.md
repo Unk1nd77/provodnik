@@ -85,7 +85,8 @@ main = origin/main = `3ee3c3d`, CI зелёный. Push сделала «Поч�
 | `craft/dotnet*`/`csharp-dotnet.md`, `php.md`, `go.md`, `java.md`, `kotlin.md`, `kubernetes.md`, `swift.md` | облачная (в) — ещё не запущена | не трогать |
 | `scripts/etalon.py` | ночная очередь (задача «нет независимого источника») | (а) и (б) не трогают |
 | `scripts/alarms.py`, `tests/test_alarms*` | ночная очередь (правка `diff.noprefix` сделана «Описанием Проводника», `375b3f6`) | только через очередь |
-| `scripts/cost.py`, `tests/test_cost.py`, строка «cost.py» в `docs/runs/night-queue.md` | Dark factory — память `cost.py` (задача от 11:50, по слову владельца) | не трогать |
+| `scripts/cost.py`, `tests/test_cost.py` | свободно: задача закрыта «Dark factory», `215d8ab` (пик 226 → 56 МБ, 615 тестов) | сначала вписать строку |
+| `ROUTE.md`, `route/`, `.claude/` в корне | Dark factory — маршрут задачи `cost.py`, не в git (заведены по слову владельца) | не трогать; владелец решает: в git, в `.gitignore` или удалить |
 | `scripts/hooks/gate.py`, `scripts/hooks/session_start.py`, `scripts/rules.py` (craft_checks, quick_checks), `scripts/manifests.py`, `scripts/sign.py`, `agents/scout.md`, `skills/provodnik/{SKILL,task,build,agents}.md`, их тесты | Библиотека — правки по опыту 2 (13.12), закоммичено | свободно |
 | всё прочее (`craft/` остальное, `skills/`, `agents/`, `scripts/` остальное) | свободно — сначала вписать строку сюда | — |
 
