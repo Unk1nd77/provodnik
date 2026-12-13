@@ -4,7 +4,7 @@ id: java
 применяется: ext=.java; files=pom.xml,mvnw
 покрывает:
 проверено: 2026-12-13
-статус: проверено в прогоне 2026-12-13 — Gradle 9.9.4 и Maven 3.9.11 (обёртки), JDK 25, JUnit 6; образцы правильный, сломанный, пустой (docs/runs/craft-check-2026-12.md)
+статус: проверено в прогоне 2026-12-13 (Gradle 9.9.4 и Maven 3.9.11 (обёртки), JDK 25) только на Linux в облаке, macOS не проверено — docs/runs/craft-check-2026-12.md
 источники: https://docs.gradle.org/current/userguide/gradle_wrapper.html https://docs.gradle.org/current/userguide/toolchains.html https://docs.gradle.org/current/userguide/version_catalogs.html https://gradle.org/releases/ https://maven.apache.org/guides/introduction/introduction-to-the-standard-directory-layout.html https://github.com/junit-team/junit-framework/releases https://maven.apache.org/surefire/maven-surefire-plugin/test-mojo.html https://github.com/affaan-m/ECC/tree/main/rules/java
 проверки: test -x ./gradlew -o -x ./mvnw || if [ -x ./gradlew ]; then ./gradlew build; else ./mvnw -B verify -DfailIfNoTests=true; fi || find . -path '*/src/test/java/*' -name '*.java' | grep -q .
 ---
@@ -14,7 +14,7 @@ id: java
 
 ## Коротко
 
-- Сборка — **Gradle с обёрткой** (`gradle init --type java-application --dsl kotlin`), команды — только через `./gradlew`. Уже есть Maven — остаёмся на нём, через `./mvnw`. Обёртка (`gradlew`, `gradlew.bat`, `gradle/wrapper/*`, в том числе `.jar`) — в гит.
+- Сборка — **Gradle с обёрткой** (`gradle init --type java-application --dsl kotlin`), команды — только через `./gradlew`. Проверено в прогоне на Gradle **9.9.4** (`./gradlew wrapper --gradle-version=9.9.4`). Уже есть Maven — остаёмся на нём, через `./mvnw`. Обёртка (`gradlew`, `gradlew.bat`, `gradle/wrapper/*`, в том числе `.jar`) — в гит.
 - Версия Java — через **toolchain** (`java { toolchain { languageVersion = JavaLanguageVersion.of(25) } }`), а не `sourceCompatibility`. Для нового кода — текущая LTS (JDK 25), не ниже 21.
 - Версии зависимостей — в каталоге `gradle/libs.versions.toml`, в сборке — `libs.<имя>`. Новая зависимость — только с карточкой решения.
 - Устройство: `src/main/java`, `src/test/java`, ресурсы — `src/main/resources`. Тесты — JUnit (Jupiter) через `useJUnitPlatform()`.

@@ -4,7 +4,7 @@ id: php
 применяется: ext=.php; files=composer.json,composer.lock,phpunit.xml,phpunit.xml.dist,phpstan.neon,phpstan.neon.dist
 покрывает: composer:phpunit/phpunit, composer:phpstan/phpstan, composer:laravel/pint
 проверено: 2026-12-13
-статус: проверено в прогоне 2026-12-13 — PHP 8.5, Composer 2.11, PHPUnit 13.5, PHPStan 2.4, Pint 1.32; образцы правильный, сломанный, пустой (docs/runs/craft-check-2026-12.md)
+статус: проверено в прогоне 2026-12-13 (PHP 8.5, Composer 2.11, PHPUnit 13.5, PHPStan 2.4, Pint 1.32) только на Linux в облаке, macOS не проверено — docs/runs/craft-check-2026-12.md
 источники: https://getcomposer.org/doc/01-basic-usage.md https://getcomposer.org/doc/03-cli.md https://getcomposer.org/doc/04-schema.md https://www.php.net/supported-versions.php https://docs.phpunit.de/en/13.5/textui.html https://phpstan.org/user-guide/rule-levels https://www.php-fig.org/per/coding-style/ https://raw.githubusercontent.com/laravel/docs/13.x/pint.md https://github.com/affaan-m/ECC/tree/main/rules/php
 проверки: composer validate --strict --no-check-publish || vendor/bin/pint --test || vendor/bin/phpunit --fail-on-warning --fail-on-empty-test-suite || vendor/bin/phpstan analyse --no-progress
 ---

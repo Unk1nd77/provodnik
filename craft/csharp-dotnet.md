@@ -4,7 +4,7 @@ id: csharp-dotnet
 применяется: ext=.cs; files=*.csproj,*.sln,*.slnx,Directory.Build.props,Directory.Packages.props,global.json
 покрывает:
 проверено: 2026-12-13
-статус: проверено в прогоне 2026-12-13 — .NET SDK 10.0.116, xUnit (VSTest); образцы правильный, сломанный, пустой (docs/runs/craft-check-2026-12.md)
+статус: проверено в прогоне 2026-12-13 (.NET SDK 10.0.116, xUnit (VSTest)) только на Linux в облаке, macOS не проверено — docs/runs/craft-check-2026-12.md
 источники: https://dotnet.microsoft.com/en-us/platform/support/policy/dotnet-core https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-format https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-test https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-test-vstest https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-new-sdk-templates https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/compiler-options/errors-warnings https://learn.microsoft.com/en-us/nuget/consume-packages/central-package-management https://learn.microsoft.com/en-us/nuget/concepts/auditing-packages https://github.com/affaan-m/ECC/tree/main/rules/csharp
 проверки: dotnet build -p:TreatWarningsAsErrors=true || dotnet test --no-build -- RunConfiguration.TreatNoTestsAsError=true || dotnet format --verify-no-changes || grep -rqsE --include=*.csproj "Microsoft.NET.Test.Sdk|MSTest.Sdk|IsTestProject" .
 ---

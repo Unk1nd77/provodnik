@@ -4,7 +4,7 @@ id: swift
 применяется: ext=.swift; files=Package.swift,Package.resolved
 покрывает: swiftpm:apple/swift-log
 проверено: 2026-12-13
-статус: проверено в прогоне 2026-12-13 — Swift 6.4.3 (Linux, образ swift:latest); образцы правильный, сломанный, пустой (docs/runs/craft-check-2026-12.md)
+статус: проверено в прогоне 2026-12-13 (Swift 6.4.3) только на Linux в облаке, macOS не проверено — docs/runs/craft-check-2026-12.md
 источники: https://www.swift.org/getting-started/cli-swiftpm/ https://www.swift.org/install/ https://www.swift.org/blog/swift-6.4-released/ https://docs.swift.org/latest/documentation/packagemanagerdocs/creatingswiftpackage https://docs.swift.org/latest/documentation/packagemanagerdocs/resolvingpackageversions https://raw.githubusercontent.com/swiftlang/swift-migration-guide/main/Guide.docc/EnableDataRaceSafety.md https://github.com/swiftlang/swift-format https://github.com/swiftlang/swift-testing https://raw.githubusercontent.com/apple/swift-log/main/README.md https://github.com/affaan-m/ECC/tree/main/rules/swift
 проверки: swift build -Xswiftc -warnings-as-errors || swift test || test -n "$(swift test list)" || swift format lint --strict --recursive Sources Tests
 ---

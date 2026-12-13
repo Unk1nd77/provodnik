@@ -4,7 +4,7 @@ id: go
 применяется: ext=.go; files=go.mod,go.sum,go.work
 покрывает:
 проверено: 2026-12-13
-статус: проверено в прогоне 2026-12-13 — Go 1.27.5; образцы правильный, сломанный, пустой (docs/runs/craft-check-2026-12.md)
+статус: проверено в прогоне 2026-12-13 (Go 1.27.5) только на Linux в облаке, macOS не проверено — docs/runs/craft-check-2026-12.md
 источники: https://go.dev/doc/modules/layout https://go.dev/ref/mod https://go.dev/doc/modules/managing-dependencies https://pkg.go.dev/cmd/go https://pkg.go.dev/testing https://pkg.go.dev/log/slog https://github.com/affaan-m/ECC/tree/main/rules/golang
 проверки: test -z "$(gofmt -l .)" || go vet ./... || go test ./... || go mod tidy -diff || go list -f '{{if or .TestGoFiles .XTestGoFiles}}{{.ImportPath}}{{end}}' ./... | grep -q .
 ---

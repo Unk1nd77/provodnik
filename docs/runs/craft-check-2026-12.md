@@ -1,6 +1,12 @@
 # Прогон проверок книги крафта, 13.12.2026
 
-Облачная сессия (в) из `docs/work-registry.md`. Её семь записей: `csharp-dotnet`, `php`, `go`, `java`, `kotlin`, `kubernetes`, `swift`. Каждую проверку из заголовка «проверки» запускали так же, как `craft.py check`: `shell=True`, рабочая папка — корень образца, предел 300 с. Образцы трёх видов: правильный, сломанный (каждый ломает одно), пустой. Образцы собраны в черновой папке сессии, в репозиторий не входят. Сетевые шаги не урезали: NuGet, Packagist, прокси Go, Maven Central, портал плагинов Gradle, SwiftPM (swift-log), схемы kubeconform.
+Облачная сессия (в) из `docs/work-registry.md`. Её семь записей: `csharp-dotnet`, `php`, `go`, `java`, `kotlin`, `kubernetes`, `swift`. Каждую проверку из заголовка «проверки» запускали так же, как `craft.py check`: `shell=True`, рабочая папка — корень образца, предел 300 с. Образцы трёх видов: правильный, сломанный (каждый ломает одно), пустой. Сетевые шаги не урезали: NuGet, Packagist, прокси Go, Maven Central, портал плагинов Gradle, SwiftPM (swift-log), схемы kubeconform.
+
+## Доказательства
+
+- **Образцы** — `docs/runs/craft-check-2026-12/samples/<технология>/<образец>/`: `good*` — правильный, `bad-*` — сломанный, `empty-*` — пустой. Без того, что ставится или собирается заново: `vendor/`, `bin/`, `obj/`, `.build/`, `build/`, `.gradle/`, `target/`. Пустые папки держит `.gitkeep`.
+- **Журнал** — `docs/runs/craft-check-2026-12/logs/<запись>.log`: полный вывод каждой проверки на каждом образце и код выхода. Это второй прогон после всех правок, с чистыми сборками. В шапке журнала — версии и машина. Путь черновой папки заменён на `$S`, строки `Picked up JAVA_TOOL_OPTIONS` (настройки прокси облака) убраны.
+- **Где прогоняли.** Только Linux в облаке (Ubuntu 24.04, x86_64). macOS не проверено, это записано в статусе каждой записи.
 
 ## Итог
 
@@ -10,11 +16,17 @@
 | php | PHP 8.5.13, Composer 2.11.3, PHPUnit 13.5.2, PHPStan 2.4.0, Pint 1.32.3 | `composer validate --strict --no-check-publish` падает без `license` у приложения, хотя запись говорила обратное | Pint вместо PHP-CS-Fixer (решение владельца): `vendor/bin/pint --test`, `pint.json` с `"preset": "per"`; про `license` — в записи | проверено в прогоне |
 | go | Go 1.27.5 | без `_test.go` → `[no test files]`, код 0 | проверка `go list -f '{{if or .TestGoFiles .XTestGoFiles}}…' ./... \| grep -q .` | проверено в прогоне |
 | java | Gradle 9.9.4 и Maven 3.9.11 (обёртки), JDK 25, JUnit 6.0.1 | Maven: нет тестов или пустые классы → код 0; Gradle: без `src/test` → код 0 | `./mvnw -B verify -DfailIfNoTests=true`; поиск `src/test/java` | проверено в прогоне |
-| kotlin | Kotlin 2.5.0, Gradle 9.8.1 (обёртка), JDK 21, detekt 1.23.8 | без `src/test` → код 0 | detekt вместо ktlint (решение владельца); поиск `src/test/kotlin` | проверено в прогоне |
+| kotlin | Kotlin 2.5.0, Gradle 9.8.1 (обёртка), JDK 21, detekt 1.23.8 | без `src/test` → код 0 | detekt вместо ktlint (решение владельца); поиск тестов в `src/test/` и `src/<цель>Test/` (Android, Multiplatform) | проверено в прогоне |
 | kubernetes | kubeconform 0.8.0, kubectl 1.37.4 (kustomize 5.8.1), helm 4.3.3 | ошибок схемы не ловила ни одна проверка: kubeconform в записи не было | три случая kubeconform `-strict`: корни kustomize, чарты Helm (`helm lint --quiet` + `helm template`), голые манифесты | проверено в прогоне; `kubectl apply --dry-run=server` не прогнан: нет кластера |
 | swift | Swift 6.4.3 (Linux, образ `swift:latest`) | предупреждения без `treatAllWarnings` → код 0; тестовая цель без `@Test` → код 0 | `swift build -Xswiftc -warnings-as-errors`; `test -n "$(swift test list)"` | проверено в прогоне (Linux) |
 
-У всех семи записей `проверено: 2026-12-13`, а в `статус` — «проверено в прогоне 2026-12-13» с версиями. `tests/test_craft_languages.py` принимал только статус «черновик…». Теперь он принимает и «проверено в прогоне…»: одна строка.
+У всех семи записей `проверено: 2026-12-13`, а в `статус` — «проверено в прогоне 2026-12-13 (версии) только на Linux в облаке, macOS не проверено — docs/runs/craft-check-2026-12.md».
+
+`tests/test_craft_languages.py`:
+- принимает статус «черновик…» или «проверено в прогоне…»;
+- новый тест `test_run_mark_points_to_a_real_report` проходит по всей книге. У записи с отметкой «проверено в прогоне» в статусе должна быть ссылка `docs/runs/…` на существующий файл. Что тест ловит отметку с несуществующей ссылкой, проверено подменой.
+
+`craft/java.md` прогнан на Gradle 9.9.4, это теперь записано в «Коротко». Предел «до 9.8.1» по слову владельца (ревью PR #12) относится только к Kotlin, для Java предела нет.
 
 ## Прогоны по записям
 
@@ -106,6 +118,8 @@ Maven берёт JDK из `JAVA_HOME`. На JDK 21 с `release 25` падает 
 - detekt 1.23.8 работает с Kotlin 2.5.0 и Gradle 9.8.1. При этом он пишет «Deprecated Gradle features… incompatible with Gradle 10», но сборку не роняет.
 - На первой версии образца detekt нашёл настоящие замечания: `MatchingDeclarationName`, `MagicNumber`.
 - detekt 2.0 на 13.12 — только `2.0.0-alpha.8` (id `dev.detekt`). README detekt советует его, но называет pre-release, поэтому в записи 2.0 — только по карточке.
+
+Поиск тестов (после ревью): `find . \( -path '*/src/test/*' -o -path '*/src/*Test/*' \) \( -name '*.kt' -o -name '*.java' \)`. Прогнан на раскладках без сборки: `layout-kmp` (`shared/src/commonTest/kotlin`) — 0, `layout-android` (`app/src/test/java/*.kt`) — 0, `layout-none` (пакет `…/main/kotlin/shop/test/`) — 1. Сборку Multiplatform и Android не прогоняли: нужны их плагины и Android SDK.
 
 ### kubernetes
 

@@ -1,5 +1,6 @@
 """Записи-основы книги крафта по языкам: заголовок по правилам craft/README.md."""
 import os
+import re
 import sys
 import unittest
 
@@ -35,6 +36,17 @@ class LanguageEntriesTest(unittest.TestCase):
                 self.assertTrue(0 < len(entry["short"]) <= craft.SHORT_LIMIT * 1.1)  # предел — слово владельца 13.12
                 for section in SECTIONS:
                     self.assertIn(section, entry["text"])
+
+    def test_run_mark_points_to_a_real_report(self):
+        """«проверено в прогоне» без отчёта о прогоне — отметка без прогона: такой статус тест не пускает."""
+        for rid, entry in self.entries.items():
+            if not entry["status"].startswith("проверено в прогоне"):
+                continue
+            with self.subTest(rid):
+                reports = re.findall(r"docs/runs/[\w./-]+[\w/]", entry["status"])
+                self.assertTrue(reports, f"{rid}: в статусе нет ссылки на docs/runs/…")
+                for rel in reports:
+                    self.assertTrue(os.path.exists(os.path.join(REPO, rel)), f"{rid}: нет файла {rel}")
 
     def test_entry_is_found_by_its_files(self):
         cases = {"typescript": "src/app.ts", "javascript-node": "package.json", "go": "go.mod",

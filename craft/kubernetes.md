@@ -4,7 +4,7 @@ id: kubernetes
 применяется: files=kustomization.yaml,kustomization.yml,Chart.yaml; code=(?m)^kind: Deployment|(?m)^kind: StatefulSet|(?m)^kind: DaemonSet|(?m)^kind: CronJob|(?m)^apiVersion: apps/v1
 покрывает:
 проверено: 2026-12-13
-статус: проверено в прогоне 2026-12-13 (kubeconform 0.8.0, kustomize 5.8.1, helm 4.3.3; без кластера) — docs/runs/craft-check-2026-12.md
+статус: проверено в прогоне 2026-12-13 (kubeconform 0.8.0, kustomize 5.8.1, helm 4.3.3; без кластера) только на Linux в облаке, macOS не проверено — docs/runs/craft-check-2026-12.md
 источники: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/ https://kubernetes.io/docs/concepts/workloads/pods/probes/ https://kubernetes.io/docs/concepts/security/pod-security-standards/ https://kubernetes.io/docs/concepts/security/secrets-good-practices/ https://kubernetes.io/docs/concepts/overview/working-with-objects/common-labels/ https://kubernetes.io/docs/tasks/run-application/configure-pdb/ https://kubernetes.io/docs/concepts/workloads/controllers/deployment/ https://raw.githubusercontent.com/yannh/kubeconform/master/Readme.md
 проверки: ! grep -rInE "^[[:space:]-]*image:[[:space:]]*[\"']?[^\"'[:space:]]+:latest([\"'[:space:]@]|$)" --include=*.y*ml --exclude-dir=node_modules --exclude-dir=.git . || ! grep -rInE "^[[:space:]-]*image:[[:space:]]*[\"']?[a-z0-9./_-]+[\"']?[[:space:]]*$" --include=*.y*ml --exclude-dir=node_modules --exclude-dir=.git . || ! grep -rInE "^[[:space:]]*(privileged|allowPrivilegeEscalation|hostNetwork|hostPID|hostIPC):[[:space:]]*true" --include=*.y*ml --exclude-dir=node_modules --exclude-dir=.git . || ! grep -rlE "^kind:[[:space:]]*Secret[[:space:]]*$" --include=*.y*ml --exclude-dir=templates --exclude-dir=node_modules --exclude-dir=.git . || find . -name .git -prune -o \( -name 'kustomization.y*ml' -o -name Chart.yaml \) -exec sh -c 'f=$(mktemp); for x; do d=${x%/*}; case $x in *Chart.yaml) helm lint --quiet "$d" > /dev/null && helm template "$d";; *) kubectl kustomize "$d";; esac > "$f" && kubeconform -strict -ignore-missing-schemas - < "$f" && continue; echo "✗ $d"; exit 1; done' sh {} + || find . -name .git -prune -o -name node_modules -prune -o -name templates -prune -o -name '*.y*ml' -exec sh -c 'for m; do for x in "${m%/*}"/kustomization.y*ml "${m%/*}"/Chart.yaml; do [ -e "$x" ] && continue 2; done; grep -q "^kind:" "$m" && printf "%s\0" "$m"; done' sh {} + | xargs -0 -r kubeconform -strict -ignore-missing-schemas
 ---
@@ -27,7 +27,7 @@ deploy/
   base/        kustomization.yaml, deployment.yaml, service.yaml, configmap.yaml, pdb.yaml
   overlays/    dev/, prod/ — kustomization.yaml с патчами (реплики, ресурсы, образ)
 ```
-Helm (`Chart.yaml`, `values.yaml`, `templates/`) — пакет для чужих установок; своё приложение — kustomize. Одно из двух.
+Helm (`Chart.yaml`, `templates/`) — пакет для чужих установок, своё — kustomize. Одно из двух.
 
 ```yaml
 spec:
@@ -69,9 +69,9 @@ spec:
 
 ## Частые ошибки
 
-- Liveness проверяет базу и соседей, а не тупик процесса — каскад перезапусков под нагрузкой.
-- Нет `startupProbe` у медленного старта — liveness убивает под до готовности.
-- `readOnlyRootFilesystem` без `emptyDir` для `/tmp` — сбой записи.
+- Liveness проверяет базу и соседей, а не тупик процесса — каскад перезапусков.
+- Нет `startupProbe` у медленного старта — liveness убивает под раньше готовности.
+- `readOnlyRootFilesystem` без `emptyDir` на `/tmp` — сбой записи.
 - Тесный `limits.cpu` — троттлинг.
 - PDB с `minAvailable` = числу реплик — узел не дренируется.
 - Метка `version` в `selector` Deployment (неизменяем) — релиз не применится.
