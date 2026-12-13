@@ -350,13 +350,14 @@ def mark(cards, etalon_ids, shelf_ids):
 
 
 def marks(etalons=ETALONS, shelf=SHELF):
-    """id эталонов (основной скилл и агент каждой темы) и id того, что лежит на складе."""
+    """id эталонов (скилл темы, парный ему из also и агент темы) и id того, что лежит на складе."""
     etalon_ids, shelf_ids = set(), set()
     if os.path.exists(etalons):
         with open(etalons, encoding="utf-8") as handle:
             topics = json.load(handle).get("topics", {})
         for topic in topics.values():
-            etalon_ids.update(i for i in (topic.get("etalon"), (topic.get("agent") or {}).get("id")) if i)
+            ids = [topic.get("etalon"), (topic.get("agent") or {}).get("id")] + list(topic.get("also") or [])
+            etalon_ids.update(i for i in ids if i)
     for path in sorted(glob.glob(os.path.join(shelf, "*", "*", "card.json"))):
         with open(path, encoding="utf-8") as handle:
             catalog_id = json.load(handle).get("catalog")

@@ -161,13 +161,13 @@ class Mark(unittest.TestCase):
             etalons = os.path.join(tmp, "etalon-skills.json")
             with open(etalons, "w") as handle:
                 json.dump({"topics": {"ревью": {"etalon": "a/tdd", "agent": {"id": "b/review"}},
-                                      "план": {"etalon": "a/tdd", "agent": None}}}, handle)
+                                      "план": {"etalon": "a/tdd", "agent": None, "also": ["d/pair"]}}}, handle)
             for name, card in (("one", {"catalog": "c/other"}), ("two", {"name": "без каталога"})):
                 os.makedirs(os.path.join(tmp, "shelf", "skills", name))
                 with open(os.path.join(tmp, "shelf", "skills", name, "card.json"), "w") as handle:
                     json.dump(card, handle)
             etalon_ids, shelf_ids = library.marks(etalons, os.path.join(tmp, "shelf"))
-        self.assertEqual(etalon_ids, {"a/tdd", "b/review"})
+        self.assertEqual(etalon_ids, {"a/tdd", "b/review", "d/pair"})
         self.assertEqual(shelf_ids, {"c/other"})
 
 
