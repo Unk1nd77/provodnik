@@ -61,6 +61,8 @@ class Hooks(unittest.TestCase):
             return "allow", ""
         answer = json.loads(out.stdout)["hookSpecificOutput"]  # кривая форма ответа = отказ не сработает
         self.assertEqual(answer["hookEventName"], "PreToolUse")
+        if "permissionDecision" not in answer:  # совет без запрета: решение за обычными правами
+            return "allow", answer["additionalContext"]
         return answer["permissionDecision"], answer["permissionDecisionReason"]
 
     def decide(self, tool, data, **kw):
@@ -354,28 +356,71 @@ class GateGapTests(Hooks):
         self.ext, self.tech = uncovered_extension()
         self.path = os.path.join(self.p, "src", "main" + self.ext)
 
-    def test_code_with_empty_book_is_denied_and_named(self):
+    # пробел книги — совет, не запрет (слово владельца 13.12: «спрашивать»); строку требует конец хода
+    def test_code_with_empty_book_is_named_not_denied(self):
         decision, reason = self.run_hook(GATE, "Write", {"file_path": self.path, "content": "x\n"})
-        self.assertEqual(decision, "deny", reason)
+        self.assertEqual(decision, "allow", reason)
         self.assertIn(f"книга пуста для {self.tech}", reason)
         self.assertIn("craft-deviations.md", reason)
+        self.assertIn("library.py find", reason)
 
-    def test_shell_write_with_empty_book_is_denied(self):
-        self.assertEqual(self.bash(f"echo x > src/main{self.ext}"), "deny")
+    def test_shell_write_with_empty_book_is_named(self):
+        decision, reason = self.run_hook(GATE, "Bash", {"command": f"echo x > src/main{self.ext}"})
+        self.assertEqual(decision, "allow")
+        self.assertIn(f"книга пуста для {self.tech}", reason)
 
-    def test_deviation_line_opens_the_gap(self):
+    def test_deviation_line_silences_the_gap(self):
         self.put("route/craft-deviations.md", f"- {self.tech}: книги нет — по документации — слово владельца\n")
-        self.assertEqual(self.decide("Write", {"file_path": self.path, "content": "x\n"}), "allow")
+        self.assertEqual(self.run_hook(GATE, "Write", {"file_path": self.path, "content": "x\n"}), ("allow", ""))
 
-    def test_line_for_another_technology_does_not_open_it(self):
+    def test_line_for_another_technology_does_not_silence_it(self):
         self.put("route/craft-deviations.md", "- python: книги нет — не то\n")
-        self.assertEqual(self.decide("Write", {"file_path": self.path, "content": "x\n"}), "deny")
+        self.assertIn("книга пуста", self.run_hook(GATE, "Write", {"file_path": self.path, "content": "x\n"})[1])
 
     def test_non_code_and_route_files_are_not_gated(self):
         for rel in ("notes.md", "data.json", f"route/tool{self.ext}"):
             with self.subTest(rel):
                 self.assertEqual(self.decide("Write", {"file_path": os.path.join(self.p, rel), "content": "x\n"}),
                                  "allow")
+
+
+class GateRouteFirstTests(Hooks):
+    """Опыт 13.12 (Gleam, Zig): ROUTE.md писали вместе с кодом или после — ворота молчали."""
+    hook = GATE
+
+    def setUp(self):
+        super().setUp()
+        os.remove(os.path.join(self.p, "ROUTE.md"))
+        self.ext, self.tech = uncovered_extension()
+        self.transcript = os.path.join(self.p, "t.jsonl")
+        with open(self.transcript, "w") as handle:
+            handle.write(json.dumps({"type": "tool_use", "name": "Skill", "input": {"skill": "provodnik:provodnik"}}) + "\n")
+
+    def hook_with(self, tool, data, transcript=True):
+        raw = json.dumps({"tool_name": tool, "tool_input": data, "cwd": self.p, "hook_event_name": "PreToolUse",
+                          "transcript_path": self.transcript if transcript else ""})
+        return self.run_hook(GATE, tool, data, raw=raw)
+
+    def test_code_before_route_is_denied_when_provodnik_is_on(self):
+        decision, reason = self.hook_with("Write", {"file_path": os.path.join(self.p, "src", "a" + self.ext), "content": "x\n"})
+        self.assertEqual(decision, "deny")
+        self.assertIn("код до маршрута", reason)
+
+    def test_without_provodnik_nothing_changes(self):
+        self.assertEqual(self.hook_with("Write", {"file_path": os.path.join(self.p, "a" + self.ext), "content": "x"},
+                                        transcript=False)[0], "allow")
+
+    def test_route_written_in_same_command_counts(self):
+        command = f"cat > ROUTE.md <<'EOF'\n# Маршрут\nEOF\ncat > main{self.ext} <<'EOF'\nx\nEOF"
+        decision, reason = self.hook_with("Bash", {"command": command})
+        self.assertEqual(decision, "allow")
+        self.assertIn("книга пуста", reason)
+
+    def test_route_reports_folder_marks_the_project(self):
+        self.put("route/reports/razbor.md", "разбор\n")
+        decision, reason = self.hook_with("Write", {"file_path": os.path.join(self.p, "a" + self.ext), "content": "x"})
+        self.assertEqual(decision, "allow")
+        self.assertIn("книга пуста", reason)
 
 
 class GuardShlexRegression(Hooks):

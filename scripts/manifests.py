@@ -1,4 +1,5 @@
-"""Чтение списков зависимостей: package.json, pyproject.toml, requirements*.txt, Cargo.toml.
+"""Чтение списков зависимостей: package.json, pyproject.toml, requirements*.txt, Cargo.toml,
+go.mod, gleam.toml, mix.exs, Gemfile, composer.json, build.zig.zon.
 
 Один источник для проверки свежести, ворот и проверялки. Ничего не пишет и не
 ходит в сеть. Непонятный файл — пустой список, а не ошибка.
@@ -8,7 +9,9 @@ import os
 import re
 import tomllib
 
-NAMES = ("package.json", "pyproject.toml", "Cargo.toml")
+NAMES = ("package.json", "pyproject.toml", "Cargo.toml",
+         # опыт 13.12 (Gleam, Zig): ворота зависимостей молчали на незнакомых манифестах
+         "go.mod", "gleam.toml", "mix.exs", "Gemfile", "composer.json", "build.zig.zon")
 SKIP_DIRS = {"node_modules", ".git", ".venv", "venv", "dist", "build", "target", ".next",
              "__pycache__", ".wrangler", ".astro"}
 
@@ -69,6 +72,30 @@ def parse(path, text):
                 for name, spec in (data.get(block) or {}).items():
                     version = spec if isinstance(spec, str) else (spec or {}).get("version", "")
                     found.append({"eco": "cargo", "name": name, "version": _floor(version)})
+        elif base == "go.mod":
+            for match in re.finditer(r"^\s*(?:require\s+)?([\w.-]+\.[\w.-]+/[^\s]+)\s+v([\d.]+)", text, re.M):
+                found.append({"eco": "go", "name": match.group(1), "version": match.group(2)})
+        elif base == "gleam.toml":
+            data = tomllib.loads(text)
+            for block in ("dependencies", "dev-dependencies", "dev_dependencies"):
+                for name, spec in (data.get(block) or {}).items():
+                    found.append({"eco": "hex", "name": name, "version": _floor(spec if isinstance(spec, str) else "")})
+        elif base == "mix.exs":
+            for match in re.finditer(r"\{:(\w+)\s*,\s*(?:\"([^\"]*)\")?", text):
+                found.append({"eco": "hex", "name": match.group(1), "version": _floor(match.group(2))})
+        elif base == "Gemfile":
+            for match in re.finditer(r"^\s*gem\s+['\"]([\w.-]+)['\"](?:\s*,\s*['\"]([^'\"]*)['\"])?", text, re.M):
+                found.append({"eco": "rubygems", "name": match.group(1), "version": _floor(match.group(2))})
+        elif base == "composer.json":
+            data = json.loads(text)
+            for block in ("require", "require-dev"):
+                for name, spec in (data.get(block) or {}).items():
+                    if "/" in name:  # php и ext-* — не пакеты
+                        found.append({"eco": "packagist", "name": name, "version": _floor(spec)})
+        elif base == "build.zig.zon":
+            deps = re.search(r"\.dependencies\s*=\s*\.\{(.*)", text, re.S)
+            for match in re.finditer(r"\.@?\"?([\w-]+)\"?\s*=\s*\.\{", deps.group(1) if deps else ""):
+                found.append({"eco": "zig", "name": match.group(1), "version": ""})
         else:
             for line in text.splitlines():
                 line = line.split("#")[0].strip()
@@ -113,9 +140,23 @@ INSTALL = re.compile(
     r"|(uv|poetry|pdm)\s+add|(cargo)\s+add)\b([^;&|\n]*)")
 
 
+OTHER_INSTALL = re.compile(r"(?:^|[;&|]\s*)(go\s+get|gleam\s+add|bundle\s+add|composer\s+require|mix\s+hex\.install)"
+                           r"\s+([^;&|\n]*)")
+OTHER_ECO = {"go": "go", "gleam": "hex", "bundle": "rubygems", "composer": "packagist", "mix": "hex"}
+
+
 def from_command(command):
-    """Пакеты, которые ставит команда оболочки (npm install x, uv add y, cargo add z)."""
+    """Пакеты, которые ставит команда оболочки (npm install x, uv add y, cargo add z, go get, gleam add…)."""
     found = []
+    for match in OTHER_INSTALL.finditer(command or ""):
+        eco = OTHER_ECO[match.group(1).split()[0]]
+        for word in match.group(2).split():
+            if re.match(r"\d*[<>]", word):  # перенаправление: дальше не пакеты
+                break
+            if word.startswith("-"):
+                continue
+            name, _, version = word.strip("\"'").partition("@" if eco == "go" else ":")
+            found.append({"eco": eco, "name": name, "version": _floor(version)})
     for match in INSTALL.finditer(command or ""):
         eco = "npm" if match.group(1) else ("cargo" if match.group(4) else "pypi")
         # перенаправления (2>&1, > log.txt, < in) — не пакеты; «>=» в кавычках — версия, а не перенаправление

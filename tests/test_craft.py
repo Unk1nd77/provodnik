@@ -201,12 +201,12 @@ class CraftTest(unittest.TestCase):
         self.assertEqual(craft.needed(self.project), ["api"])
 
     def test_code_is_read_in_each_code_language(self):
-        for ext in (".py", ".ts", ".js", ".rs", ".go"):
+        for ext in (".py", ".ts", ".js", ".rs", ".go", ".rb", ".kt", ".tsx", ".yml"):
             with self.subTest(ext):
                 self.put("src/bot" + ext, "import anthropic\n")
                 self.assertIn("api", craft.needed(self.project))
                 os.remove(os.path.join(self.project, "src", "bot" + ext))
-        self.put("src/bot.rb", "import anthropic\n")
+        self.put("src/notes.txt", "import anthropic\n")  # проза не код
         self.assertNotIn("api", craft.needed(self.project))
 
     def test_skipped_folders_do_not_count(self):
@@ -296,6 +296,22 @@ class GapTest(unittest.TestCase):
     def test_code_without_any_entry_is_a_gap(self):
         self.assertEqual(self.gap("src/main.rs"), "rust")
         self.assertEqual(self.gap("web/app.tsx"), "typescript")
+
+    def test_niche_languages_are_a_gap_not_silence(self):
+        """Опыт 13.12: Gleam и Zig ворота не видели — пробел книги не звучал."""
+        for rel, tech in (("src/app.gleam", "gleam"), ("src/main.zig", "zig"), ("lib/a.ex", "elixir"),
+                          ("fw/main.c", "c"), ("app/lib/main.dart", "dart")):
+            with self.subTest(rel):
+                self.assertEqual(self.gap(rel), tech)
+
+    def test_ci_folder_and_path_masks_are_seen(self):
+        self.entry("gha", API.replace("id: api", "id: gha").replace(
+            "deps=pypi:anthropic,npm:@anthropic-ai/sdk; code=import anthropic|from anthropic", "files=.github/workflows/*.yml"))
+        self.put(".github/workflows/ci.yml", "on: push\n")
+        self.put(".hidden/x.yml", "on: push\n")
+        self.assertIn(".github/workflows/ci.yml", list(craft.project_files(self.project)))
+        self.assertNotIn(".hidden/x.yml", list(craft.project_files(self.project)))
+        self.assertIn("gha", craft.needed(self.project))
 
     def test_covered_technology_and_non_code_are_not_a_gap(self):
         for rel in ("src/app.py", "README.md", "data.json", "main.rsx", "Makefile"):
@@ -424,10 +440,10 @@ class LintTest(unittest.TestCase):
         self.assertEqual(len(self.lint(self.text(checked=(self.today + day).isoformat()))[0]), 1)
 
     def test_short_section_size(self):
-        self.assertEqual(self.lint(self.text(short="я" * 1000)), ([], []))
-        errors, warns = self.lint(self.text(short="я" * 1050))
+        self.assertEqual(self.lint(self.text(short="я" * 1200)), ([], []))  # предел 1200 — слово владельца 13.12
+        errors, warns = self.lint(self.text(short="я" * 1250))
         self.assertEqual((errors, len(warns)), ([], 1))
-        self.assertEqual(len(self.lint(self.text(short="я" * 1101))[0]), 1)
+        self.assertEqual(len(self.lint(self.text(short="я" * 1321))[0]), 1)
 
     def test_short_section_is_required(self):
         errors = self.lint(self.text().replace("## Коротко", "## Кратко"))[0]

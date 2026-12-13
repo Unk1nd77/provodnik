@@ -40,14 +40,24 @@ BOOK = os.path.join(ROOT, "craft")
 TAKEN = os.path.join("route", "craft.json")
 DEVIATIONS = os.path.join("route", "craft-deviations.md")
 STALE_DAYS = 90
-SHORT_LIMIT, TEXT_LIMIT = 1000, 6000  # знаков; сверх — предупреждение, сверх +10 % — ошибка
+SHORT_LIMIT, TEXT_LIMIT = 1200, 6000  # знаков; сверх — предупреждение, сверх +10 % — ошибка
 REQUIRED = ("id", "вид", "применяется", "проверено", "статус", "источники", "проверки")
 KINDS = ("основа", "рецепт")
 # технология кода по расширению: под неё в книге должна быть хоть одна запись, иначе — пробел книги
 TECH = {".py": "python", ".js": "javascript", ".mjs": "javascript", ".cjs": "javascript", ".jsx": "javascript",
         ".ts": "typescript", ".tsx": "typescript", ".rs": "rust", ".go": "go", ".java": "java",
         ".kt": "kotlin", ".swift": "swift", ".rb": "ruby", ".php": "php", ".cs": "csharp",
-        ".vue": "vue", ".svelte": "svelte", ".astro": "astro"}
+        ".vue": "vue", ".svelte": "svelte", ".astro": "astro",
+        ".kts": "kotlin", ".scala": "scala", ".groovy": "groovy", ".clj": "clojure", ".cljs": "clojure",
+        ".c": "c", ".h": "c", ".cpp": "cpp", ".cc": "cpp", ".cxx": "cpp", ".hpp": "cpp", ".m": "objective-c",
+        ".zig": "zig", ".nim": "nim", ".d": "d", ".v": "vlang", ".odin": "odin",
+        ".erl": "erlang", ".hrl": "erlang", ".ex": "elixir", ".exs": "elixir", ".gleam": "gleam",
+        ".hs": "haskell", ".ml": "ocaml", ".mli": "ocaml", ".fs": "fsharp", ".elm": "elm", ".purs": "purescript",
+        ".dart": "dart", ".lua": "lua", ".pl": "perl", ".r": "r", ".jl": "julia", ".cr": "crystal",
+        ".sol": "solidity", ".move": "move", ".cairo": "cairo", ".sv": "systemverilog", ".vhd": "vhdl",
+        ".gd": "gdscript", ".cu": "cuda", ".f90": "fortran", ".mojo": "mojo", ".wat": "webassembly"}
+PROSE = (".md", ".markdown", ".txt", ".rst", ".adoc")
+SHOWN_DIRS = {".github", ".gitlab", ".circleci"}  # служебные папки с точкой, которые книге нужны (CI)
 SKIP_DIRS = {".git", ".venv", "venv", "node_modules", "target", "dist", "build", "__pycache__", ".claude", "route"}
 
 
@@ -106,15 +116,18 @@ def applies_to_file(entry, rel, content=""):
     rule = entry["rule"]
     if any(rel.endswith(ext) for ext in rule["ext"]):
         return True
-    if any(fnmatch.fnmatch(os.path.basename(rel), pattern) for pattern in rule["files"]):
+    if any(fnmatch.fnmatch(os.path.basename(rel), pattern) or "/" in pattern and fnmatch.fnmatch(rel, pattern)
+           for pattern in rule["files"]):  # «Dockerfile» — по имени, «.github/workflows/*.yml» — по пути
         return True
+    if rel.lower().endswith(PROSE):  # проза не код: «postgres://» в README записи не требует
+        return False
     return bool(content) and any(re.search(pattern, content) for pattern in rule["code"])
 
 
 def project_files(project, limit=3000):
     seen = 0
     for folder, dirs, names in os.walk(project):
-        dirs[:] = [d for d in dirs if d not in SKIP_DIRS and not d.startswith(".")]
+        dirs[:] = [d for d in dirs if d not in SKIP_DIRS and (not d.startswith(".") or d in SHOWN_DIRS)]
         for name in names:
             seen += 1
             if seen > limit:
@@ -134,7 +147,7 @@ def needed(project, entries=None):
         hit = hit or any(applies_to_file(entry, rel) for rel in files)
         if not hit and rule["code"]:
             for rel in files:
-                if rel.endswith((".py", ".ts", ".js", ".rs", ".go")):
+                if tech_of(rel) or rel.endswith((".yml", ".yaml", ".toml", ".json", ".html", ".css", ".tf", ".sql")):
                     if applies_to_file(entry, rel, rules.read(os.path.join(project, rel))[:20000]):
                         hit = True
                         break

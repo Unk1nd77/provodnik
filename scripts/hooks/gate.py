@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """Ворота: новая зависимость или новая крупная часть кода — только с карточкой решения.
 
-Срабатывает перед записью файла и перед командой оболочки, и только в проекте,
-где есть ROUTE.md. Останавливает три случая:
+Срабатывает перед записью файла и перед командой оболочки, в проекте с ROUTE.md (или route/reports,
+route/decisions; или ROUTE.md пишется той же командой). Код вне такого проекта, когда в сессии загружен
+скилл Проводника, — отказ «сначала маршрут». Останавливает три случая:
   1. в манифест (package.json, pyproject.toml, requirements*.txt, Cargo.toml) или
      командой установки добавляется пакет, которого нет ни в одной годной карточке;
   2. создаётся новый файл с кодом от 150 строк, не покрытый карточкой;
-  3. код пишется без взятой записи книги крафта — или на технологии, под которую книга
-     пуста (тогда нужна строка в route/craft-deviations.md).
+  3. код пишется без взятой записи книги крафта.
+Технология, под которую книга пуста, не запрещается (слово владельца 13.12): агенту уходит совет
+искать в библиотеке и записать отступление; без строки отступления конец хода вернёт шаг.
 В ответе говорит, чего не хватает и как это получить. Всё остальное пропускает.
 
 Что НЕ делает: ничего не пишет на диск, не ходит в сеть, не меняет команду.
@@ -22,10 +24,15 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 
 
+NOTES = []  # советы без запрета (пробел книги): отдаются агенту, если ни одни ворота не закрылись
+ROUTE_MARKS = ("ROUTE.md", os.path.join("route", "reports"), os.path.join("route", "decisions"))
+NEW_ROUTES = set()  # папки, где ROUTE.md пишется той же командой оболочки, что и код
+
+
 def find_project(start):
     folder = start if os.path.isdir(start) else os.path.dirname(start)
     for _ in range(8):
-        if os.path.exists(os.path.join(folder, "ROUTE.md")):
+        if folder in NEW_ROUTES or any(os.path.exists(os.path.join(folder, mark)) for mark in ROUTE_MARKS):
             return folder
         parent = os.path.dirname(folder)
         if parent == folder:
@@ -120,13 +127,10 @@ def craft_gate(project, rel, content):
     """Код без взятой записи книги крафта не пишется: ворота отдают агенту её «Коротко»."""
     import craft  # noqa: E402
     tech = craft.gap_for_file(project, rel)
-    if tech:  # пробел книги: не молчать, а сказать и дать выход строкой отступления
-        print(json.dumps({"hookSpecificOutput": {
-            "hookEventName": "PreToolUse",
-            "permissionDecision": "deny",
-            "permissionDecisionReason": f"Ворота Проводника: {rel} — {craft.gap_text(tech, project)}",
-        }}, ensure_ascii=False))
-        sys.exit(0)
+    if tech:  # пробел книги: не молчать и не запрещать (слово владельца 13.12) — сказать; конец хода спросит строку
+        library = os.path.join(ROOT, "scripts", "library.py")
+        NOTES.append(f"Проводник: {rel} — {craft.gap_text(tech, project)} Сначала поищи готовое: "
+                     f"python3 {library} find {tech} (и --kind link). Без строки отступления хук конца хода вернёт шаг.")
     missing = craft.missing_for_file(project, rel, content)
     if not missing:
         return
@@ -146,6 +150,32 @@ def craft_gate(project, rel, content):
     sys.exit(0)
 
 
+def provodnik_on(transcript):
+    """В этой сессии загружен скилл Проводника — значит, работа идёт по маршруту."""
+    try:
+        with open(transcript, errors="ignore") as handle:
+            return any('"provodnik:provodnik"' in line or "skills/provodnik/SKILL.md" in line for line in handle)
+    except (OSError, TypeError):
+        return False
+
+
+def route_first(path, event):
+    """Код вне проекта с ROUTE.md, а Проводник включён: сначала маршрут и «До кода», потом код."""
+    import craft  # noqa: E402
+    if not craft.tech_of(path) or not provodnik_on(event.get("transcript_path")):
+        return
+    print(json.dumps({"hookSpecificOutput": {
+        "hookEventName": "PreToolUse",
+        "permissionDecision": "deny",
+        "permissionDecisionReason": (
+            f"Ворота Проводника: {path} — код до маршрута. Проводник включён, а ROUTE.md рядом нет. "
+            "Сначала маршрут (templates/ROUTE.md в корень проекта, отдельной записью), затем «До кода» "
+            f"из {os.path.join(ROOT, 'skills', 'provodnik', 'build.md')}: craft.py match/take, library.py find, "
+            "etalon.py list — и только потом код."),
+    }}, ensure_ascii=False))
+    sys.exit(0)
+
+
 def main():
     event = json.load(sys.stdin)
     tool, data = event.get("tool_name"), event.get("tool_input") or {}
@@ -157,11 +187,15 @@ def main():
     new_deps, new_part, project = [], "", None
     if tool == "Bash":
         command = data.get("command") or ""
+        written = written_by_command(command, cwd)
+        NEW_ROUTES.update(os.path.dirname(p) for p in written if os.path.basename(p) == "ROUTE.md")
         home = find_project(cwd)
-        for path in written_by_command(command, cwd):  # cat > x.py, tee, open(..., "w") — тоже запись кода
+        for path in written:  # cat > x.py, tee, open(..., "w") — тоже запись кода
             if home:
                 foreign_gate(home, path)
             target_project = find_project(path)
+            if not target_project:
+                route_first(path, event)
             if target_project:
                 rel = os.path.relpath(path, target_project)
                 if not rel.startswith(("..", "route" + os.sep, ".claude" + os.sep)):
@@ -179,6 +213,7 @@ def main():
             foreign_gate(home, os.path.normpath(path))
         project = find_project(path)
         if not project:
+            route_first(path, event)
             return
         old = read(path)
         rel = os.path.relpath(path, project)
@@ -229,9 +264,17 @@ def main():
     }}, ensure_ascii=False))
 
 
+def flush_notes():
+    if NOTES:
+        print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse",
+                                                 "additionalContext": "\n".join(dict.fromkeys(NOTES))}},
+                         ensure_ascii=False))
+
+
 if __name__ == "__main__":
     try:
         main()
+        flush_notes()
     except Exception:  # сбой ворот не пропускает молча: действие ждёт слова человека
         try:
             sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))

@@ -120,7 +120,9 @@ class Find(unittest.TestCase):
     def test_all_words_must_match_and_name_ranks_first(self):
         ids = [c["name"] for c in library.find(self.CARDS, "telegram bot")]
         self.assertEqual(ids, ["telegram-bot", "bot-helper"])
-        self.assertEqual(library.find(self.CARDS, "telegram rust"), [])
+        # нет карточки со всеми словами — берутся те, где слов больше всего (опыт 13.12: «gleam http sqlite» давал 0)
+        self.assertEqual(len(library.find(self.CARDS, "telegram rust")), 3)
+        self.assertEqual([c["name"] for c in library.find(self.CARDS, "telegram bot python")], ["telegram-bot"])
 
     def test_filters(self):
         self.assertEqual([c["name"] for c in library.find(self.CARDS, "", tech="rust")], ["rust-review"])
@@ -131,6 +133,23 @@ class Find(unittest.TestCase):
         cards = [make("a/b", "curated", "s/SKILL.md", "9", "x", "Covers testing")]
         self.assertEqual(len(library.find(cards, "test")), 1)
         self.assertEqual(library.find(cards, "sting"), [])
+
+    def test_search_drops_filter_and_names_missing_words(self):
+        found, notes = library.search(self.CARDS, "rust", stage="безопасность")
+        self.assertEqual([c["name"] for c in found], ["rust-review"])
+        self.assertIn("без него", notes[0])
+        found, notes = library.search(self.CARDS, "rust gleam")
+        self.assertTrue(any("gleam" in n for n in notes))
+
+    def test_empty_search_sends_to_scout(self):
+        found, notes = library.search(self.CARDS, "zig")
+        self.assertEqual(found, [])
+        self.assertIn("разведчика", notes[-1])
+
+    def test_go_is_not_tagged_from_plain_english(self):
+        self.assertNotIn("go", library.tags("Use it for any embedded project, go step by step", library.TECH_WORDS))
+        self.assertIn("embedded", library.tags("ESP32 firmware", library.TECH_WORDS))
+        self.assertIn("go", library.tags("Idiomatic Go code and goroutines", library.TECH_WORDS))
 
     def test_name_match_starts_a_word(self):
         cards = [make("a/b", "curated", "s/1/SKILL.md", "8", "manim-video", "Manim explainers"),

@@ -115,7 +115,7 @@ def result_of(stream):
 def builder(prompt, wt):
     """Один вызов строителя: (ответ, занятость окон)."""
     out = sh(["claude", "-p", prompt, "--model", "sonnet", "--output-format", "stream-json", "--verbose",
-              "--max-budget-usd", BUILDER_USD, "--allowedTools", "Read,Grep,Glob,Edit,Write,Bash"], wt)
+              "--max-budget-usd", BUILDER_USD, "--allowedTools", "Read,Grep,Glob,Edit,Write,Bash,Skill,Agent"], wt)
     return result_of(out.stdout), window(out.stdout)
 
 

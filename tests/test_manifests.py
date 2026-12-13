@@ -231,5 +231,41 @@ class CommandTest(unittest.TestCase):
         self.check("npm install b>out", [("npm", "b", "")])
 
 
+class OtherEcosystemsTest(unittest.TestCase):
+    """Опыт 13.12 (Gleam, Zig): ворота зависимостей не знали этих манифестов. Образцы — по форматам из документации."""
+
+    def deps(self, name, text):
+        return [(d["eco"], d["name"], d["version"]) for d in manifests.parse(name, text)]
+
+    def test_each_manifest_is_known(self):
+        for name in ("go.mod", "gleam.toml", "mix.exs", "Gemfile", "composer.json", "build.zig.zon"):
+            self.assertTrue(manifests.is_manifest("/x/" + name), name)
+
+    def test_go_mod(self):
+        text = "module x\n\ngo 1.24\n\nrequire (\n\tgithub.com/gin-gonic/gin v1.10.0\n\tgolang.org/x/net v0.30.0 // indirect\n)\nrequire github.com/a/b v2.0.1\n"
+        self.assertEqual(self.deps("go.mod", text), [("go", "github.com/gin-gonic/gin", "1.10.0"),
+                                                     ("go", "golang.org/x/net", "0.30.0"), ("go", "github.com/a/b", "2.0.1")])
+
+    def test_gleam_and_mix(self):
+        self.assertEqual(self.deps("gleam.toml", 'name = "x"\n[dependencies]\ngleam_stdlib = ">= 0.44.0 and < 2.0.0"\nmist = ">= 4.0.0"\n'),
+                         [("hex", "gleam_stdlib", "0.44.0"), ("hex", "mist", "4.0.0")])
+        self.assertEqual(self.deps("mix.exs", 'defp deps do\n  [{:phoenix, "~> 1.7.14"}, {:jason, "~> 1.2"}]\nend\n'),
+                         [("hex", "phoenix", "1.7.14"), ("hex", "jason", "1.2")])
+
+    def test_gemfile_composer_zig(self):
+        self.assertEqual(self.deps("Gemfile", 'source "https://rubygems.org"\ngem "rails", "~> 8.0"\ngem \'puma\'\n'),
+                         [("rubygems", "rails", "8.0"), ("rubygems", "puma", "")])
+        self.assertEqual(self.deps("composer.json", '{"require": {"php": ">=8.3", "laravel/framework": "^12.0"}}'),
+                         [("packagist", "laravel/framework", "12.0")])
+        zon = '.{\n .name = .x,\n .dependencies = .{\n  .microzig = .{ .url = "u", .hash = "h" },\n },\n}\n'
+        self.assertEqual(self.deps("build.zig.zon", zon), [("zig", "microzig", "")])
+
+    def test_install_commands(self):
+        got = [(d["eco"], d["name"]) for d in manifests.from_command(
+            "go get github.com/a/b@v1.2.0 && gleam add mist && bundle add rails && composer require laravel/framework 2>&1")]
+        self.assertEqual(got, [("go", "github.com/a/b"), ("hex", "mist"), ("rubygems", "rails"),
+                               ("packagist", "laravel/framework")])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -124,6 +124,7 @@ def quick_checks(project, only_fixable=False):
         found.append("в ROUTE.md нет строки «Хорошо, когда»: кто этим пользуется и по чему человек поймёт, "
                      "что результат хороший, а не просто работает (закон 5)")
     found += gate_checks(project)
+    found += craft_checks(project)
     found += work_checks(project, route)
     depth = "-1" if only_fixable else "-20"
     bad = [s for s in git(project, "log", depth, "--format=%s").splitlines() if BAD_COMMIT.search(s)]
@@ -303,6 +304,33 @@ def gate_checks(project):
                 found.append(f"шаг {step['id']} отмечен «готово», но {kind} не пройдено: проведи и запиши "
                              f"`steps.py pass <проект> {step['id']} {kind} …` или верни статус «в работе»")
     return found
+
+
+def craft_checks(project):
+    """«До кода» не пройден: код есть, а книга не взята и отступлений нет; пробел книги без строки."""
+    import craft  # craft импортирует rules — поэтому здесь, а не наверху
+    try:
+        files = [rel for rel in craft.project_files(project) if craft.tech_of(rel)]
+        if not files:
+            return []
+        found = []
+        holes, notes = craft.gaps(project), craft.noted(project)
+        for tech, where in sorted(holes.items()):
+            if tech not in notes:
+                found.append(f"код на {tech} ({where[0]}), а книга для {tech} пуста и строки в "
+                             f"route/craft-deviations.md нет: поищи готовое (`library.py find {tech}`), запиши "
+                             f"«{tech}: книги нет — как делаем — по какому источнику — чьё слово» (закон 4)")
+        if not craft.taken(project) and not craft.waived(project) and not notes:
+            found.append("код есть, а «До кода» не пройден: ни одна запись книги не взята (route/craft.json пуст) и "
+                         "отступлений нет — `craft.py match`, `craft.py take`, `library.py find` (build.md, закон 4)")
+        reports = glob.glob(os.path.join(project, "route", "reports", "*шаг*.md"))
+        bare = [os.path.basename(p) for p in reports if "До кода" not in read(p)]
+        if bare:
+            found.append(f"в отчёте шага нет строки «До кода»: {', '.join(sorted(bare)[:3])} — что взято из книги, "
+                         "библиотеки и эталона до кода (build.md)")
+        return found
+    except Exception:  # noqa: BLE001 — проверка книги не должна ронять остальные законы
+        return []
 
 
 # ---------- что ждёт человека ----------

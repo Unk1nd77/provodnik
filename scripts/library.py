@@ -55,7 +55,7 @@ TECH_WORDS = {
     "angular": r"angular",
     "svelte": r"svelte",
     "rust": r"\brust\b|cargo|tokio",
-    "go": r"golang|\bgo\b(?! to)",
+    "go": r"golang|\bgo (?:modules?|code|services?|programs?|developers?|projects?|backends?|apps?|tests?)\b|\bgo\.mod|goroutine|\b(?:in|with|for|written in) go\b(?! to)",
     "java": r"\bjava\b|spring boot|\bspring\b",
     "kotlin": r"kotlin",
     "swift": r"swift|\bios\b|xcode",
@@ -82,6 +82,19 @@ TECH_WORDS = {
     "data": r"data pipeline|etl|analytics|machine learning|\bml\b|pandas|spark|jupyter",
     "payments": r"stripe|payment|billing|checkout",
     "messaging": r"telegram|slack|discord|whatsapp",
+    "embedded": r"embedded|firmware|microcontroller|\bmcu\b|esp32|esp-idf|stm32|arduino|\brtos|zephyr|risc-?v|\bpico\b",
+    "c": r"\bc language|\bansi c\b|\bc99\b|\bc11\b|\bc17\b|embedded c\b|\bin c\b",
+    "zig": r"\bzig\b",
+    "elixir": r"elixir|phoenix|liveview|\berlang|\bbeam\b|\botp\b|gleam",
+    "haskell": r"haskell",
+    "scala": r"\bscala\b",
+    "clojure": r"clojure",
+    "ocaml": r"ocaml",
+    "lua": r"\blua\b|neovim",
+    "julia": r"\bjulia\b",
+    "web3": r"solidity|ethereum|smart contract|\bevm\b|blockchain|web3|solana",
+    "games": r"godot|\bunity\b|unreal|bevy|game dev|gamedev|\bgame engine",
+    "desktop": r"tauri|electron|\bqt\b|\bgtk|desktop app|\bwpf\b|winui",
 }
 SKIP_PARTS = re.compile(r"(^|/)(\.[^/]+|docs/[a-z]{2}(-[A-Z]{2})?|i18n|translations?|template|templates|examples?|tests?|fixtures?)/")
 KINDS = (
@@ -297,20 +310,19 @@ def load(path=CATALOG):
 
 
 def score(c, words):
+    """(сколько слов запроса нашлось, вес): имя — ×3, описание — ×1, с начала слова; плюс уровень библиотеки."""
     name, text = c["name"].lower(), (c["name"] + " " + c["description"]).lower()
-    hits = 0
+    hits = matched = 0
     for w in words:
         if re.search(r"(?:^|[\W_])" + re.escape(w), name):  # начало слова имени, не «manim» на «nim»
-            hits += 3
+            hits, matched = hits + 3, matched + 1
         elif re.search(r"\b" + re.escape(w), text):
-            hits += 1
-        else:
-            return 0
-    return hits * 10 + TIER_WEIGHT.get(c["tier"], 0)
+            hits, matched = hits + 1, matched + 1
+    return matched, (hits * 10 + TIER_WEIGHT.get(c["tier"], 0) if matched else 0)
 
 
 def find(cards, query, stage=None, tech=None, kind=None, tier=None, limit=20):
-    """Карточки, где есть все слова запроса; выше — совпадение в имени и официальные библиотеки."""
+    """Карточки, где есть больше всего слов запроса (все — если такие есть); выше — имя и официальные."""
     words = [w for w in re.findall(r"[\w+#.-]+", query.lower()) if len(w) > 1]
     out = []
     for c in cards:
@@ -318,11 +330,32 @@ def find(cards, query, stage=None, tech=None, kind=None, tier=None, limit=20):
             continue
         if kind and c["kind"] != kind or tier and c["tier"] != tier:
             continue
-        s = score(c, words) if words else TIER_WEIGHT.get(c["tier"], 0) + 1
+        matched, s = score(c, words) if words else (0, TIER_WEIGHT.get(c["tier"], 0) + 1)
         if s:
-            out.append((s, c))
-    out.sort(key=lambda pair: (-pair[0], pair[1]["id"]))
-    return [c for _, c in out[:limit]]
+            out.append((matched, s, c))
+    best = max((m for m, _, _ in out), default=0)
+    out = [item for item in out if item[0] == best]  # «gleam http sqlite»: нет всех трёх — берём по двум
+    out.sort(key=lambda item: (-item[1], item[2]["id"]))
+    return [c for _, _, c in out[:limit]]
+
+
+def search(cards, query, stage=None, tech=None, kind=None, tier=None, limit=20):
+    """find для агента: (карточки, заметки). Пусто с фильтром — повтор без него; неполное совпадение — сказать."""
+    notes, words = [], [w for w in re.findall(r"[\w+#.-]+", query.lower()) if len(w) > 1]
+    found = find(cards, query, stage, tech, kind, tier, limit)
+    if not found and (stage or tech):
+        found = find(cards, query, None, None, kind, tier, limit)
+        if found:
+            notes.append("с фильтром --stage/--tech пусто — показано без него")
+    if found and len(words) > 1:
+        missing = [w for w in words if not any(score(c, [w])[0] for c in found)]
+        if missing:
+            notes.append("ни в одной карточке нет: " + ", ".join(missing))
+    if not found:
+        notes.append("в каталоге пусто — библиотека этого не знает. Не пиши по памяти: закажи разведчика "
+                     "(agents.md, «Поворот») и запиши «пусто для <технология>» в разбор; до записи книги — строка "
+                     "в route/craft-deviations.md. Слова — по-английски; попробуй и --kind link")
+    return found, notes
 
 
 def retag(cards):
@@ -386,12 +419,12 @@ def main(argv):
             else:
                 words.append(rest[i])
                 i += 1
-        found = find(cards, " ".join(words), opts.get("stage"), opts.get("tech"), opts.get("kind"),
-                     opts.get("tier"), int(opts.get("n", 20)))
+        found, notes = search(cards, " ".join(words), opts.get("stage"), opts.get("tech"), opts.get("kind"),
+                              opts.get("tier"), int(opts.get("n", 20)))
         for c in found:
             print("%-44s %-11s %-8s %s" % (c["id"], c["kind"], c["tier"], c["description"][:110]))
-        if not found:
-            print("ничего не найдено; слова — по-английски, фильтры: --stage --tech --kind --tier")
+        for note in notes:
+            print("! " + note)
         return 0
     print(__doc__)
     return 2
