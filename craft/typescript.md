@@ -4,9 +4,9 @@ id: typescript
 применяется: ext=.ts,.tsx,.mts,.cts; files=tsconfig.json,tsconfig.*.json; deps=npm:typescript
 покрывает: npm:typescript, npm:@types/node
 проверено: 2026-12-12
-статус: черновик — в прогоне не проверено
+статус: черновик; проверено в прогоне 2026-12-13 (веб-приложение TS/React/Tailwind) — «черновик» держит тест test_craft_languages
 источники: https://www.typescriptlang.org/docs/handbook/release-notes/typescript-6-0.html https://www.typescriptlang.org/tsconfig/ https://github.com/microsoft/typescript-go https://nodejs.org/api/typescript.html https://github.com/affaan-m/ECC/tree/main/rules/typescript
-проверки: test -f tsconfig.json || node_modules/.bin/tsc --noEmit || npm test
+проверки: test -f tsconfig.json || node_modules/.bin/tsc -b --noEmit || ! grep -rInE "(:|<|,|\bas) *any\b|@ts-ignore" --include=*.ts --include=*.tsx --include=*.mts --include=*.cts --exclude-dir=node_modules --exclude-dir=dist . || npm test
 ---
 # Основа: проект на TypeScript
 
@@ -14,12 +14,12 @@ id: typescript
 
 ## Коротко
 
-- Компилятор — **TypeScript 7** (компилятор на Go, пакет и команда прежние): `npm i -D typescript@7 @types/node`, команда — `tsc` из `node_modules/.bin`. 6.x — только для JS-кода с типами в JSDoc или если 7 чего-то не умеет (строка в отступлениях). Глобальный `tsc` и `npx tsc` без установленного пакета — нельзя: возьмут чужую версию.
-- `tsconfig.json` — от `tsc --init` и строгий: `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `verbatimModuleSyntax`, `isolatedModules`. Для Node — `"module": "nodenext"`; для кода под сборщик — `"module": "esnext"`, `"moduleResolution": "bundler"`.
+- Компилятор — **TypeScript 7** (компилятор на Go, пакет и команда прежние): `npm i -D typescript@7 @types/node`, команда — `tsc` из `node_modules/.bin`. 6.x — только для JS-кода с типами в JSDoc или если 7 чего-то не умеет (строка в отступлениях). С ESLint — `typescript@~6.0`: `typescript-eslint` требует <6.1, у 7 нет JS-API. Глобальный `tsc` и `npx tsc` без установленного пакета — нельзя: возьмут чужую версию.
+- `tsconfig.json` — от `tsc --init` и строгий: `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `verbatimModuleSyntax`, `isolatedModules`. Для Node — `"module": "nodenext"`; для кода под сборщик — `"module": "esnext"`, `"moduleResolution": "bundler"`. В шаблоне Vite (`tsconfig.app.json` + `tsconfig.node.json`) `strict` нет — флаги дописать в оба.
 - С TypeScript 6 `types` по умолчанию пуст: для Node нужен `"types": ["node"]`.
-- Типы не проверяются при запуске: ни Node (снятие типов), ни сборщики. Проверка — только `tsc --noEmit`, в `npm test` или отдельным шагом.
+- Типы не проверяются при запуске: ни Node (снятие типов), ни сборщики. Проверка — только `tsc -b --noEmit`, в `npm test` или отдельным шагом.
 - Внешние данные — `unknown` и проверка (схема по карточке, например Zod), не `any` и не `as`.
-- Готово, когда: `tsc --noEmit` чистый, тесты зелёные.
+- Готово, когда: `tsc -b --noEmit` чистый, тесты зелёные.
 
 ## Устройство
 
@@ -50,6 +50,7 @@ id: typescript
 
 ## Частые ошибки
 
+- `tsc --noEmit` по корневому tsconfig из ссылок (`"files": []` + `references`, так у Vite) не проверяет ничего и выходит с кодом 0 — только `tsc -b`. Его `*.tsbuildinfo` — в `.gitignore`.
 - Относительный импорт без расширения при `nodenext` — ошибка TS2835.
 - Нет `"types": ["node"]` — не видны `process`, `node:test` (TS2591).
 - `noUncheckedIndexedAccess`: `arr[0]` имеет тип `T | undefined` — это правда, проверяй, а не отключай флаг.
@@ -59,7 +60,7 @@ id: typescript
 
 ## Готово, когда
 
-- `node_modules/.bin/tsc --noEmit` — код 0;
+- `node_modules/.bin/tsc -b --noEmit` — код 0;
 - `npm test` — зелёный, тесты есть на каждую функцию с логикой;
 - в tsconfig включён `strict` и флаги из «Коротко», ничего не ослаблено без строки в отступлениях;
 - в README одна команда запуска, и она работает после `npm ci`.
