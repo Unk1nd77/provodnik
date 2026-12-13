@@ -2,6 +2,9 @@
 
 Два облачных прогона подряд в задачах 10 и 12 вернули «порча не легла» — проверяем, что разбор diff не
 зависит от настроек git машины, видит новые файлы строителя и оставляет след, если места не нашлось."""
+import contextlib
+import io
+import json
 import os
 import subprocess
 import sys
@@ -87,6 +90,59 @@ class PlantTest(unittest.TestCase):
         self.assertEqual(spoil["kind"], "условие")
         self.assertIn("if not marked.search(message)", spoil["now"])
         compile(self.read("scripts/a.py"), "a.py", "exec")
+
+    def test_each_kind_lands_and_keeps_the_file_compilable(self):
+        """de17748: отрицание, принадлежность, истина, цикл — каждый вид ложится на свою строку."""
+        cases = [("отрицание", "    if not rows:\n        return []\n", "if rows:"),
+                 ("принадлежность", "    if 3 in rows:\n        return []\n", None),
+                 ("принадлежность", "    if x in rows:\n        return []\n", "if x not in rows:"),
+                 ("истина", "    ok = True\n    return ok\n", "ok = False"),
+                 ("цикл", "    for r in rows:\n        break\n    return rows\n", "continue")]
+        for kind, body, now in cases:
+            with self.subTest(kind=kind, body=body):
+                self.write("scripts/a.py", "def f(rows, x=None):\n" + body)
+                spoil = v1.plant(self.wt, self.base)
+                self.assertIsNotNone(spoil, v1.MISS)
+                if now:
+                    self.assertEqual(spoil["kind"], kind)
+                    self.assertEqual(spoil["now"], now)
+                compile(self.read("scripts/a.py"), "a.py", "exec")
+
+    def test_match_inside_quotes_is_skipped(self):
+        """de17748: «not» внутри строки — порча текста, а не логики; ищется следующая строка."""
+        self.write("scripts/a.py", 'def f(rows):\n    print("rows not found")\n    if rows:\n        return rows\n')
+        spoil = v1.plant(self.wt, self.base)
+        self.assertEqual(spoil["now"], "if not rows:")
+        self.assertIn('"rows not found"', self.read("scripts/a.py"))
+
+    def test_spoil_breaking_syntax_is_rolled_back(self):
+        """de17748: порча, после которой файл не компилируется, откатывается, и берётся следующий вид."""
+        self.write("scripts/a.py", "def f(rows):\n    if rows:\n        return rows\n")
+        broken = [("слом", r"(return)", {"return": "return )"})] + v1.PLANTS
+        with mock.patch.object(v1, "PLANTS", broken):
+            spoil = v1.plant(self.wt, self.base)
+        self.assertNotEqual(spoil["kind"], "слом")
+        self.assertNotIn("return )", self.read("scripts/a.py"))
+        compile(self.read("scripts/a.py"), "a.py", "exec")
+
+    def test_alarm_kinds_of_the_work(self):
+        """5592939: виды сигналов alarms.py по работе задачи идут в итог."""
+        self.write("scripts/a.py", "def f(path):\n    try:\n        return open(path).read()\n    except:\n        pass\n")
+        self.assertIn("проглоченная ошибка", v1.alarm_kinds(self.wt, self.base))
+        self.write("scripts/a.py", "def f(rows):\n    return list(rows)\n")
+        self.assertEqual(v1.alarm_kinds(self.wt, self.base), [])
+
+    def test_report_names_tasks_with_alarms(self):
+        """5592939: report печатает, в каких задачах были сигналы."""
+        results = os.path.join(self.wt, "results.jsonl")
+        rows = [{"n": 1, "verdict": "принять", "alarms": ["заглушка"], "usd": 1, "minutes": 1},
+                {"n": 2, "verdict": "принять", "alarms": [], "usd": 1, "minutes": 1}]
+        with open(results, "w") as handle:
+            handle.write("\n".join(json.dumps(r, ensure_ascii=False) for r in rows) + "\n")
+        out = io.StringIO()
+        with mock.patch.object(v1, "RESULTS", results), contextlib.redirect_stdout(out):
+            v1.report()
+        self.assertIn("Тревожные сигналы В2: в 1 задачах — В1-1 (заглушка).", out.getvalue())
 
     def test_miss_leaves_a_trace(self):
         self.write("scripts/a.py", "def f(rows):\n    return list(rows)\n")

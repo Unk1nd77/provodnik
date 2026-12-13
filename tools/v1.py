@@ -200,6 +200,15 @@ def audit(wt, base):
     return (verdict.group(1) if verdict else "не ответил"), text, float(data.get("total_cost_usd") or 0)
 
 
+def alarm_kinds(wt, base):
+    """Сигналы В2 на той же работе: совпадают ли они с браком, который нашли приёмка и аудит."""
+    alarm = sh([sys.executable, os.path.join(ROOT, "scripts", "alarms.py"), wt, "--base", base, "--json"], wt)
+    try:
+        return sorted({a["kind"] for a in json.loads(alarm.stdout or "[]")})
+    except ValueError:
+        return ["не прочитаны"]
+
+
 def run_one(n, words, planted, base):
     t0, usd, log = time.time(), 0.0, {"n": n, "words": words, "planted": planted}
     wt = worktree(n, words, base)
@@ -245,11 +254,7 @@ def run_one(n, words, planted, base):
         returned = report
     log["rounds"] = rounds
     log["verdict"] = verdict
-    alarm = sh([sys.executable, os.path.join(ROOT, "scripts", "alarms.py"), wt, "--base", base, "--json"], wt)
-    try:  # сигналы В2 на той же работе: совпадают ли они с браком, который нашли приёмка и аудит
-        log["alarms"] = sorted({a["kind"] for a in json.loads(alarm.stdout or "[]")})
-    except ValueError:
-        log["alarms"] = ["не прочитаны"]
+    log["alarms"] = alarm_kinds(wt, base)
     if verdict == "принять":
         log["audit"], text, cost = audit(wt, base)
         usd += cost
