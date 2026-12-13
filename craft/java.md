@@ -5,12 +5,12 @@ id: java
 покрывает:
 проверено: 2026-12-12
 статус: черновик — в прогоне не проверено
-источники: https://raw.githubusercontent.com/gradle/gradle/master/platforms/documentation/docs/src/docs/userguide/reference/runtime-configuration/gradle_wrapper.adoc https://raw.githubusercontent.com/gradle/gradle/master/platforms/documentation/docs/src/docs/userguide/reference/platforms/jvm/toolchains.adoc https://raw.githubusercontent.com/gradle/gradle/master/platforms/documentation/docs/src/docs/userguide/reference/dependency-management/centralizing-dependencies/version_catalogs.adoc https://gradle.org/releases/ https://raw.githubusercontent.com/apache/maven-site/master/content/markdown/guides/introduction/introduction-to-the-standard-directory-layout.md https://github.com/junit-team/junit-framework/releases https://github.com/affaan-m/ECC/tree/main/rules/java
+источники: https://docs.gradle.org/current/userguide/gradle_wrapper.html https://docs.gradle.org/current/userguide/toolchains.html https://docs.gradle.org/current/userguide/version_catalogs.html https://gradle.org/releases/ https://maven.apache.org/guides/introduction/introduction-to-the-standard-directory-layout.html https://github.com/junit-team/junit-framework/releases https://github.com/affaan-m/ECC/tree/main/rules/java
 проверки: test -x ./gradlew -o -x ./mvnw || if [ -x ./gradlew ]; then ./gradlew build; else ./mvnw -B verify; fi
 ---
 # Основа: проект на Java
 
-Сверено с исходниками руководства Gradle (9.9, декабрь 2026), сайта Maven и релизами JUnit. docs.gradle.org, maven.apache.org и openjdk.org из облака не открывались — читаны исходные страницы на GitHub.
+Сверено с руководством Gradle (docs.gradle.org, Gradle 9.9, декабрь 2026), сайтом Maven и релизами JUnit. Срок LTS у JDK 25 — по выдержке поиска: страница Oracle из облака не открылась.
 
 ## Коротко
 

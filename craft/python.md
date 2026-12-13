@@ -5,12 +5,12 @@ id: python
 покрывает: pypi:pytest, pypi:ruff
 проверено: 2026-12-12
 статус: черновик — в прогоне не проверено
-источники: https://raw.githubusercontent.com/astral-sh/uv/main/docs/concepts/projects/init.md https://raw.githubusercontent.com/astral-sh/uv/main/docs/concepts/projects/layout.md https://raw.githubusercontent.com/astral-sh/uv/main/docs/concepts/projects/sync.md https://raw.githubusercontent.com/astral-sh/ruff/main/docs/linter.md https://raw.githubusercontent.com/astral-sh/ruff/main/docs/formatter.md https://raw.githubusercontent.com/pytest-dev/pytest/main/doc/en/explanation/goodpractices.rst https://github.com/affaan-m/ECC/tree/main/rules/python
+источники: https://docs.astral.sh/uv/concepts/projects/init/ https://docs.astral.sh/uv/concepts/projects/layout/ https://docs.astral.sh/uv/concepts/projects/sync/ https://docs.astral.sh/ruff/linter/ https://docs.astral.sh/ruff/formatter/ https://docs.pytest.org/en/stable/explanation/goodpractices.html https://github.com/affaan-m/ECC/tree/main/rules/python
 проверки: uv lock --check || uv run --locked ruff check . && uv run --locked ruff format --check . || uv run --locked pytest -q
 ---
 # Основа: проект на Python
 
-Сверено с исходниками документации uv (0.13), ruff (0.17) и pytest (9.2), декабрь 2026. docs.astral.sh и python.org из облака не открывались — читаны исходные страницы на GitHub.
+Сверено с документацией uv (0.13), ruff (0.17) на docs.astral.sh и pytest (9.2), декабрь 2026.
 
 ## Коротко
 

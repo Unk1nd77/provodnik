@@ -5,12 +5,12 @@ id: go
 покрывает:
 проверено: 2026-12-12
 статус: черновик — в прогоне не проверено
-источники: https://raw.githubusercontent.com/golang/website/master/_content/doc/modules/layout.md https://raw.githubusercontent.com/golang/website/master/_content/ref/mod.md https://raw.githubusercontent.com/golang/website/master/_content/doc/modules/managing-dependencies.md https://pkg.go.dev/cmd/go https://pkg.go.dev/testing https://pkg.go.dev/log/slog https://github.com/affaan-m/ECC/tree/main/rules/golang
+источники: https://go.dev/doc/modules/layout https://go.dev/ref/mod https://go.dev/doc/modules/managing-dependencies https://pkg.go.dev/cmd/go https://pkg.go.dev/testing https://pkg.go.dev/log/slog https://github.com/affaan-m/ECC/tree/main/rules/golang
 проверки: test -z "$(gofmt -l .)" || go vet ./... || go test ./... || go mod tidy -diff
 ---
 # Основа: проект на Go
 
-Сверено с исходниками go.dev (golang/website) и pkg.go.dev, Go 1.27 (декабрь 2026). Сам go.dev из облака не открывался — читаны его исходные страницы.
+Сверено с go.dev и pkg.go.dev, Go 1.27 (декабрь 2026).
 
 ## Коротко
 

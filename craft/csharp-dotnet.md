@@ -5,12 +5,12 @@ id: csharp-dotnet
 покрывает:
 проверено: 2026-12-12
 статус: черновик — в прогоне не проверено
-источники: https://dotnet.microsoft.com/en-us/platform/support/policy/dotnet-core https://raw.githubusercontent.com/dotnet/docs/main/docs/core/tools/dotnet-format.md https://raw.githubusercontent.com/dotnet/docs/main/docs/core/tools/dotnet-test.md https://raw.githubusercontent.com/dotnet/docs/main/docs/core/tools/dotnet-new-sdk-templates.md https://raw.githubusercontent.com/dotnet/docs/main/docs/csharp/language-reference/compiler-options/errors-warnings.md https://raw.githubusercontent.com/NuGet/docs.microsoft.com-nuget/main/docs/consume-packages/Central-Package-Management.md https://raw.githubusercontent.com/NuGet/docs.microsoft.com-nuget/main/docs/concepts/Auditing-Packages.md https://github.com/affaan-m/ECC/tree/main/rules/csharp
+источники: https://dotnet.microsoft.com/en-us/platform/support/policy/dotnet-core https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-format https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-test https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-new-sdk-templates https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/compiler-options/errors-warnings https://learn.microsoft.com/en-us/nuget/consume-packages/central-package-management https://learn.microsoft.com/en-us/nuget/concepts/auditing-packages https://github.com/affaan-m/ECC/tree/main/rules/csharp
 проверки: dotnet build -p:TreatWarningsAsErrors=true || dotnet test --no-build || dotnet format --verify-no-changes
 ---
 # Основа: проект на C# / .NET
 
-Сверено с политикой поддержки .NET (обновлена 2026-12-08) и исходниками learn.microsoft.com (dotnet/docs, NuGet docs). Сам learn.microsoft.com из облака не открывался — читаны исходные страницы.
+Сверено с политикой поддержки .NET (обновлена 2026-12-08) и документацией на learn.microsoft.com (.NET CLI, компилятор C#, NuGet).
 
 ## Коротко
 
