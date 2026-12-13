@@ -1,5 +1,5 @@
 {
-  "built": "2026-11-23",
+  "built": "2026-12-13",
   "items": [
     {
       "name": "architect",
@@ -236,6 +236,7 @@
       "status": "кандидат",
       "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
       "path": "shelf/agents/build-error-resolver/agent.md",
+      "catalog": "affaan-m/build-error-resolver",
       "tools": [
         "Read",
         "Write",
@@ -265,6 +266,7 @@
       "status": "кандидат",
       "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
       "path": "shelf/agents/marketing-agent/agent.md",
+      "catalog": "affaan-m/marketing-agent",
       "tools": [
         "Read",
         "Grep",
@@ -293,6 +295,7 @@
       "status": "кандидат",
       "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
       "path": "shelf/agents/performance-optimizer/agent.md",
+      "catalog": "affaan-m/performance-optimizer",
       "tools": [
         "Read",
         "Write",
@@ -322,6 +325,7 @@
       "status": "кандидат",
       "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
       "path": "shelf/agents/python-reviewer/agent.md",
+      "catalog": "affaan-m/python-reviewer",
       "tools": [
         "Read",
         "Grep",
@@ -349,6 +353,7 @@
       "status": "кандидат",
       "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
       "path": "shelf/agents/rust-reviewer/agent.md",
+      "catalog": "affaan-m/rust-reviewer",
       "tools": [
         "Read",
         "Grep",
@@ -376,6 +381,7 @@
       "status": "кандидат",
       "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
       "path": "shelf/agents/silent-failure-hunter/agent.md",
+      "catalog": "affaan-m/silent-failure-hunter",
       "tools": [
         "Read",
         "Grep",
@@ -403,6 +409,7 @@
       "status": "кандидат",
       "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
       "path": "shelf/agents/typescript-reviewer/agent.md",
+      "catalog": "affaan-m/typescript-reviewer",
       "tools": [
         "Read",
         "Grep",
@@ -429,7 +436,8 @@
       "returns": "Файлы в docs/adr/.",
       "status": "проверен в прогоне 2",
       "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
-      "path": "shelf/skills/architecture-decision-records/SKILL.md"
+      "path": "shelf/skills/architecture-decision-records/SKILL.md",
+      "catalog": "affaan-m/architecture-decision-records"
     },
     {
       "name": "browser-qa",
@@ -446,7 +454,8 @@
       "returns": "Что пройдено, что сломано.",
       "status": "кандидат",
       "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
-      "path": "shelf/skills/browser-qa/SKILL.md"
+      "path": "shelf/skills/browser-qa/SKILL.md",
+      "catalog": "affaan-m/browser-qa"
     },
     {
       "name": "click-path-audit",
@@ -463,7 +472,8 @@
       "returns": "Список кнопок и что с ними не так.",
       "status": "кандидат",
       "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
-      "path": "shelf/skills/click-path-audit/SKILL.md"
+      "path": "shelf/skills/click-path-audit/SKILL.md",
+      "catalog": "affaan-m/click-path-audit"
     },
     {
       "name": "deep-research",
@@ -480,7 +490,8 @@
       "returns": "Отчёт со ссылками.",
       "status": "кандидат",
       "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
-      "path": "shelf/skills/deep-research/SKILL.md"
+      "path": "shelf/skills/deep-research/SKILL.md",
+      "catalog": "affaan-m/deep-research"
     },
     {
       "name": "deployment-patterns",
@@ -497,7 +508,8 @@
       "returns": "Порядок выкладки и отката.",
       "status": "кандидат",
       "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
-      "path": "shelf/skills/deployment-patterns/SKILL.md"
+      "path": "shelf/skills/deployment-patterns/SKILL.md",
+      "catalog": "affaan-m/deployment-patterns"
     },
     {
       "name": "design-system",
@@ -514,7 +526,8 @@
       "returns": "Набор значений и компонентов.",
       "status": "кандидат",
       "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
-      "path": "shelf/skills/design-system/SKILL.md"
+      "path": "shelf/skills/design-system/SKILL.md",
+      "catalog": "affaan-m/design-system"
     },
     {
       "name": "docker-patterns",
@@ -531,7 +544,8 @@
       "returns": "Что учесть в Dockerfile и compose.",
       "status": "кандидат",
       "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
-      "path": "shelf/skills/docker-patterns/SKILL.md"
+      "path": "shelf/skills/docker-patterns/SKILL.md",
+      "catalog": "affaan-m/docker-patterns"
     },
     {
       "name": "documentation-lookup",
@@ -549,7 +563,8 @@
       "returns": "Ответ со ссылкой на документацию.",
       "status": "кандидат",
       "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
-      "path": "shelf/skills/documentation-lookup/SKILL.md"
+      "path": "shelf/skills/documentation-lookup/SKILL.md",
+      "catalog": "affaan-m/documentation-lookup"
     },
     {
       "name": "frontend-design-direction",
@@ -566,7 +581,8 @@
       "returns": "Настроение, цвета, шрифты, правила.",
       "status": "проверен в прогоне 1",
       "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
-      "path": "shelf/skills/frontend-design-direction/SKILL.md"
+      "path": "shelf/skills/frontend-design-direction/SKILL.md",
+      "catalog": "affaan-m/frontend-design-direction"
     },
     {
       "name": "intent-driven-development",
@@ -583,7 +599,8 @@
       "returns": "Критерии приёмки с проверками.",
       "status": "проверен в прогонах 1 и 2",
       "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
-      "path": "shelf/skills/intent-driven-development/SKILL.md"
+      "path": "shelf/skills/intent-driven-development/SKILL.md",
+      "catalog": "affaan-m/intent-driven-development"
     },
     {
       "name": "market-research",
@@ -600,7 +617,8 @@
       "returns": "Отчёт с источниками.",
       "status": "кандидат",
       "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
-      "path": "shelf/skills/market-research/SKILL.md"
+      "path": "shelf/skills/market-research/SKILL.md",
+      "catalog": "affaan-m/market-research"
     },
     {
       "name": "product-lens",
@@ -617,7 +635,8 @@
       "returns": "Вопросы и вердикт о пользе.",
       "status": "проверен в прогоне 2",
       "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
-      "path": "shelf/skills/product-lens/SKILL.md"
+      "path": "shelf/skills/product-lens/SKILL.md",
+      "catalog": "affaan-m/product-lens"
     },
     {
       "name": "search-first",
@@ -634,7 +653,8 @@
       "returns": "Найденные готовые решения и вывод: взять, доработать, писать.",
       "status": "кандидат",
       "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
-      "path": "shelf/skills/search-first/SKILL.md"
+      "path": "shelf/skills/search-first/SKILL.md",
+      "catalog": "affaan-m/search-first"
     },
     {
       "name": "security-review",
@@ -651,7 +671,8 @@
       "returns": "Что учесть и проверить.",
       "status": "кандидат",
       "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
-      "path": "shelf/skills/security-review/SKILL.md"
+      "path": "shelf/skills/security-review/SKILL.md",
+      "catalog": "affaan-m/security-review"
     },
     {
       "name": "verification-loop",
@@ -668,7 +689,8 @@
       "returns": "Что прошло и что нет.",
       "status": "кандидат",
       "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
-      "path": "shelf/skills/verification-loop/SKILL.md"
+      "path": "shelf/skills/verification-loop/SKILL.md",
+      "catalog": "affaan-m/verification-loop"
     }
   ]
 }
