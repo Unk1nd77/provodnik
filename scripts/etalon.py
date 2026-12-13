@@ -30,12 +30,22 @@ import json
 import os
 import re
 import sys
+from urllib.parse import urlparse
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PATH = os.path.join(ROOT, "etalon", "stack.json")
 SOLUTIONS = os.path.join(ROOT, "etalon", "solutions.json")
 STALE_DAYS = 90
 REF = re.compile(r"(commit:[0-9a-f]{7,40}|run:\S+|https?://\S+)")
+# Страницы реестров пакетов: показывают, что пакет есть и когда вышел, но не почему
+# его выбирают сегодня. Строка только на них — без независимого источника (прогон 4, зам. 5).
+REGISTRIES = ("pypi.org", "npmjs.com", "npmjs.org", "crates.io", "pkg.go.dev", "hex.pm",
+              "rubygems.org", "packagist.org", "nuget.org")
+
+
+def is_registry(url):
+    host = (urlparse(str(url)).hostname or "").lower()
+    return any(host == r or host.endswith("." + r) for r in REGISTRIES)
 
 
 def load(path=None):
@@ -89,6 +99,8 @@ def problems(row):
     links = [s for s in row.get("sources") or [] if str(s).startswith("http")]
     if len(links) < 2:
         found.append("нужно не меньше двух ссылок в sources")
+    elif all(is_registry(s) for s in links):
+        found.append("нет независимого источника: все ссылки — страницы реестров пакетов")
     return found
 
 
