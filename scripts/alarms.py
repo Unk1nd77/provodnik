@@ -8,8 +8,8 @@
   - «проглоченная ошибка» — `except …: pass` или `except …:` и следом одинокий `pass`/`...`;
   - «заглушка» — `raise NotImplementedError`, пометки TODO / FIXME / XXX в добавленном;
   - «правка тестов» — из файла тестов удалены или переписаны строки с проверками (assert…, self.assert…);
-  - «печать окружения» — добавленная строка выводит значение из окружения: print с os.environ или
-    os.getenv, console.log с process.env, echo/printf переменной …KEY, …TOKEN, …SECRET (прогон 4,
+  - «печать окружения» — добавленная строка выводит значение из окружения: print или лог (logging.info, logger.debug…) с os.environ
+    или os.getenv, console.log с process.env, echo/printf переменной …KEY, …TOKEN, …SECRET (прогон 4,
     замечание 13: тест напечатал ключ в журнал). Чтение без печати (os.environ.get) — не сигнал.
 
 Код выхода 1 — сигналы есть, 0 — нет, 2 — не git или нет base. Сам ничего не меняет.
@@ -31,6 +31,7 @@ STUB = re.compile(r"raise\s+NotImplementedError|#\s*(TODO|FIXME|XXX)\b|\b(TODO|F
 CHECK = re.compile(r"^\s*(self\.)?assert\w*\b")
 ENV_PRINT = re.compile(
     r"\bprint\s*\(.*\b(os\.environ|os\.getenv|getenv\s*\()"
+    r"|\b\w*[Ll]og\w*\.(debug|info|warning|warn|error|critical|exception)\s*\(.*\b(os\.environ|os\.getenv|getenv\s*\()"
     r"|\bconsole\.(log|info|warn|error|debug)\s*\(.*\bprocess\.env\b"
     r"|\b(echo|printf)\b.*\$\{?[A-Za-z0-9_]*(KEY|TOKEN|SECRET)[A-Za-z0-9_]*\}?")
 

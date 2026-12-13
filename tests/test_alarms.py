@@ -121,6 +121,18 @@ class AlarmsTest(unittest.TestCase):
         self.put("app.js", "const key = process.env.API_KEY;\nconsole.log('старт');\n")
         self.assertEqual(self.kinds(), [])
 
+    def test_logging_environment_is_a_signal_but_plain_logging_is_not(self):
+        for line in ('logging.info("ключ %s", os.environ["API_KEY"])',
+                     'logger.debug(f"токен {os.getenv(\'TOKEN\')}")',
+                     'log.error("env: %s", os.environ)'):
+            with self.subTest(line=line):
+                self.put("app.py", line + "\n")
+                self.assertEqual(self.kinds(), ["печать окружения"])
+                self.git("checkout", "--", ".")
+                self.git("clean", "-fdq")
+        self.put("app.py", 'import logging\nKEY = os.environ.get("API_KEY")\nlogging.info("ключ есть: %s", bool(KEY))\n')
+        self.assertEqual(self.kinds(), [])
+
     def test_cli_exit_codes(self):
         def run(*args):
             out = io.StringIO()
