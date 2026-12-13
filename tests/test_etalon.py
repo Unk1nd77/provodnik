@@ -131,6 +131,24 @@ class EtalonTest(unittest.TestCase):
         self.save([row(), row("other")])
         self.assertEqual(self.run_main("check")[0], 0)
 
+    def test_package_without_tech_card_is_warning_not_error(self):
+        tech_file = os.path.join(self.tmp.name, "tech.jsonl")
+        with open(tech_file, "w") as handle:
+            handle.write(json.dumps({"id": "npm:jose"}) + "\n")
+        rows = [row(now=["npm:jose 6", "pypi:pwdlib 0.4"], was=["npm:jsonwebtoken"])]
+        self.assertEqual(etalon.without_card(rows, tech_file),
+                         [("npm:jsonwebtoken", [rows[0]["id"]]), ("pypi:pwdlib", [rows[0]["id"]])])
+        self.assertEqual(etalon.without_card(rows, os.path.join(self.tmp.name, "нет.jsonl")), [])
+        old = etalon.TECH
+        etalon.TECH = tech_file
+        try:
+            self.save(rows)
+            code, out = self.run_main("check")
+        finally:
+            etalon.TECH = old
+        self.assertEqual(code, 0)
+        self.assertIn("предупреждение: pypi:pwdlib", out)
+
     def test_broken_file_reads_as_empty(self):
         os.makedirs(os.path.dirname(self.path))
         with open(self.path, "w") as handle:

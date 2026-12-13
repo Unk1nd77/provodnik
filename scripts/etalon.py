@@ -35,6 +35,7 @@ from urllib.parse import urlparse
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PATH = os.path.join(ROOT, "etalon", "stack.json")
 SOLUTIONS = os.path.join(ROOT, "etalon", "solutions.json")
+TECH = os.path.join(ROOT, "etalon", "tech.jsonl")
 STALE_DAYS = 90
 REF = re.compile(r"(commit:[0-9a-f]{7,40}|run:\S+|https?://\S+)")
 # Страницы реестров пакетов: показывают, что пакет есть и когда вышел, но не почему
@@ -140,6 +141,21 @@ def check_all(rows, solved):
     return bad
 
 
+def without_card(rows, path=None):
+    """Пакеты из now/was, у которых нет карточки в библиотеке технологий (tech.jsonl).
+
+    Предупреждение, не ошибка: карточку заводит tech.py collect или stub. Нет файла — молчим.
+    """
+    path = path or TECH
+    if not os.path.exists(path):
+        return []
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import tech
+    with open(path, encoding="utf-8") as handle:
+        have = {json.loads(line)["id"] for line in handle if line.strip()}
+    return sorted((ident, rows_) for ident, rows_ in tech.stack_packages(rows).items() if ident not in have)
+
+
 def read_new(args):
     """Строки для put/solve: из аргумента команды или из stdin. None — не JSON."""
     try:
@@ -217,6 +233,11 @@ def main():
         for ident, problem in bad:
             print(f"{ident}: {problem}")
         print(f"Строк: {len(rows)}, решений: {len(solved)}, замечаний: {len(bad)}")
+        lost = without_card(rows)
+        for ident, where in lost:
+            print(f"предупреждение: {ident} ({', '.join(where)}) — нет карточки в etalon/tech.jsonl")
+        if lost:
+            print(f"Пакетов без карточки: {len(lost)} — tech.py collect --id <id> или tech.py stub <id>")
         return 1 if bad else 0
     elif mode == "solved":
         solved = load_solutions()
