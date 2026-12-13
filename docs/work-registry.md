@@ -78,7 +78,7 @@ main = origin/main = `3ee3c3d`, CI зелёный. Push сделала «Поч�
 | `tools/night.py`, `tests/test_night.py`, `docs/runs/night*`, `scripts/night_plant.py` | Починка 16 ошибок | не трогать |
 | `tools/v1.py`, `docs/runs/v1-*`, `docs/runs/v1-audits/` | Починка 16 ошибок (В1; облачные ветки v1/* — только через неё и по слову владельца) | не трогать |
 | `library/`, `scripts/library.py`, `tests/test_library*`, `docs/library-*` | Библиотека | не трогать |
-| `docs/ROADMAP.md` | Dark factory — перенос черновика цели «устав и цех» (задача от 11:40, по слову владельца); дифф читает владелец до push | не трогать |
+| `docs/ROADMAP.md` | Dark factory — цель «устав и цех» уже в файле с `aad1da2` (проверено 11:45), задача диспетчера была лишней; правок нет | не трогать |
 | `docs/work-registry.md` | диспетчер | правят только строку своей сессии |
 | `etalon/tech/` (новое), `scripts/stack_library.py` (новое), его тесты | облачная (а) — ещё не запущена | не трогать |
 | строки `etalon/stack.json`, `etalon/solutions.json`, `etalon/sources.json` | облачная (б) — ещё не запущена | не трогать |
@@ -131,6 +131,8 @@ kubeconform (`craft/kubernetes.md`), swift build/test (`craft/swift.md`). Пра
 | Unk1nd77/sticker-wall (`~/Downloads/StickerWall`) | чисто, последний коммит 05.12 | — |
 
 ## Ждёт решения владельца
+
+- [ ] «Dark factory» снова свободна (её задача оказалась уже сделанной). **[Дать `cost.py` из ночной очереди] [Архивировать]**
 
 - [x] 11:40 — «дай им задачи»: `alarms.py` → «Описание Проводника», цель в ROADMAP → «Dark factory».
 
