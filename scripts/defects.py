@@ -120,6 +120,9 @@ def show(report):
 
 def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
+    if {"--help", "-h"} & set(argv):  # справка по просьбе — не ошибка
+        print(__doc__)
+        return 0
     args = [a for a in argv if not a.startswith("--")]
     if not args:
         print(__doc__)
