@@ -1,10 +1,10 @@
 ---
 id: web-app
 вид: рецепт
-применяется: deps=npm:next,npm:nuxt,npm:@sveltejs/kit,npm:@remix-run/node,npm:react-router,pypi:django,npm:@angular/core; code=dangerouslySetInnerHTML|v-html=|mark_safe\(|autoescape off
+применяется: deps=npm:next,npm:nuxt,npm:@sveltejs/kit,npm:@remix-run/node,npm:react-router,pypi:django,npm:@angular/core,npm:vite; code=dangerouslySetInnerHTML|v-html=|mark_safe\(|autoescape off
 покрывает: npm:next, npm:nuxt, npm:@sveltejs/kit, pypi:django
 проверено: 2026-12-12
-статус: черновик — в прогоне не проверено
+статус: проверено в прогоне 2026-12-13 (веб-приложение TS/React/Tailwind, только клиентская часть SPA)
 источники: https://github.com/OWASP/CheatSheetSeries/blob/master/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.md https://github.com/OWASP/CheatSheetSeries/blob/master/cheatsheets/Content_Security_Policy_Cheat_Sheet.md https://github.com/OWASP/CheatSheetSeries/blob/master/cheatsheets/Session_Management_Cheat_Sheet.md https://github.com/OWASP/CheatSheetSeries/blob/master/cheatsheets/Authorization_Cheat_Sheet.md
 проверки: ! grep -rInE "@csrf_exempt|csrf *: *false|WTF_CSRF_ENABLED *= *False" --exclude-dir=.git --exclude-dir=node_modules --exclude-dir=.venv --exclude-dir=route .
 ---
@@ -34,6 +34,7 @@ id: web-app
 - **Сессия**: кука `HttpOnly; Secure; SameSite=Lax` (или `Strict`), лучше с префиксом `__Host-`; токены не в `localStorage`.
 - **Состояние интерфейса**: серверные данные — через загрузку с кэшем (запросы каркаса или библиотека запросов), локальное — в компоненте. Одна правда на каждый кусок данных.
 - **Ошибки**: страница ошибки без стека; сбой одной части экрана не валит всю страницу.
+- **SPA без своего сервера** (Vite + чужой API): CSRF, сессии и права — на стороне API (`http-api`); в SPA — экранирование вывода, `fetch` с тайм-аутом и разбором ошибок (статус, не-JSON, вид данных), ошибка загрузки видна пользователю. Nonce негде взять: CSP для `dist/` — заголовком хостинга, `script-src 'self'` (Vite в сборке inline-скриптов не кладёт, в dev — кладёт, там CSP не ставить).
 - **Заголовки**: `Strict-Transport-Security`, `X-Content-Type-Options: nosniff`, CSP с `frame-ancestors`, `Referrer-Policy`.
 
 ## Запрещено
@@ -56,6 +57,6 @@ id: web-app
 ## Готово, когда
 
 - тест: строка `<script>alert(1)</script>` в каждом поле ввода выводится как текст;
-- тест: изменение без CSRF-токена или с чужого сайта отклоняется;
-- тест: чужой объект недоступен по прямому адресу;
+- тест: изменение без CSRF-токена или с чужого сайта отклоняется (SPA без сервера — у API);
+- тест: чужой объект недоступен по прямому адресу (SPA без сервера — у API);
 - заголовки CSP и куки сессии проверены в ответе; сборка и тесты — по одной команде из README.
