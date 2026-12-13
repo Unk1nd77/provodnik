@@ -2,15 +2,15 @@
 id: cpp
 вид: основа
 применяется: ext=.cpp,.cc,.cxx,.hpp,.hh,.hxx; files=CMakeLists.txt,CMakePresets.json,vcpkg.json,conanfile.txt,conanfile.py
-покрывает:
+покрывает: cmake:googletest
 проверено: 2026-12-12
 статус: черновик — в прогоне не проверено
-источники: https://raw.githubusercontent.com/Kitware/CMake/master/Help/manual/cmake-presets.7.rst https://raw.githubusercontent.com/Kitware/CMake/master/Help/manual/ctest.1.rst https://raw.githubusercontent.com/Kitware/CMake/master/Help/command/target_compile_features.rst https://raw.githubusercontent.com/Kitware/CMake/master/Help/command/cmake_minimum_required.rst https://raw.githubusercontent.com/isocpp/CppCoreGuidelines/master/CppCoreGuidelines.md https://github.com/google/sanitizers/wiki/AddressSanitizer https://github.com/affaan-m/ECC/tree/main/rules/cpp
+источники: https://cmake.org/cmake/help/latest/manual/cmake-presets.7.html https://cmake.org/cmake/help/latest/manual/ctest.1.html https://cmake.org/cmake/help/latest/command/target_compile_features.html https://cmake.org/cmake/help/latest/command/cmake_minimum_required.html https://isocpp.github.io/CppCoreGuidelines/CppCoreGuidelines https://github.com/google/sanitizers/wiki/AddressSanitizer https://raw.githubusercontent.com/google/googletest/main/docs/quickstart-cmake.md https://github.com/affaan-m/ECC/tree/main/rules/cpp
 проверки: cmake -S . -B build || cmake --build build || ctest --test-dir build --output-on-failure --no-tests=error
 ---
 # Основа: проект на C++ (CMake)
 
-Сверено с исходниками документации CMake (4.5, ноябрь 2026), C++ Core Guidelines и вики AddressSanitizer. cmake.org и cppreference из облака не открывались — читаны исходные страницы.
+Сверено с документацией CMake на cmake.org (4.5, ноябрь 2026), C++ Core Guidelines и вики AddressSanitizer; GoogleTest — по его quickstart-cmake.
 
 ## Коротко
 
@@ -37,7 +37,7 @@ id: cpp
 ```
 
 - Логика — в библиотечной цели (`add_library(core …)`), программа и тесты линкуются с ней. Так тесты проверяют тот же код, что и программа.
-- Тесты: `enable_testing()` (или `include(CTest)`) и `add_test(...)` на каждый тестовый бинарник; фреймворк (GoogleTest, Catch2) — по карточке решения.
+- Тесты — **GoogleTest** (нужен C++17+): через vcpkg (`gtest` в `vcpkg.json`, `find_package(GTest CONFIG REQUIRED)`) или `FetchContent` с закреплённым коммитом; `enable_testing()`, линковка с `GTest::gtest_main`, `include(GoogleTest)` и `gtest_discover_tests(<цель>)` — тогда `ctest` видит каждый тест отдельно.
 - Стандарт — C++20 по умолчанию; C++23 — если компиляторы проекта его держат (проверь таблицу поддержки, Clang поддерживает не всё).
 - Санитайзеры — отдельная конфигурация: `-fsanitize=address,undefined -fno-omit-frame-pointer -g` и в компиляции, и в линковке. ASan и TSan вместе не включать.
 - `set(CMAKE_EXPORT_COMPILE_COMMANDS ON)` — чтобы clang-tidy и редакторы видели флаги.

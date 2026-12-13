@@ -5,7 +5,7 @@ id: javascript-node
 покрывает:
 проверено: 2026-12-12
 статус: черновик — в прогоне не проверено
-источники: https://nodejs.org/api/packages.html https://nodejs.org/api/test.html https://nodejs.org/en/about/previous-releases https://nodejs.org/api/typescript.html https://raw.githubusercontent.com/npm/cli/latest/docs/lib/content/commands/npm-ci.md https://raw.githubusercontent.com/npm/cli/latest/docs/lib/content/commands/npm-ls.md https://raw.githubusercontent.com/github/awesome-copilot/main/instructions/nodejs-javascript-vitest.instructions.md
+источники: https://nodejs.org/api/packages.html https://nodejs.org/api/test.html https://nodejs.org/en/about/previous-releases https://nodejs.org/api/typescript.html https://docs.npmjs.com/cli/v12/commands/npm-ci https://docs.npmjs.com/cli/v12/commands/npm-ls https://raw.githubusercontent.com/github/awesome-copilot/main/instructions/nodejs-javascript-vitest.instructions.md
 проверки: test -f package-lock.json -o -f pnpm-lock.yaml -o -f yarn.lock -o -f bun.lock || npm ls --depth=0 || npm test
 ---
 # Основа: JavaScript на Node.js

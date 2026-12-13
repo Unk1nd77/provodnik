@@ -5,12 +5,12 @@ id: rust
 покрывает:
 проверено: 2026-12-12
 статус: черновик — в прогоне не проверено
-источники: https://raw.githubusercontent.com/rust-lang/cargo/master/doc/book/src/guide/project-layout.md https://raw.githubusercontent.com/rust-lang/cargo/master/doc/book/src/faq.md https://raw.githubusercontent.com/rust-lang/cargo/master/doc/book/src/reference/workspaces.md https://raw.githubusercontent.com/rust-lang/rust/main/RELEASES.md https://raw.githubusercontent.com/rust-lang/rust-clippy/master/README.md https://raw.githubusercontent.com/rust-lang/rustfmt/master/README.md https://github.com/affaan-m/ECC/tree/main/rules/rust
+источники: https://doc.rust-lang.org/cargo/guide/project-layout.html https://doc.rust-lang.org/cargo/faq.html https://doc.rust-lang.org/cargo/reference/workspaces.html https://raw.githubusercontent.com/rust-lang/rust/main/RELEASES.md https://raw.githubusercontent.com/rust-lang/rust-clippy/master/README.md https://raw.githubusercontent.com/rust-lang/rustfmt/master/README.md https://github.com/affaan-m/ECC/tree/main/rules/rust
 проверки: cargo fmt --check || cargo clippy --all-targets -- -D warnings || cargo test --locked
 ---
 # Основа: проект на Rust
 
-Сверено с исходниками книги Cargo, RELEASES.md (Rust 1.100, ноябрь 2026), README clippy и rustfmt. doc.rust-lang.org из облака не открывался — читаны его исходные страницы.
+Сверено с книгой Cargo (doc.rust-lang.org), RELEASES.md (Rust 1.100, ноябрь 2026), README clippy и rustfmt.
 
 ## Коротко
 

@@ -2,10 +2,10 @@
 id: kotlin
 вид: основа
 применяется: ext=.kt
-покрывает:
+покрывает: gradle-plugin:org.jlleitschuh.gradle.ktlint
 проверено: 2026-12-12
 статус: черновик — в прогоне не проверено
-источники: https://kotlinlang.org/docs/gradle-configure-project.html https://kotlinlang.org/docs/coding-conventions.html https://kotlinlang.org/docs/jvm-test-using-junit.html https://kotlinlang.org/docs/releases.html https://kotlinlang.org/docs/whatsnew25.html https://raw.githubusercontent.com/pinterest/ktlint/master/README.md https://github.com/affaan-m/ECC/tree/main/rules/kotlin
+источники: https://kotlinlang.org/docs/gradle-configure-project.html https://kotlinlang.org/docs/coding-conventions.html https://kotlinlang.org/docs/jvm-test-using-junit.html https://kotlinlang.org/docs/releases.html https://kotlinlang.org/docs/whatsnew25.html https://raw.githubusercontent.com/pinterest/ktlint/master/documentation/snapshot/docs/install/integrations.md https://raw.githubusercontent.com/JLLeitschuh/ktlint-gradle/main/README.md https://github.com/affaan-m/ECC/tree/main/rules/kotlin
 проверки: test -x ./gradlew || ./gradlew build
 ---
 # Основа: проект на Kotlin (JVM, Gradle)
@@ -16,10 +16,11 @@ id: kotlin
 
 - Сборка — Gradle с обёрткой и Kotlin DSL (`gradle init --type kotlin-application --dsl kotlin`), команды — через `./gradlew`. Обёртка — в гит.
 - Плагин — `kotlin("jvm")` (или `alias(libs.plugins.kotlin.jvm)` из каталога `gradle/libs.versions.toml`), версия — литералом. Версия JDK — `kotlin { jvmToolchain(21) }` или новее; компилятор Kotlin 2.5 требует JDK 17+.
-- Совместимость: Kotlin 2.5.0 проверен с Gradle 8.14–9.8.1; более новый Gradle работает с предупреждениями — версию Gradle закреплять в обёртке.
+- Gradle — **9.8.1** в обёртке (`./gradlew wrapper --gradle-version=9.8.1`): это верхняя версия, с которой проверен Kotlin 2.5.0 (диапазон 8.14–9.8.1). Новее — только когда JetBrains расширит совместимость.
 - Тесты — `testImplementation(kotlin("test"))` и `tasks.test { useJUnitPlatform() }`, запуск `./gradlew test`.
 - Код: `val` по умолчанию, `data class` и `copy()` для данных, `sealed` иерархии с исчерпывающим `when` без `else`. Оператор `!!` — нельзя.
-- Готово, когда: `./gradlew build` зелёный, линтер (ktlint или detekt — по карточке решения) чистый.
+- Стиль — **ktlint** через плагин `id("org.jlleitschuh.gradle.ktlint")`: `ktlintCheck` входит в `check`, исправить — `./gradlew ktlintFormat`.
+- Готово, когда: `./gradlew build` зелёный — в нём компиляция, тесты и ktlint.
 
 ## Устройство
 
@@ -49,7 +50,7 @@ id: kotlin
 - `GlobalScope`, `runBlocking` в рабочем коде (кроме `main` и тестов).
 - `catch (e: Exception)` без повторного броска внутри корутины — глотает отмену.
 - `var` в `data class`; изменяемые коллекции наружу (`MutableList` в публичном API).
-- Смешивать стили: если в проекте ktlint, не вводить второй форматтер.
+- Второй форматтер рядом с ktlint (ktfmt, Spotless со своими правилами); detekt — только по карточке решения, как дополнение.
 - Секреты в `gradle.properties` в гите.
 
 ## Частые ошибки
@@ -63,6 +64,6 @@ id: kotlin
 ## Готово, когда
 
 - `./gradlew build` — зелёный (компиляция, тесты, проверки);
-- линтер из карточки (например `ktlint` или задача detekt) — без замечаний;
+- `./gradlew ktlintCheck` — без замечаний (входит в `build`);
 - тесты есть на каждую функцию с логикой и падают, если её сломать;
 - в README одна команда запуска (`./gradlew run`), и она работает в чистой папке.

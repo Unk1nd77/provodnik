@@ -2,15 +2,15 @@
 id: swift
 вид: основа
 применяется: ext=.swift; files=Package.swift,Package.resolved
-покрывает:
+покрывает: swiftpm:apple/swift-log
 проверено: 2026-12-12
 статус: черновик — в прогоне не проверено
-источники: https://www.swift.org/getting-started/cli-swiftpm/ https://www.swift.org/install/ https://www.swift.org/blog/swift-6.4-released/ https://raw.githubusercontent.com/swiftlang/swift-package-manager/main/Sources/PackageManagerDocs/Documentation.docc/CreatingSwiftPackage.md https://raw.githubusercontent.com/swiftlang/swift-package-manager/main/Sources/PackageManagerDocs/Documentation.docc/ResolvingPackageVersions.md https://raw.githubusercontent.com/swiftlang/swift-migration-guide/main/Guide.docc/EnableDataRaceSafety.md https://github.com/swiftlang/swift-format https://github.com/swiftlang/swift-testing https://github.com/affaan-m/ECC/tree/main/rules/swift
+источники: https://www.swift.org/getting-started/cli-swiftpm/ https://www.swift.org/install/ https://www.swift.org/blog/swift-6.4-released/ https://docs.swift.org/latest/documentation/packagemanagerdocs/creatingswiftpackage https://docs.swift.org/latest/documentation/packagemanagerdocs/resolvingpackageversions https://raw.githubusercontent.com/swiftlang/swift-migration-guide/main/Guide.docc/EnableDataRaceSafety.md https://github.com/swiftlang/swift-format https://github.com/swiftlang/swift-testing https://raw.githubusercontent.com/apple/swift-log/main/README.md https://github.com/affaan-m/ECC/tree/main/rules/swift
 проверки: swift build || swift test || swift format lint --strict --recursive Sources Tests
 ---
 # Основа: проект на Swift (SwiftPM)
 
-Сверено со swift.org и исходниками документации SwiftPM (Swift 6.4.3, декабрь 2026). Запись про пакеты SwiftPM: серверы, утилиты, библиотеки. Приложение для iOS/macOS собирается в Xcode (`xcodebuild`) — правила кода те же, сборка своя.
+Сверено со swift.org и документацией SwiftPM на docs.swift.org (Swift 6.4.3, декабрь 2026). Запись про пакеты SwiftPM: серверы, утилиты, библиотеки. Приложение для iOS/macOS собирается в Xcode (`xcodebuild`) — правила кода те же, сборка своя.
 
 ## Коротко
 
@@ -39,7 +39,7 @@ id: swift
 - Предупреждения как ошибки (Swift 6.2+): в цели `swiftSettings: [.treatAllWarnings(as: .error)]`.
 - Переход старого кода: по целям `.swiftLanguageMode(.v5)` и постепенно включать проверки, а не наоборот.
 - Конкурентность — структурная: `async let`, `TaskGroup`; `Task { }` без хранения и отмены — нет.
-- Журнал — `Logger` (на Apple — `os.Logger`, на сервере — swift-log по карточке), не `print`.
+- Журнал — не `print`: на сервере и в утилитах — **swift-log** (`.package(url: "https://github.com/apple/swift-log", from: "1.6.0")`, `Logger(label: "<обратный-домен>.<модуль>")`); в приложениях Apple — `os.Logger`.
 - Форматтер — `swift format` из тулчейна (swift-format от swiftlang). Настройки по умолчанию: `swift format dump-configuration`.
 
 ## Запрещено

@@ -5,16 +5,16 @@ id: typescript
 покрывает: npm:typescript, npm:@types/node
 проверено: 2026-12-12
 статус: черновик — в прогоне не проверено
-источники: https://raw.githubusercontent.com/microsoft/TypeScript-Website/v2/packages/documentation/copy/en/release-notes/TypeScript%206.0.md https://raw.githubusercontent.com/microsoft/TypeScript-Website/v2/packages/tsconfig-reference/copy/en/options/module.md https://raw.githubusercontent.com/microsoft/TypeScript-Website/v2/packages/tsconfig-reference/copy/en/options/verbatimModuleSyntax.md https://raw.githubusercontent.com/microsoft/TypeScript-Website/v2/packages/tsconfig-reference/copy/en/options/noUncheckedIndexedAccess.md https://github.com/microsoft/typescript-go https://nodejs.org/api/typescript.html https://github.com/affaan-m/ECC/tree/main/rules/typescript
+источники: https://www.typescriptlang.org/docs/handbook/release-notes/typescript-6-0.html https://www.typescriptlang.org/tsconfig/ https://github.com/microsoft/typescript-go https://nodejs.org/api/typescript.html https://github.com/affaan-m/ECC/tree/main/rules/typescript
 проверки: test -f tsconfig.json || node_modules/.bin/tsc --noEmit || npm test
 ---
 # Основа: проект на TypeScript
 
-Сверено с исходниками сайта TypeScript (заметки 6.0, справочник tsconfig), README typescript-go (TypeScript 7.0 — компилятор на Go) и nodejs.org. typescriptlang.org из облака не открывался. Пакеты, `package.json`, тесты на Node — по записи `javascript-node`; здесь — что добавляет TypeScript.
+Сверено с typescriptlang.org (заметки 6.0, справочник tsconfig), README typescript-go (TypeScript 7 — компилятор на Go) и nodejs.org. Пакеты, `package.json`, тесты на Node — по записи `javascript-node`; здесь — что добавляет TypeScript.
 
 ## Коротко
 
-- Компилятор — пакет `typescript` в `devDependencies` проекта (`npm i -D typescript @types/node`), команда — `tsc` из `node_modules/.bin`. Глобальный `tsc` и `npx tsc` без установленного пакета — нельзя: возьмут чужую версию.
+- Компилятор — **TypeScript 7** (компилятор на Go, пакет и команда прежние): `npm i -D typescript@7 @types/node`, команда — `tsc` из `node_modules/.bin`. 6.x — только для JS-кода с типами в JSDoc или если 7 чего-то не умеет (строка в отступлениях). Глобальный `tsc` и `npx tsc` без установленного пакета — нельзя: возьмут чужую версию.
 - `tsconfig.json` — от `tsc --init` и строгий: `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `verbatimModuleSyntax`, `isolatedModules`. Для Node — `"module": "nodenext"`; для кода под сборщик — `"module": "esnext"`, `"moduleResolution": "bundler"`.
 - С TypeScript 6 `types` по умолчанию пуст: для Node нужен `"types": ["node"]`.
 - Типы не проверяются при запуске: ни Node (снятие типов), ни сборщики. Проверка — только `tsc --noEmit`, в `npm test` или отдельным шагом.
@@ -53,7 +53,8 @@ id: typescript
 - Относительный импорт без расширения при `nodenext` — ошибка TS2835.
 - Нет `"types": ["node"]` — не видны `process`, `node:test` (TS2591).
 - `noUncheckedIndexedAccess`: `arr[0]` имеет тип `T | undefined` — это правда, проверяй, а не отключай флаг.
-- TypeScript 7 (на Go) пока отстаёт в языковом сервисе и выводе типов из JSDoc; для JS-кода с JSDoc проверь вывод, прежде чем обновляться.
+- TypeScript 7 пока отстаёт в языковом сервисе и выводе типов из JSDoc: если редактор или JSDoc-проверка ведут себя странно — это повод остаться на 6.x с отступлением, а не ослаблять tsconfig.
+- Устаревшее в 6.0 (`moduleResolution: node`, `baseUrl`, `target: es5`, `outFile`) в 7 удалено: `ignoreDeprecations` больше не спасает.
 - Типы в рантайме не существуют: данные из сети и файлов проверять схемой.
 
 ## Готово, когда

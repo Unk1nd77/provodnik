@@ -5,12 +5,12 @@ id: ruby
 покрывает:
 проверено: 2026-12-12
 статус: черновик — в прогоне не проверено
-источники: https://www.ruby-lang.org/en/downloads/ https://www.ruby-lang.org/en/news/2025/12/25/ruby-4-0-0-released/ https://raw.githubusercontent.com/ruby/rubygems/master/lib/bundler/man/bundle-install.1.ronn https://raw.githubusercontent.com/ruby/rubygems/master/lib/bundler/man/bundle-config.1.ronn https://raw.githubusercontent.com/rubocop/rubocop/master/docs/modules/ROOT/pages/configuration.adoc https://raw.githubusercontent.com/rubocop/rubocop/master/docs/modules/ROOT/pages/usage/autocorrect.adoc https://raw.githubusercontent.com/minitest/minitest/master/README.rdoc https://github.com/affaan-m/ECC/tree/main/rules/ruby
+источники: https://www.ruby-lang.org/en/downloads/ https://www.ruby-lang.org/en/news/2025/12/25/ruby-4-0-0-released/ https://guides.rubygems.org/command-reference/bundle-install/ https://guides.rubygems.org/command-reference/bundle-config/ https://docs.rubocop.org/rubocop/latest/configuration.html https://docs.rubocop.org/rubocop/latest/usage/autocorrect.html https://raw.githubusercontent.com/minitest/minitest/master/README.rdoc https://github.com/affaan-m/ECC/tree/main/rules/ruby
 проверки: BUNDLE_FROZEN=true bundle check || bundle exec rubocop || bundle exec rake test
 ---
 # Основа: проект на Ruby (Bundler)
 
-Сверено с ruby-lang.org (Ruby 4.0.10, декабрь 2026), исходниками man-страниц Bundler, документации RuboCop и README minitest. bundler.io и docs.rubocop.org из облака не открывались — читаны исходные страницы.
+Сверено с ruby-lang.org (Ruby 4.0.10, декабрь 2026), справочником Bundler (guides.rubygems.org), документацией RuboCop и README minitest.
 
 ## Коротко
 
