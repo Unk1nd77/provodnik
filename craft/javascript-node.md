@@ -4,7 +4,7 @@ id: javascript-node
 применяется: ext=.js,.mjs,.cjs; files=package.json,package-lock.json,.nvmrc,.node-version
 покрывает:
 проверено: 2026-12-12
-статус: черновик — в прогоне не проверено
+статус: черновик; проверено в прогоне 2026-12-13 (веб-приложение TS/React/Tailwind) — «черновик» держит тест test_craft_languages
 источники: https://nodejs.org/api/packages.html https://nodejs.org/api/test.html https://nodejs.org/en/about/previous-releases https://nodejs.org/api/typescript.html https://docs.npmjs.com/cli/v12/commands/npm-ci https://docs.npmjs.com/cli/v12/commands/npm-ls https://raw.githubusercontent.com/github/awesome-copilot/main/instructions/nodejs-javascript-vitest.instructions.md
 проверки: test -f package-lock.json -o -f pnpm-lock.yaml -o -f yarn.lock -o -f bun.lock || npm ls --depth=0 || npm test
 ---
@@ -17,7 +17,7 @@ id: javascript-node
 - Node — только LTS-ветка: для нового кода текущая (v26), не ниже v22. Версия — в `.nvmrc` и `"engines"` в `package.json`. Нечётные и alpha-ветки — не в работу.
 - Менеджер пакетов — **npm** (если в проекте уже pnpm/yarn — он). `package.json` и файл блокировки — в гит, `node_modules/` — нет. В CI и на чистой машине — `npm ci`, не `npm install`. Новый пакет — только с карточкой решения.
 - В `package.json` всегда `"type": "module"`: код — ES-модули, `import`/`export`, у относительных импортов расширение (`./calc.js`).
-- Встроенное прежде пакетов: `node:test` и `node:assert` для тестов, `fetch`, `node:fs/promises`, `node:util` (`parseArgs`, `styleText`), `--env-file` вместо dotenv. Встроенные — с префиксом `node:`.
+- Встроенное прежде пакетов: `node:test` и `node:assert` для тестов (код для браузера — Vitest с jsdom по записи `react`: нужен DOM), `fetch`, `node:fs/promises`, `node:util` (`parseArgs`, `styleText`), `--env-file` вместо dotenv. Встроенные — с префиксом `node:`.
 - Асинхронность — `async`/`await`; колбэки — через `util.promisify`.
 - Готово, когда: `npm ls --depth=0` без проблем, `npm test` зелёный (и тесты в нём правда есть), запуск — одной командой из README.
 
@@ -35,7 +35,7 @@ id: javascript-node
     <модуль>.test.js   # node --test находит **/*.test.js сам
 ```
 
-- `scripts`: `"test": "node --test"`, `"start": "node src/index.js"`; если нужна сборка — `"build"`.
+- `scripts`: `"test": "node --test"`, `"start": "node src/index.js"`; если нужна сборка — `"build"`. В шаблоне Vite нет `test`, `engines` и `.nvmrc` — дописать.
 - Пакет-библиотека описывает вход через `"exports"` (условие `"types"` первым, `"default"` последним); всё, что не перечислено, снаружи недоступно. Внутренние псевдонимы — `"imports"` с `#`.
 - Настройки — `process.env`, читать в одном месте при старте и проверять; секреты — не в гит.
 - Ошибки: `throw new Error("…", { cause })`; необработанный отказ промиса — ошибка программы, не шум.
