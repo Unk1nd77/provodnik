@@ -21,7 +21,7 @@ QUEUE = "# Очередь\n\n- [x] сделанная\n- [ ] первая зад
 def stream(five, seven=10):
     rows = [{"type": "rate_limit_event", "rate_limit_info": {"unifiedWindows": {
                 "five_hour": {"utilization": five / 100}, "seven_day": {"utilization": seven / 100}}}},
-            {"type": "result", "result": "сделал", "is_error": False}]
+            {"type": "result", "result": "сделал", "is_error": False, "total_cost_usd": 0.5}]
     return "\n".join(json.dumps(r) for r in rows)
 
 
@@ -72,7 +72,7 @@ class NightTest(unittest.TestCase):
 
     def fake_accept(self, wt):
         verdict = self.verdicts.pop(0)
-        return verdict, f"Полный отчёт\n=== ДЛЯ СТРОИТЕЛЯ ===\nВердикт: x\nПройдено: {5 if verdict else 3} из 5\n"
+        return verdict, f"Полный отчёт\n=== ДЛЯ СТРОИТЕЛЯ ===\nВердикт: x\nПройдено: {5 if verdict else 3} из 5\n", 0.25
 
     def branch_file(self, log, path):
         return self.git(self.repo, "show", f"{log['branch']}:{path}")
@@ -194,6 +194,41 @@ class NightTest(unittest.TestCase):
         night.night(today="2026-12-14")
         night.night(today="2026-12-15")
         self.assertEqual(night.night(today="2026-12-16"), {"verdict": "очередь пуста"})
+
+    def ledger_row(self, log):
+        return json.loads(self.branch_file(log, night.LEDGER).splitlines()[-1])
+
+    def test_fork_is_named_before_work_and_price_reads_it(self):
+        """Ц2: вилка в строке ночи — в формате scripts/price.py и названа до начала работы."""
+        sys.path.insert(0, os.path.join(ROOT, "scripts"))
+        import price
+        self.windows, self.verdicts = [20, 30], [False, True]
+        with mock.patch.object(night, "scenarios", lambda wt: (True, "Сценариев: 5. Стоило $0.30.")):
+            row = self.ledger_row(night.night(today="2026-12-14"))
+        self.assertEqual(row["usd"], 1.8)  # сценарист 0.30 + два круга строителя по 0.50 + две приёмки по 0.25
+        self.assertLessEqual(row["forecast"]["named"], row["date"])
+        bounds, why = price.fork(row)
+        self.assertEqual((bounds, why), (night.FORK, ""))  # прошлых задач нет — вилка по умолчанию
+        self.assertEqual(price.check([row])["rows"][0][3], "внутри")
+
+    def test_fork_comes_from_past_tasks_of_the_same_class(self):
+        rows = [{"n": i, "date": f"2026-12-13T{i:02d}:00", "usd": 0.4 + i / 100} for i in range(20)]
+        with open(os.path.join(self.repo, night.V1_RESULTS), "w") as handle:
+            handle.write("\n".join(json.dumps(r) for r in rows) + "\n")
+        fork = night.forecast(self.repo, now="2026-12-14T03:00:00")
+        self.assertEqual((fork["low"], fork["high"]), (0.4, 0.55))  # 16 самых тесных из 20
+        self.assertIn("20 прошлым", fork["source"])
+        self.assertEqual(fork["named"], "2026-12-14T03:00:00")
+
+    def test_report_names_the_fork_and_the_spend(self):
+        self.windows, self.verdicts = [20], [True]
+        log = night.night(today="2026-12-14")
+        text = self.branch_file(log, f"docs/runs/night/{log['id']}.md")
+        self.assertIn("Расход $0.75 при вилке $0.50–$3.00, названной до работы", text)
+
+    def test_money_reads_holdout_line(self):
+        self.assertEqual(night.money("…записано. Стоило $0.42."), 0.42)
+        self.assertEqual(night.money("без строки"), 0.0)
 
     def test_empty_queue_does_nothing(self):
         with open(os.path.join(self.repo, night.QUEUE), "w") as handle:

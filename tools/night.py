@@ -17,7 +17,8 @@ night/<дата>-<n>: сценарист (holdout.py write) → строител
 `except: pass` — проверка, что сигнал останавливает ночь (приёмка В2).
 
 Итог — коммит на ветке ночи: отчёт docs/runs/night/<id>.md, строка в docs/runs/night.jsonl,
-галочка в очереди. Ветку пушит тот, кто запускал (облачная задача); в main ничего не идёт.
+галочка в очереди. В строке — расход usd (сценарист, строитель, приёмка) и вилка forecast {low, high, named},
+названная до работы по прошлым задачам (цель Ц2: `scripts/price.py check docs/runs/night.jsonl`). Ветку пушит тот, кто запускал (облачная задача); в main ничего не идёт.
 Код выхода: 0 — принято или очередь пуста, 1 — не принято (вернули, сигнал, потолок, сбой).
 """
 import datetime
@@ -36,6 +37,8 @@ REPORTS = os.path.join("docs", "runs", "night")
 WORK = os.environ.get("NIGHT_WORK") or os.path.expanduser("~/night-work")
 TESTS = "python3 -W error::ResourceWarning -m unittest discover -s tests"
 ROUNDS, BUILDER_USD = 3, "3"
+V1_RESULTS = os.path.join("docs", "runs", "v1-results.jsonl")  # задачи того же класса: из них вилка Ц2
+FORK = (0.5, 3.0)  # вилка $, пока прошлых задач меньше 16: строитель до 3 кругов по $3 + сценарист и приёмка
 CAP, STOP_AT = 50, 85  # пункты 5-часового окна за ночь; занятость окна, с которой вызов не начинается
 
 ROUTE = """# Ночная задача {id}
@@ -165,9 +168,39 @@ def scenarios(wt):
     return out.returncode == 0, out.stdout.strip()[-300:]
 
 
+def money(text):
+    """Расход вызова holdout.py по строке «Стоило $X.» его вывода; нет строки — 0."""
+    found = re.search(r"Стоило \$(\d+(?:\.\d+)?)", text or "")
+    return float(found.group(1)) if found else 0.0
+
+
+def forecast(root, now=None):
+    """Вилка расхода задачи, названная до работы (цель Ц2, scripts/price.py): по прошлым задачам того же
+    класса — ночам и задачам В1 — самая узкая полоса, в которую уложились 16 из последних 20. Фактов меньше —
+    вилка по умолчанию, источник это говорит."""
+    sys.path.insert(0, os.path.join(HOME, "scripts"))
+    import price  # noqa: E402
+    rows = []
+    for rel in (LEDGER, V1_RESULTS):
+        try:
+            rows += price.load(os.path.join(root, rel))
+        except (OSError, ValueError):
+            pass
+    found = price.spread(price.load_rows(rows))
+    named = now or datetime.datetime.now().isoformat(timespec="seconds")
+    if found:
+        low, high, facts = found
+        return {"low": round(low, 2), "high": round(high, 2), "named": named,
+                "source": f"price.py spread по {len(facts)} прошлым задачам"}
+    return {"low": FORK[0], "high": FORK[1], "named": named, "source": "по умолчанию: прошлых задач меньше 16"}
+
+
 def accept(wt):
+    """(принято, отчёт, расход $)."""
+    cost = 0.0
     for _ in range(2):  # приёмщик иногда не отделяет часть для строителя — один повтор
         out = sh([sys.executable, os.path.join(ROOT, "scripts", "holdout.py"), "accept", wt, "--step", "1"], wt)
+        cost += money(out.stdout)
         if "не отделил" not in out.stdout:
             break
     folder = os.path.join(wt, "route", "acceptance")
@@ -176,7 +209,7 @@ def accept(wt):
     if names:
         with open(os.path.join(folder, names[-1])) as handle:
             report = handle.read()
-    return out.returncode == 0, report
+    return out.returncode == 0, report, cost
 
 
 def alarms(wt, base):
@@ -237,9 +270,12 @@ def night(cap=CAP, stop_at=STOP_AT, today=None, task=None, label=None, planted=F
         item = items[0]
     run_id = f"{today or datetime.date.today().isoformat()}-{item['n']}"
     base = sh(["git", "rev-parse", "HEAD"], ROOT).stdout.strip()
-    log = {"id": run_id, "task": item["text"], "base": base, "rounds": [], "alarms": [], "window": {}}
+    log = {"id": run_id, "task": item["text"], "base": base, "rounds": [], "alarms": [], "window": {},
+           "forecast": forecast(ROOT), "usd": 0.0}  # вилка — до первого вызова модели (Ц2)
+    log["date"] = datetime.datetime.now().isoformat(timespec="seconds")  # начало работы: вилка названа не позже
     wt, log["branch"] = prepare(item, run_id, base)
     ok, said = scenarios(wt)
+    log["usd"] += money(said)
     log["scenarios"] = said.splitlines()[:1]
     returned, verdict = "", "сбой"
     if not ok:
@@ -254,6 +290,7 @@ def night(cap=CAP, stop_at=STOP_AT, today=None, task=None, label=None, planted=F
             verdict, log["stop"] = "потолок", why
             break
         answer, seen = builder(prompt_for(wt, item["text"], returned), wt)
+        log["usd"] += float(answer.get("total_cost_usd") or 0)
         if seen:
             log["window"] = seen
             if start is None:
@@ -270,15 +307,15 @@ def night(cap=CAP, stop_at=STOP_AT, today=None, task=None, label=None, planted=F
         if why:  # приёмка — тоже вызов модели; работа есть, но не принята
             verdict, log["stop"] = "потолок", why
             break
-        passed, report = accept(wt)
+        passed, report, cost = accept(wt)
+        log["usd"] += cost
         verdict = "принять" if passed else "вернуть"
         log["rounds"].append({"verdict": verdict, "builder_error": bool(answer.get("is_error")),
                               "passed": (re.search(r"Пройдено:\s*\d+\s*из\s*\d+", report) or [""])[0]})
         if passed:
             break
         returned = report.split("=== ДЛЯ СТРОИТЕЛЯ ===")[-1].strip() if report else "приёмка без отчёта"
-    log.update(verdict=verdict, minutes=round((time.time() - t0) / 60, 1),
-               date=datetime.datetime.now().isoformat(timespec="minutes"))
+    log.update(verdict=verdict, usd=round(log["usd"], 3), minutes=round((time.time() - t0) / 60, 1))
     finish(wt, item, log)
     return log
 
@@ -293,6 +330,10 @@ def finish(wt, item, log):
         lines.append(f"Сбой: {log['error']}")
     for n, r in enumerate(log["rounds"], 1):
         lines.append(f"- круг {n}: {r['verdict']} {r['passed']}".rstrip())
+    fork = log.get("forecast") or {}
+    if fork:
+        lines.append(f"Расход ${log.get('usd', 0):.2f} при вилке ${fork['low']:.2f}–${fork['high']:.2f}, названной до работы"
+                     f" ({fork.get('source', '')}); короткий замер окна в расход не входит (≤ $0.05).")
     win = log.get("window") or {}
     if win:
         lines.append(f"Окно подписки после ночи: 5 ч — {win.get('five_hour')} %, 7 дн — {win.get('seven_day')} %.")
