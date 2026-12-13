@@ -2,9 +2,9 @@
 id: http-api
 вид: рецепт
 применяется: deps=pypi:fastapi,pypi:flask,pypi:litestar,pypi:djangorestframework,npm:express,npm:fastify,npm:hono,npm:@nestjs/core,npm:koa,cargo:axum,cargo:actix-web; code=(?m)^@app\.get\("/|(?m)^@app\.post\("/|(?m)^@router\.get\("/|(?m)^@router\.post\("/|http\.HandleFunc\(|ListenAndServe\(
-покрывает: pypi:fastapi, pypi:flask, npm:express, npm:fastify, npm:hono, cargo:axum
+покрывает: pypi:fastapi, pypi:uvicorn, pypi:httpx2, pypi:flask, npm:express, npm:fastify, npm:hono, cargo:axum
 проверено: 2026-12-12
-статус: черновик — в прогоне не проверено
+статус: проверено в прогоне 2026-12-13 (HTTP API на Python, SQLite, Docker, CI)
 источники: https://github.com/OWASP/API-Security/blob/master/editions/2023/en/0x11-t10.md https://github.com/OWASP/CheatSheetSeries/blob/master/cheatsheets/REST_Security_Cheat_Sheet.md https://github.com/OWASP/CheatSheetSeries/blob/master/cheatsheets/Authorization_Cheat_Sheet.md
 проверки: ! grep -rInE "allow_origins *= *\[ *['\"]\*['\"]|origin: *['\"]\*['\"]" --exclude-dir=.git --exclude-dir=node_modules --exclude-dir=.venv --exclude-dir=route .
 ---
@@ -18,7 +18,7 @@ id: http-api
 - Каждый вход проверяется по схеме: тип, длина, диапазон. Ответ отдаёт только поля из схемы ответа, не весь объект из базы.
 - Права — на **каждом** запросе и **на каждый объект**: «этот пользователь может читать именно этот заказ». Это риск №1 по OWASP (BOLA).
 - Ошибки: 400 — плохой ввод, 401 — нет или неверный ключ, 403 — нет прав, 404, 405, 413 — слишком большое тело, 415 — не тот тип, 422 — ввод разобран, но значения неверны, 429 — превышен лимит. Тело ошибки — общее, без стека и SQL.
-- Лимиты: размер тела, частота запросов (хранилище счётчиков общее для всех экземпляров), постраничный вывод с потолком.
+- Лимиты: размер тела (по прочитанным байтам, не только по `Content-Length`), частота запросов (хранилище счётчиков общее для всех экземпляров: `redis`; одна машина с `sqlite` — таблица в той же базе), постраничный вывод с потолком.
 - Секреты — из окружения. Ключи API — в заголовке, не в URL.
 - Готово, когда: тесты на отказ в доступе к чужому объекту зелёные, схема API совпадает с кодом.
 
@@ -36,6 +36,7 @@ id: http-api
 - **Версии**: добавлять поля можно без новой версии; удалять — с объявлением, заголовком `Sunset`, потом 410.
 - **Заголовки ответа**: `Cache-Control: no-store` на личных данных, `X-Content-Type-Options: nosniff`, `Strict-Transport-Security`, верный `Content-Type`.
 - **CORS** — выключен, если не нужен; иначе — список конкретных доменов.
+- **FastAPI**: сервер — uvicorn, тесты — `TestClient` (dev-зависимость `httpx2`: с `httpx` starlette предупреждает об устаревании). Из коробки он отдаёт 422 и на битый JSON, тип тела не проверяет, размер не ограничивает: 400/415/413 — свой обработчик `RequestValidationError` (тип `json_invalid` → 400), проверка `Content-Type` и ASGI-обёртка над `receive`, считающая байты. Тело — модель с `extra="forbid"`.
 
 ## Запрещено
 
@@ -51,6 +52,7 @@ id: http-api
 - Права проверены на списке, но не на `GET /items/{id}` — чужой объект виден перебором id.
 - Роль хранится в токене и остаётся после разжалования до истечения токена — важные действия сверять с базой.
 - Ошибка проверки схемы не поймана и отдаётся как 500.
+- Предел тела проверяет только `Content-Length` — запрос с `Transfer-Encoding: chunked` проходит любого размера.
 - Нет тайм-аута на исходящих вызовах — один медленный сосед кладёт весь API.
 - Повтор при 400 и 401 — бессмысленно; повторять только 429 и 5xx, с паузой и разбросом.
 - Чужой API принят на веру (OWASP API10): его ответ тоже проверять по схеме.

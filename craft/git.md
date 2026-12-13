@@ -4,7 +4,7 @@ id: git
 применяется: files=.gitignore,.gitattributes
 покрывает:
 проверено: 2026-12-13
-статус: черновик — в прогоне не проверено
+статус: проверено в прогоне 2026-12-13 (HTTP API на Python, SQLite, Docker, CI)
 источники: https://git-scm.com/docs/git-commit https://git-scm.com/docs/SubmittingPatches https://git-scm.com/docs/git-push https://git-scm.com/docs/gitignore https://git-scm.com/docs/gitattributes https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository https://docs.github.com/en/repositories/working-with-files/managing-large-files/about-large-files-on-github https://docs.github.com/en/repositories/working-with-files/managing-large-files/configuring-git-large-file-storage
 проверки: test -f .gitignore || ! git ls-files | grep -iE '(^|/)(\.env|\.dev\.vars)(\.[a-z0-9_-]+)?$|(^|/)id_(rsa|ecdsa|ed25519)$' | grep -viE '\.(example|sample|template)$' || ! git ls-files | grep -E '(^|/)(node_modules|\.venv|venv|__pycache__|\.terraform)/'
 ---
