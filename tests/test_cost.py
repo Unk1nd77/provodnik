@@ -159,5 +159,89 @@ class CostTest(unittest.TestCase):
         self.assertFalse(found.search("~/Downloads/proj.old"))
 
 
+class LeanParseTest(unittest.TestCase):
+    """cost.turns_of не держит выводы инструментов, но обязан считать ровно то же, что прежний счёт
+    по trace.parse. Свидетель — trace.parse на золотых записях, а не ожидания, списанные с нового кода."""
+    DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
+    PATTERNS = (None, "/stub/project", "/stub/file-1", "/nowhere/else")
+
+    def records(self):
+        found = []
+        for name in ("small.jsonl", "with_subagent.jsonl", "continued.jsonl"):
+            path = os.path.join(self.DATA, name)
+            found.append(path)
+            found.extend(sub for _, sub in cost.tracing.subagents(path))
+        return found
+
+    def old_session(self, path, found):
+        """Счёт до правки: trace.parse и путь в json входа каждого вызова."""
+        def touches(turn):
+            return any(found.search(json.dumps(tool["input"], ensure_ascii=False)) for tool in turn["tools"])
+        keep = (lambda turn: True) if found is None else touches
+        table, unpriced, seen = cost.tracing.prices(cost.tracing.config()), set(), set()
+        main = cost.tally_turns(cost.tracing.parse(path), None, table, unpriced, keep, seen)
+        subs = [cost.tally_turns(cost.tracing.parse(sub), None, table, unpriced, keep, seen)
+                for _, sub in cost.tracing.subagents(path) if found is None or cost.mentions(sub, found)]
+        return main, subs
+
+    def test_turns_match_trace_parse(self):
+        for path in self.records():
+            old, new = cost.tracing.parse(path), cost.turns_of(path)
+            with self.subTest(path=os.path.basename(path)):
+                self.assertEqual(len(old), len(new))
+                for a, b in zip(old, new):
+                    self.assertEqual([(x["id"], x["ts"], x["model"], x["usage"]) for x in a["answers"]],
+                                     [(x["id"], x["ts"], x["model"], x["usage"]) for x in b["answers"]])
+
+    def test_hit_matches_old_touches(self):
+        hits = 0
+        for path in self.records():
+            for raw in self.PATTERNS[1:]:
+                found = cost.pattern_for(raw)
+                old = [any(found.search(json.dumps(t["input"], ensure_ascii=False)) for t in turn["tools"])
+                       for turn in cost.tracing.parse(path)]
+                new = [turn["hit"] for turn in cost.turns_of(path, found)]
+                hits += sum(new)
+                with self.subTest(path=os.path.basename(path), pattern=raw):
+                    self.assertEqual(old, new)
+        self.assertGreater(hits, 0)  # иначе сверка ничего не сверила
+
+    def test_sums_are_the_same_as_before(self):
+        table = cost.tracing.prices(cost.tracing.config())
+        for path in (os.path.join(self.DATA, n) for n in ("small.jsonl", "with_subagent.jsonl", "continued.jsonl")):
+            for raw in self.PATTERNS:
+                found = None if raw is None else cost.pattern_for(raw)
+                (main, _, _), subs = self.old_session(path, found)
+                item = cost.session(path, None, table, set(), set(), found)
+                with self.subTest(path=os.path.basename(path), pattern=raw):
+                    self.assertEqual(item["main"]["tokens"], main["tokens"])
+                    self.assertEqual(item["main"]["answers"], main["answers"])
+                    self.assertAlmostEqual(item["main"]["usd"], main["usd"], places=9)
+                    old_subs = cost.zero()
+                    for acc, _, _ in subs:
+                        old_subs = cost.merge(old_subs, acc)
+                    self.assertEqual(item["subs"]["tokens"], old_subs["tokens"])
+                    self.assertAlmostEqual(item["subs"]["usd"], old_subs["usd"], places=9)
+
+    def test_tool_outputs_are_not_kept(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "s.jsonl")
+            rows = [
+                {"type": "user", "timestamp": "2026-12-01T10:00:00Z", "message": {"role": "user", "content": "го"}},
+                {"type": "assistant", "timestamp": "2026-12-01T10:00:01Z", "message": {
+                    "id": "m1", "model": "claude-opus-5-5", "usage": {"input_tokens": 3, "output_tokens": 4},
+                    "content": [{"type": "tool_use", "id": "t1", "name": "Read", "input": {"file_path": "/p/a"}}]}},
+                {"type": "user", "timestamp": "2026-12-01T10:00:02Z", "message": {"role": "user", "content": [
+                    {"type": "tool_result", "tool_use_id": "t1", "content": "ВЫВОД" * 1000}]}},
+            ]
+            with open(path, "w") as handle:
+                handle.write("\n".join(json.dumps(r, ensure_ascii=False) for r in rows) + "\n")
+            turns = cost.turns_of(path, cost.pattern_for("/p"))
+            self.assertEqual(len(turns), 1)
+            self.assertTrue(turns[0]["hit"])
+            self.assertEqual(turns[0]["answers"][0]["usage"]["output"], 4)
+            self.assertNotIn("ВЫВОД", json.dumps(turns, ensure_ascii=False))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -85,8 +85,46 @@ def tally_turns(turns, since, table, unpriced, keep, seen):
     return acc, first, last
 
 
-def touches(turn, found):
-    return any(found.search(json.dumps(tool["input"], ensure_ascii=False)) for tool in turn["tools"])
+def turns_of(path, found=None):
+    """Ходы для счёта: только ответы модели (id, время, модель, токены) и метка «в вызовах есть путь проекта».
+    Выводы инструментов и тексты не хранятся: trace.parse держит их все, а для расхода они не нужны
+    (запись в 394 МБ — это в основном выводы). Границы ходов и ответы — те же, что у trace.parse:
+    это сверяет тест."""
+    turns, seen, cur = [], set(), None
+    for row in tracing.rows_of(path):
+        ts, message = row.get("timestamp"), tracing.message_of(row)
+        if not ts:
+            continue
+        content = message.get("content")
+        prompt = (row.get("type") == "user" and not row.get("isMeta")
+                  and (isinstance(content, str) or (isinstance(content, list) and not any(
+                      isinstance(b, dict) and b.get("type") == "tool_result" for b in content))))
+        if cur is None and not prompt and row.get("type") != "assistant":
+            continue
+        if prompt or cur is None:
+            cur = {"answers": [], "hit": False}
+            turns.append(cur)
+        if row.get("type") != "assistant" or not isinstance(content, list):
+            continue
+        ident = message.get("id") or row.get("uuid")
+        if ident not in seen:
+            seen.add(ident)
+            usage = message.get("usage") or {}
+            cur["answers"].append({"id": ident, "ts": ts, "model": message.get("model"), "usage": {
+                "input": usage.get("input_tokens", 0), "output": usage.get("output_tokens", 0),
+                "input_cache_read": usage.get("cache_read_input_tokens", 0),
+                "input_cache_creation": usage.get("cache_creation_input_tokens", 0),
+                "input_cache_creation_1h": (usage.get("cache_creation") or {}).get("ephemeral_1h_input_tokens", 0)}})
+        if found is not None and not cur["hit"]:
+            cur["hit"] = any(touches_input(block.get("input"), found) for block in content
+                             if isinstance(block, dict) and block.get("type") == "tool_use")
+    return turns
+
+
+def touches_input(given, found):
+    """Вход вызова так же, как его видит trace.parse: не словарь — {"значение": ...}, пусто — {}."""
+    given = given if isinstance(given, dict) else {"значение": given} if given else {}
+    return bool(found.search(json.dumps(given, ensure_ascii=False)))
 
 
 def mentions(path, found):
@@ -100,13 +138,13 @@ def mentions(path, found):
 def session(path, since, table, unpriced, seen, found=None):
     """Расход одного разговора. found=None — разговор свой, считаем всё; иначе только ходы с путём проекта
     (и у главного агента, и у субагентов)."""
-    keep = (lambda turn: True) if found is None else (lambda turn: touches(turn, found))
-    main_acc, first, last = tally_turns(tracing.parse(path), since, table, unpriced, keep, seen)
+    keep = (lambda turn: True) if found is None else (lambda turn: turn["hit"])
+    main_acc, first, last = tally_turns(turns_of(path, found), since, table, unpriced, keep, seen)
     sub_acc, counted = zero(), 0
     for _, sub in tracing.subagents(path):
         if found is not None and not mentions(sub, found):
             continue
-        acc, f, l = tally_turns(tracing.parse(sub), since, table, unpriced, keep, seen)
+        acc, f, l = tally_turns(turns_of(sub, found), since, table, unpriced, keep, seen)
         if acc["answers"]:
             counted += 1
             sub_acc = merge(sub_acc, acc)
