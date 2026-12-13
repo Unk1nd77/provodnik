@@ -56,8 +56,6 @@ TECH = {".py": "python", ".js": "javascript", ".mjs": "javascript", ".cjs": "jav
         ".dart": "dart", ".lua": "lua", ".pl": "perl", ".r": "r", ".jl": "julia", ".cr": "crystal",
         ".sol": "solidity", ".move": "move", ".cairo": "cairo", ".sv": "systemverilog", ".vhd": "vhdl",
         ".gd": "gdscript", ".cu": "cuda", ".f90": "fortran", ".mojo": "mojo", ".wat": "webassembly"}
-PROSE = (".md", ".markdown", ".txt", ".rst", ".adoc")
-SHOWN_DIRS = {".github", ".gitlab", ".circleci"}  # служебные папки с точкой, которые книге нужны (CI)
 SKIP_DIRS = {".git", ".venv", "venv", "node_modules", "target", "dist", "build", "__pycache__", ".claude", "route"}
 
 
@@ -112,22 +110,28 @@ def stale(entry):
 
 # ---------- что нужно файлу и проекту ----------
 
+PROSE = (".md", ".markdown", ".txt", ".rst", ".adoc")  # текст о технологии — не код: code= к нему не применяется
+SCAN_DOT_DIRS = {".github", ".gitlab", ".circleci"}  # папки на точку, где лежит то, к чему относятся записи
+
+
 def applies_to_file(entry, rel, content=""):
+    """Маска с «/» в files= сравнивается с путём от корня проекта, без «/» — с именем файла."""
     rule = entry["rule"]
+    rel = rel.replace(os.sep, "/")
     if any(rel.endswith(ext) for ext in rule["ext"]):
         return True
-    if any(fnmatch.fnmatch(os.path.basename(rel), pattern) or "/" in pattern and fnmatch.fnmatch(rel, pattern)
-           for pattern in rule["files"]):  # «Dockerfile» — по имени, «.github/workflows/*.yml» — по пути
-        return True
-    if rel.lower().endswith(PROSE):  # проза не код: «postgres://» в README записи не требует
+    for pattern in rule["files"]:
+        if fnmatch.fnmatch(rel if "/" in pattern else os.path.basename(rel), pattern):
+            return True
+    if not content or rel.lower().endswith(PROSE):
         return False
-    return bool(content) and any(re.search(pattern, content) for pattern in rule["code"])
+    return any(re.search(pattern, content) for pattern in rule["code"])
 
 
 def project_files(project, limit=3000):
     seen = 0
     for folder, dirs, names in os.walk(project):
-        dirs[:] = [d for d in dirs if d not in SKIP_DIRS and (not d.startswith(".") or d in SHOWN_DIRS)]
+        dirs[:] = [d for d in dirs if d not in SKIP_DIRS and (not d.startswith(".") or d in SCAN_DOT_DIRS)]
         for name in names:
             seen += 1
             if seen > limit:
