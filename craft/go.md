@@ -3,10 +3,10 @@ id: go
 вид: основа
 применяется: ext=.go; files=go.mod,go.sum,go.work
 покрывает:
-проверено: 2026-12-12
+проверено: 2026-12-13
 статус: черновик — в прогоне не проверено
 источники: https://go.dev/doc/modules/layout https://go.dev/ref/mod https://go.dev/doc/modules/managing-dependencies https://pkg.go.dev/cmd/go https://pkg.go.dev/testing https://pkg.go.dev/log/slog https://github.com/affaan-m/ECC/tree/main/rules/golang
-проверки: test -z "$(gofmt -l .)" || go vet ./... || go test ./... || go mod tidy -diff
+проверки: test -z "$(gofmt -l .)" || go vet ./... || go test ./... || go mod tidy -diff || ! grep -rnE "http\.(Get|Head|Post|PostForm)\(|http\.DefaultClient" --include=*.go --exclude=*_test.go --exclude-dir=vendor . || ! git ls-files --error-unmatch go.work >/dev/null 2>&1
 ---
 # Основа: проект на Go
 
@@ -52,6 +52,7 @@ id: go
 
 ## Частые ошибки
 
+- Ждать, что vet или тесты поймают `http.Get` без тайм-аута, `go.work` в гите, `init()` и проглоченную ошибку `_ = f()`: все четыре проверки чисты. Первые два ловит grep из заголовка, остальное — ревьюер по «Запрещено».
 - Полагаться на то, что `go test` сам вызывает vet: он запускает только часть проверок. Нужен отдельный `go vet ./...`.
 - Смотреть код выхода `gofmt -l`: он 0 даже при неотформатированных файлах — проверять, что вывод пуст.
 - Кэш тестов прячет нестабильный тест: для перепроверки `go test -count=1 ./...`; гонки — `go test -race ./...`.
@@ -62,5 +63,6 @@ id: go
 
 - `test -z "$(gofmt -l .)"`, `go vet ./...`, `go test ./...` — без замечаний;
 - `go mod tidy -diff` выходит с кодом 0 (Go 1.23+): `go.mod` и `go.sum` в порядке;
+- нет `http.Get`/`http.Post`/`http.DefaultClient` вне тестов, `go.work` не в гите (две последние проверки заголовка);
 - тесты есть на каждую функцию с логикой и падают, если её сломать;
 - в README одна команда запуска (`go run .` или `go run ./cmd/<имя>`), и она работает в чистой папке.

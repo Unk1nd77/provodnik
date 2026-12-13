@@ -3,10 +3,10 @@ id: kotlin
 вид: основа
 применяется: ext=.kt
 покрывает: gradle-plugin:org.jlleitschuh.gradle.ktlint
-проверено: 2026-12-12
+проверено: 2026-12-13
 статус: черновик — в прогоне не проверено
 источники: https://kotlinlang.org/docs/gradle-configure-project.html https://kotlinlang.org/docs/coding-conventions.html https://kotlinlang.org/docs/jvm-test-using-junit.html https://kotlinlang.org/docs/releases.html https://kotlinlang.org/docs/whatsnew25.html https://raw.githubusercontent.com/pinterest/ktlint/master/documentation/snapshot/docs/install/integrations.md https://raw.githubusercontent.com/JLLeitschuh/ktlint-gradle/main/README.md https://github.com/affaan-m/ECC/tree/main/rules/kotlin
-проверки: test -x ./gradlew || ./gradlew build
+проверки: test -x ./gradlew || ./gradlew build || ! grep -rnE '!!|(^|[^[:alnum:]_])(lateinit|GlobalScope)([^[:alnum:]_]|$)' --include=*.kt --exclude-dir=test --exclude-dir=build .
 ---
 # Основа: проект на Kotlin (JVM, Gradle)
 
@@ -56,7 +56,8 @@ id: kotlin
 ## Частые ошибки
 
 - `jvmTarget` Kotlin и `targetCompatibility` Java расходятся — в Gradle 8+ это ошибка сборки; лечится toolchain, а не правкой режима проверки.
-- Забыт `useJUnitPlatform()` — тесты молча не запускаются.
+- Забыт `useJUnitPlatform()`: с `kotlin("test")` плагин Kotlin молча берёт JUnit 4 (`kotlin-test-junit`) — тесты идут, но не на JUnit Platform; с зависимостью на Jupiter Gradle 9 падает «did not discover any tests» (Gradle 8 — молча ноль тестов).
+- Ждать, что `./gradlew build` поймает `!!`, `lateinit`, `GlobalScope`, `var` в `data class`: ни компилятор, ни ktlint их не запрещают. Первые три ловит grep из заголовка (по коду вне `test/`), остальное из «Запрещено» — ревьюер.
 - Kotlin 2.5 включил проверку неиспользуемого результата: предупреждение — повод исправить, а не подавить.
 - Плагин detekt 2.0 сменил id (`dev.detekt`); копировать старые примеры с `io.gitlab.arturbosch.detekt` к 2.x нельзя.
 - `object` с изменяемым состоянием — скрытая глобальная переменная.
@@ -65,5 +66,6 @@ id: kotlin
 
 - `./gradlew build` — зелёный (компиляция, тесты, проверки);
 - `./gradlew ktlintCheck` — без замечаний (входит в `build`);
+- в рабочем коде нет `!!`, `lateinit`, `GlobalScope` (последняя проверка заголовка);
 - тесты есть на каждую функцию с логикой и падают, если её сломать;
 - в README одна команда запуска (`./gradlew run`), и она работает в чистой папке.
