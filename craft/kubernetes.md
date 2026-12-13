@@ -6,7 +6,7 @@ id: kubernetes
 проверено: 2026-12-13
 статус: черновик — в прогоне не проверено
 источники: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/ https://kubernetes.io/docs/concepts/workloads/pods/probes/ https://kubernetes.io/docs/concepts/security/pod-security-standards/ https://kubernetes.io/docs/concepts/security/secrets-good-practices/ https://kubernetes.io/docs/concepts/overview/working-with-objects/common-labels/ https://kubernetes.io/docs/tasks/run-application/configure-pdb/ https://kubernetes.io/docs/concepts/workloads/controllers/deployment/
-проверки: ! grep -rInE "^[[:space:]-]*image:[[:space:]]*[\"']?[^\"'[:space:]]+:latest([\"'[:space:]@]|$)" --include=*.y*ml --exclude-dir=node_modules --exclude-dir=.git . || ! grep -rInE "^[[:space:]-]*image:[[:space:]]*[\"']?[a-z0-9./_-]+[\"']?[[:space:]]*$" --include=*.y*ml --exclude-dir=node_modules --exclude-dir=.git . || ! grep -rInE "^[[:space:]]*(privileged|allowPrivilegeEscalation|hostNetwork|hostPID|hostIPC):[[:space:]]*true" --include=*.y*ml --exclude-dir=node_modules --exclude-dir=.git . || ! grep -rlE "^kind:[[:space:]]*Secret[[:space:]]*$" --include=*.y*ml --exclude-dir=templates --exclude-dir=node_modules --exclude-dir=.git .
+проверки: ! grep -rInE "^[[:space:]-]*image:[[:space:]]*[\"']?[^\"'[:space:]]+:latest([\"'[:space:]@]|$)" --include=*.y*ml --exclude-dir=node_modules --exclude-dir=.git . || ! grep -rInE "^[[:space:]-]*image:[[:space:]]*[\"']?[a-z0-9./_-]+[\"']?[[:space:]]*$" --include=*.y*ml --exclude-dir=node_modules --exclude-dir=.git . || ! grep -rInE "^[[:space:]]*(privileged|allowPrivilegeEscalation|hostNetwork|hostPID|hostIPC):[[:space:]]*true" --include=*.y*ml --exclude-dir=node_modules --exclude-dir=.git . || ! grep -rlE "^kind:[[:space:]]*Secret[[:space:]]*$" --include=*.y*ml --exclude-dir=templates --exclude-dir=node_modules --exclude-dir=.git . || if command -v kubeconform >/dev/null 2>&1; then grep -rlE "^kind:" --include=*.yaml --include=*.yml --exclude-dir=templates --exclude-dir=overlays --exclude-dir=node_modules --exclude-dir=.git . | xargs -r kubeconform -strict -summary -ignore-missing-schemas -skip Kustomization,Component; fi
 ---
 # Основа: манифесты Kubernetes (kustomize, Helm)
 
@@ -75,10 +75,12 @@ spec:
 - `readOnlyRootFilesystem` без `emptyDir` для `/tmp` — сбой записи.
 - Маленький `limits.cpu` — троттлинг, рост задержек.
 - PDB с `minAvailable`, равным числу реплик, — узел не дренируется.
+- Схему (`containerPort: "8080"`, опечатка в имени поля) grep и `kubectl kustomize` не ловят — только `kubeconform -strict`. Он качает схемы с `raw.githubusercontent.com` (без сети — «failed downloading schema»); патчи `overlays/` — неполные объекты, их проверка обходит.
 - Метка `version` в `selector` Deployment (он неизменяем) — релиз не применится.
 
 ## Готово, когда
 
 - `kubectl kustomize deploy/overlays/prod` или `helm lint` + `helm template` без ошибок;
+- оверлей проходит схему: `kubectl kustomize deploy/overlays/prod | kubeconform -strict -summary -`;
 - проверки из заголовка проходят;
 - на тестовом кластере rollout завершается, `kubectl delete pod` не даёт ошибок клиентам.

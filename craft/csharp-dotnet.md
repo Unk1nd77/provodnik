@@ -3,10 +3,10 @@ id: csharp-dotnet
 вид: основа
 применяется: ext=.cs; files=*.csproj,*.sln,*.slnx,Directory.Build.props,Directory.Packages.props,global.json
 покрывает:
-проверено: 2026-12-12
+проверено: 2026-12-13
 статус: черновик — в прогоне не проверено
 источники: https://dotnet.microsoft.com/en-us/platform/support/policy/dotnet-core https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-format https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-test https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-new-sdk-templates https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/compiler-options/errors-warnings https://learn.microsoft.com/en-us/nuget/consume-packages/central-package-management https://learn.microsoft.com/en-us/nuget/concepts/auditing-packages https://github.com/affaan-m/ECC/tree/main/rules/csharp
-проверки: dotnet build -p:TreatWarningsAsErrors=true || dotnet test --no-build || dotnet format --verify-no-changes
+проверки: dotnet build -p:TreatWarningsAsErrors=true || dotnet test --no-build -- RunConfiguration.TreatNoTestsAsError=true || dotnet format --verify-no-changes || ! grep -rnE "(^|[^[:alnum:]_])async[[:space:]]+void[[:space:]]|\.Wait\(\)|\.GetAwaiter\(\)\.GetResult\(\)|<LangVersion>[[:space:]]*(latest|preview)" --include=*.cs --include=*.csproj --include=*.props --exclude-dir=bin --exclude-dir=obj . | grep -v EventArgs || ! grep -rlPz --include=*.cs --exclude-dir=bin --exclude-dir=obj "catch\s*(\([^)]*\))?\s*\{\s*\}" .
 ---
 # Основа: проект на C# / .NET
 
@@ -28,7 +28,7 @@ id: csharp-dotnet
   global.json                # версия SDK
   Directory.Build.props      # Nullable, TreatWarningsAsErrors, LangVersion не «latest»
   Directory.Packages.props   # версии всех пакетов
-  .editorconfig              # стиль — его читает dotnet format
+  .editorconfig              # стиль — его читает dotnet format; после `dotnet new editorconfig` — insert_final_newline = true
   <Имя>.slnx
   src/<Имя>/<Имя>.csproj
     Program.cs               # тонкий вход: настройка и запуск
@@ -54,7 +54,9 @@ id: csharp-dotnet
 ## Частые ошибки
 
 - `TreatWarningsAsErrors` касается не только компилятора C#: предупреждения аудита NuGet тоже становятся ошибками. Это не повод отключать аудит.
-- VSTest считает «0 тестов» успехом: проверить, что тестовый проект правда находится и тесты идут.
+- VSTest считает «0 тестов» успехом (код 0, «No test is available»): запускать `dotnet test -- RunConfiguration.TreatNoTestsAsError=true`, как в заголовке.
+- `dotnet new editorconfig` пишет `insert_final_newline = false`: любой `.cs`, кончающийся переводом строки, `dotnet format --verify-no-changes` считает ошибкой (FINALNEWLINE) — сразу поставить `true`.
+- Ждать, что сборка поймает `async void`, `.Wait()`, `.Result`, пустой `catch` или `LangVersion=latest`: из «Запрещено» компилятор с анализаторами по умолчанию ловит только `throw ex;` (CA2200) и версии в `.csproj` при центральном управлении (NU1008). Остальное, кроме `.Result` и `!`, ловит grep из заголовка (обработчики с `EventArgs` пропускает); `.Result` и `!` — ревьюер.
 - Обновление SDK ломает `--locked-mode` — закрепить SDK в `global.json`.
 - `HttpClient` через `new` на каждый запрос — исчерпание сокетов; брать `IHttpClientFactory`.
 - `DateTime.Now` в логике — `TimeProvider` или `DateTimeOffset.UtcNow`.
@@ -62,6 +64,7 @@ id: csharp-dotnet
 ## Готово, когда
 
 - `dotnet build -p:TreatWarningsAsErrors=true` — без ошибок и предупреждений;
-- `dotnet test` — зелёный, тесты есть на каждый класс с логикой;
+- `dotnet test` — зелёный и тестов не ноль, тесты есть на каждый класс с логикой;
+- нет `async void` (кроме обработчиков событий), `.Wait()`, `GetAwaiter().GetResult()`, пустых `catch`, `LangVersion` latest/preview (проверки заголовка);
 - `dotnet format --verify-no-changes` — код выхода 0;
 - в README одна команда запуска (`dotnet run --project src/<Имя>`), и она работает в чистой папке.
