@@ -459,3 +459,42 @@ class RealEtalonTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TechLibraryTest(unittest.TestCase):
+    """Эталон технологий (stack_library.py) читается из etalon.py: find и versions, без своих копий данных."""
+
+    def test_ids_match_tech_library(self):
+        self.assertEqual(etalon.tech_id("pypi", "Django_Rest.Framework"), "pypi:django-rest-framework")
+        self.assertEqual(etalon.tech_id("hex", "wisp"), "hex:wisp")
+
+    def test_major_counts_zero_versions_by_second_digit(self):
+        self.assertEqual(etalon.major("^18.2.0".lstrip("^")), (18,))
+        self.assertEqual(etalon.major("v2.1"), (2,))
+        self.assertEqual(etalon.major("0.17.1"), (0, 17))
+        self.assertIsNone(etalon.major(""))
+
+    def test_versions_compares_with_tech_cards(self):
+        fake = {"npm:old": {"id": "npm:old", "latest": {"version": "3.1.0"}, "checked": None},
+                "npm:fresh": {"id": "npm:fresh", "latest": {"version": "2.4.0"}, "checked": None}}
+        lib = type("Lib", (), {"status": staticmethod(lambda c: "не проверено")})
+        with tempfile.TemporaryDirectory() as project:
+            with open(os.path.join(project, "package.json"), "w") as handle:
+                json.dump({"dependencies": {"old": "^2.0.0", "fresh": "2.1.0", "none": "1.0.0", "loose": "*"}}, handle)
+            original = etalon.tech_cards
+            etalon.tech_cards = lambda: (lib, dict(fake, **{"npm:loose": {"id": "npm:loose", "latest": {"version": "1.0.0"}}}))
+            try:
+                got = {r[0]: r[4] for r in etalon.versions(project)}
+            finally:
+                etalon.tech_cards = original
+        self.assertIn("отстаёт на мажорную", got["npm:old"])
+        self.assertEqual(got["npm:fresh"], "в ряду последней")
+        self.assertIn("нет карточки", got["npm:none"])
+        self.assertEqual(got["npm:loose"], "версия не закреплена")
+
+    def test_find_shows_tech_card(self):
+        out = io.StringIO()
+        with redirect_stdout(out):
+            sys.argv = ["etalon.py", "find", "npm:no-such-package-xyz"]
+            etalon.main()
+        self.assertIn("Эталон технологий: карточки npm:no-such-package-xyz нет", out.getvalue())

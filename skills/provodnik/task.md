@@ -10,6 +10,7 @@
 
 ```
 python3 <оболочка>/scripts/etalon.py list <работа>           # чем делают сегодня
+python3 <оболочка>/scripts/stack_library.py find <технология> # карточка: версия, поддержка, проверена ли
 python3 <оболочка>/scripts/library.py find <технология>      # скиллы, агенты, инструкции
 python3 <оболочка>/scripts/library.py find <технология> --kind link   # ссылки VoltAgent и др.
 python3 <оболочка>/scripts/craft.py list                     # есть ли запись книги

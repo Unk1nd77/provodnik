@@ -2,7 +2,9 @@
 """Эталон стека: чем каждую работу делают сегодня. Данные с датой и источником, не память.
 
   etalon.py list [слово]         # строки эталона (с отбором по слову)
-  etalon.py find <eco:пакет>     # в какой строке пакет: нынешний стандарт или уже заменён
+  etalon.py find <eco:пакет>     # в какой строке пакет: нынешний стандарт или уже заменён;
+                                 # и карточка пакета в эталоне технологий (stack_library.py)
+  etalon.py versions <проект>    # зависимости проекта против последних версий эталона технологий
   etalon.py stale                # строки старше 90 дней — считаются непроверенными
   etalon.py check                # целы ли данные
   etalon.py put < строка.json    # добавить или обновить строку (по полю id)
@@ -176,6 +178,53 @@ def show_solution(row):
     print(f"    проверено {row.get('checked', '?')}: {'  '.join(row.get('refs', []))}")
 
 
+def tech_cards():
+    """Эталон технологий (etalon/tech/, stack_library.py) по id: только чтение, своих копий нет."""
+    sys.path.insert(0, os.path.join(ROOT, "scripts"))
+    import stack_library
+    return stack_library, {c["id"]: c for c in stack_library.load()}
+
+
+def tech_id(eco, name):
+    """id карточки эталона технологий для зависимости из манифеста (manifests.py)."""
+    eco = {"packagist": "composer", "rubygems": "gem"}.get(eco, eco)
+    if eco == "pypi":
+        name = re.sub(r"[-_.]+", "-", name.lower())
+    return f"{eco}:{name}"
+
+
+def major(version):
+    found = re.match(r"v?(\d+)(?:\.(\d+))?", version or "")
+    if not found:
+        return None
+    first = int(found.group(1))
+    return (0, int(found.group(2) or 0)) if first == 0 else (first,)  # 0.x: несовместимость — по второй цифре
+
+
+def versions(project):
+    """[(id, своя версия, последняя, состояние карточки, вывод)] по зависимостям проекта."""
+    sys.path.insert(0, os.path.join(ROOT, "scripts"))
+    import manifests
+    lib, cards = tech_cards()
+    out = []
+    for dep in manifests.project_deps(project):
+        ident = tech_id(dep["eco"], dep["name"])
+        card = cards.get(ident)
+        if not card:
+            out.append((ident, dep.get("version") or "", "", "", "нет карточки — разведчик заводит"))
+            continue
+        latest = (card.get("latest") or {}).get("version") or ""
+        mine = dep.get("version") or ""
+        if not mine or not latest:
+            verdict = "версия не закреплена" if not mine else "в эталоне нет версии"
+        elif major(mine) != major(latest):
+            verdict = "отстаёт на мажорную версию — проверь журнал изменений"
+        else:
+            verdict = "в ряду последней"
+        out.append((ident, mine, latest, lib.status(card), verdict))
+    return out
+
+
 def show(row):
     old = age_days(row) > STALE_DAYS
     print(f"{row['id']}  —  {row['job']}" + ("   [НЕ ПРОВЕРЕНО: старше 90 дней]" if old else ""))
@@ -206,6 +255,16 @@ def main():
             show(row)
         if not hits:
             print(f"{args[1]}: в эталоне нет. Это не оценка — строку ещё никто не проверял.")
+        lib, cards = tech_cards()
+        card = cards.get(args[1])
+        print("\nЭталон технологий: " + (lib.line(card) if card else
+              f"карточки {args[1]} нет — `stack_library.py find <слова>`; нет и там — разведчик"))
+    elif mode == "versions" and len(args) > 1:
+        rows_ = versions(args[1])
+        for ident, mine, latest, state, verdict in rows_:
+            print(f"{ident:40} {mine or '—':>12} → {latest or '?':12} {state:13} {verdict}")
+        print(f"\nЗависимостей: {len(rows_)}. Версия из реестра — не проверка: «не проверено» сверяет разведчик "
+              "(`stack_library.py mark`).")
     elif mode == "stale":
         old = [r for r in rows if age_days(r) > STALE_DAYS]
         for row in old:
@@ -217,6 +276,11 @@ def main():
         for ident, problem in bad:
             print(f"{ident}: {problem}")
         print(f"Строк: {len(rows)}, решений: {len(solved)}, замечаний: {len(bad)}")
+        _, cards = tech_cards()
+        keys = sorted({k for r in rows for k in many(r.get("now")) if re.fullmatch(r"[a-z]+:\S+", k)})
+        loose = [k for k in keys if k not in cards]
+        if loose:  # предупреждение, не ошибка: эталон технологий собирает машина, не каждый пакет в нём есть
+            print(f"Пакеты «сегодня» без карточки в эталоне технологий ({len(loose)}): " + ", ".join(loose[:10]))
         return 1 if bad else 0
     elif mode == "solved":
         solved = load_solutions()
