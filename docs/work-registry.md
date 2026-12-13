@@ -138,7 +138,7 @@ kubeconform (`craft/kubernetes.md`), swift build/test (`craft/swift.md`). Пра
 - [ ] **11:35 UTC — облачная сессия пишет в уже влитую ветку.** В `claude/great-einstein-wbstpu` (PR #4 и #9 влиты)
       после слияния появилось 5 коммитов, PR нет: `d636301` etalon.py, `e5a98a6` alarms.py, `bfa1818` cost.py,
       `b6308a5` session_start/journal, `02458fe` craft/vercel.md — вся ночная очередь разом. Пересечения:
-      `scripts/cost.py` — та же задача у «Dark factory» (разрешена владельцем, её правка идёт в main; облачный `bfa1818` — дубль); `scripts/alarms.py` — правлен в main `375b3f6`;
+      `scripts/cost.py` — дубль задачи «Dark factory» (`215d8ab` в main). Сравнение от неё: `bfa1818` — флаг в `trace.parse`, один разбор, но входы вызовов и тексты ответов остаются в памяти, замер только на синтетике; `215d8ab` — свой разбор в `cost.py`, пик 56 МБ на записи 394 МБ, расхождение с `trace` закрыто тестом. Устройство лучше у облачной, память — у main; `scripts/alarms.py` — правлен в main `375b3f6`;
       `scripts/hooks/journal.py`, `tests/test_turn_hooks.py` — правлены «Библиотекой» в main, слияние даёт конфликт
       в `journal.py`. Диспетчер облаку написать не может. **[Остановить её и открыть PR на разбор] [Выбросить ветку]**
 - [ ] PR #11 облачной (а): `etalon/tech/` (21 тыс. карточек, 7 файлов jsonl), `scripts/stack_library.py`, тесты;
