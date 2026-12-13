@@ -50,8 +50,11 @@ class NightTest(unittest.TestCase):
         self.verdicts = []  # вердикты приёмки по кругам
         self.found = []     # сигналы alarms по кругам
         self.calls = 0
+        self.real_alarms = night.alarms
+        self.start = []     # занятость окна по замеру до строителя
         for name, fake in (("builder", self.fake_builder), ("scenarios", lambda wt: (True, "Сценариев: 5")),
-                           ("accept", self.fake_accept), ("alarms", lambda wt, base: self.found.pop(0) if self.found else [])):
+                           ("accept", self.fake_accept),
+                           ("probe", lambda wt: {"five_hour": self.start.pop(0)} if self.start else {}), ("alarms", lambda wt, base: self.found.pop(0) if self.found else [])):
             patcher = mock.patch.object(night, name, fake)
             patcher.start()
             self.addCleanup(patcher.stop)
@@ -117,6 +120,25 @@ class NightTest(unittest.TestCase):
         self.assertEqual(log["verdict"], "потолок")
         self.assertIn("30", log["stop"])
         self.assertEqual(self.calls, 2)
+
+    def test_low_cap_stops_before_acceptance_of_the_first_round(self):
+        """Замер до строителя даёт точку отсчёта: потолок виден уже после первого круга."""
+        self.start, self.windows, self.verdicts = [10], [14], [True]
+        log = night.night(cap=1)
+        self.assertEqual(log["verdict"], "потолок")
+        self.assertIn("4.0 пунктов", log["stop"])
+        self.assertEqual(self.verdicts, [True])  # приёмка не вызывалась
+        self.assertIn("Остановка: ночь заняла", self.branch_file(log, f"docs/runs/night/{log['id']}.md"))
+
+    def test_planted_swallowed_error_is_caught_by_real_alarms(self):
+        """--plant: подложенный except: pass ловит настоящий scripts/alarms.py, ночь — «сигнал»."""
+        patcher = mock.patch.object(night, "alarms", self.real_alarms)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.windows = [10]
+        log = night.night(planted=True)
+        self.assertEqual(log["verdict"], "сигнал", log)
+        self.assertIn(night.PLANT, log["stop"])
 
     def test_night_does_not_start_a_call_when_window_is_nearly_full(self):
         self.windows, self.verdicts = [90], [False, False, False]

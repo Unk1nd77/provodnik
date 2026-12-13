@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Ночной прогон вехи В2 (docs/runs/v2-plan.md): одна задача из очереди без человека.
 
-  python3 tools/night.py run [--cap N] [--stop-at N] [--install-hooks] [--task "слова" --label issue-N]
+  python3 tools/night.py run [--cap N] [--stop-at N] [--install-hooks] [--task "слова" --label issue-N] [--plant]
   python3 tools/night.py queue          # что в очереди
 
 Берёт первую строку без галочки из docs/runs/night-queue.md и делает её в worktree с веткой
@@ -9,9 +9,11 @@ night/<дата>-<n>: сценарист (holdout.py write) → строител
 сигналы (scripts/alarms.py) → приёмка (holdout.py accept).
 
 Потолок — доля 5-часового окна подписки, не доллары: каждый вызов строителя идёт с stream-json,
-из строки rate_limit_event берётся five_hour.utilization. Новый круг не начинается, если окно занято
-на --stop-at % (по умолчанию 85) или ночь съела больше --cap пунктов (по умолчанию 50).
-Тревожный сигнал — стоп: работа не принимается.
+из строки rate_limit_event берётся five_hour.utilization. Точка отсчёта — короткий замер (probe) до
+строителя. Вызов не начинается, если окно занято на --stop-at % (по умолчанию 85) или ночь съела больше
+--cap пунктов (по умолчанию 50); проверка — перед каждым кругом и перед приёмкой.
+Тревожный сигнал — стоп: работа не принимается. --plant подкладывает после строителя файл с
+`except: pass` — проверка, что сигнал останавливает ночь (приёмка В2).
 
 Итог — коммит на ветке ночи: отчёт docs/runs/night/<id>.md, строка в docs/runs/night.jsonl,
 галочка в очереди. Ветку пушит тот, кто запускал (облачная задача); в main ничего не идёт.
@@ -26,6 +28,7 @@ import sys
 import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+HOME = ROOT  # где лежат скрипты Проводника; ROOT — репозиторий, из которого берётся задача (в тестах — другой)
 QUEUE = os.path.join("docs", "runs", "night-queue.md")
 LEDGER = os.path.join("docs", "runs", "night.jsonl")
 REPORTS = os.path.join("docs", "runs", "night")
@@ -112,6 +115,23 @@ def result_of(stream):
     return {"is_error": True, "result": (stream or "")[-500:]}
 
 
+PLANT = os.path.join("scripts", "night_plant.py")
+
+
+def probe(wt):
+    """Короткий вызов до строителя — только чтобы узнать занятость окна (точка отсчёта потолка)."""
+    out = sh(["claude", "-p", "Ответь одним словом: ок", "--model", "haiku", "--output-format", "stream-json",
+              "--verbose", "--max-budget-usd", "0.05"], wt, timeout=300)
+    return window(out.stdout)
+
+
+def plant(wt):
+    """Подложенная проглоченная ошибка: файл вне истории, alarms видит и незакоммиченное."""
+    os.makedirs(os.path.dirname(os.path.join(wt, PLANT)), exist_ok=True)
+    with open(os.path.join(wt, PLANT), "w") as handle:
+        handle.write("def load(path):\n    try:\n        return open(path).read()\n    except:\n        pass\n")
+
+
 def builder(prompt, wt):
     """Один вызов строителя: (ответ, занятость окон)."""
     out = sh(["claude", "-p", prompt, "--model", "sonnet", "--output-format", "stream-json", "--verbose",
@@ -139,7 +159,7 @@ def accept(wt):
 
 
 def alarms(wt, base):
-    out = sh([sys.executable, os.path.join(ROOT, "scripts", "alarms.py"), wt, "--base", base, "--json"], wt)
+    out = sh([sys.executable, os.path.join(HOME, "scripts", "alarms.py"), wt, "--base", base, "--json"], wt)
     try:
         return json.loads(out.stdout or "[]")
     except ValueError:
@@ -172,7 +192,17 @@ def prepare(item, run_id, base):
     return wt, branch
 
 
-def night(cap=CAP, stop_at=STOP_AT, today=None, task=None, label=None):
+def over(log, start, cap, stop_at):
+    """Причина остановки по окну подписки или пусто."""
+    now = log["window"].get("five_hour")
+    if now is not None and now >= stop_at:
+        return f"окно подписки занято на {now} % (предел {stop_at} %)"
+    if now is not None and start is not None and now - start >= cap:
+        return f"ночь заняла {round(now - start, 1)} пунктов окна (потолок {cap})"
+    return ""
+
+
+def night(cap=CAP, stop_at=STOP_AT, today=None, task=None, label=None, planted=False):
     """Одна ночь. Возвращает строку итога (она же пишется в журнал на ветке ночи).
     task — слова задачи не из очереди (issue «Почини CI»), label — метка в имени ветки (issue-1)."""
     t0 = time.time()
@@ -189,30 +219,34 @@ def night(cap=CAP, stop_at=STOP_AT, today=None, task=None, label=None):
     wt, log["branch"] = prepare(item, run_id, base)
     ok, said = scenarios(wt)
     log["scenarios"] = said.splitlines()[:1]
-    start = None
     returned, verdict = "", "сбой"
     if not ok:
         log["error"] = "сценарист: " + said
+    else:
+        log["window"] = probe(wt) or {}
+    start = log["window"].get("five_hour")  # нет замера — отсчёт от первого вызова строителя
+    log["start"] = start
     for attempt in range(1, ROUNDS + 1 if ok else 1):
-        now = log["window"].get("five_hour")
-        if now is not None and now >= stop_at:
-            verdict = "потолок"
-            log["stop"] = f"окно подписки занято на {now} % (предел {stop_at} %)"
-            break
-        if now is not None and start is not None and now - start >= cap:
-            verdict = "потолок"
-            log["stop"] = f"ночь заняла {round(now - start, 1)} пунктов окна (потолок {cap})"
+        why = over(log, start, cap, stop_at)
+        if why:
+            verdict, log["stop"] = "потолок", why
             break
         answer, seen = builder(prompt_for(wt, item["text"], returned), wt)
         if seen:
             log["window"] = seen
-            if start is None:  # до первого вызова занятость не видна: точка отсчёта — после него
-                start = seen.get("five_hour")
+            if start is None:
+                start = log["start"] = seen.get("five_hour")
+        if planted and attempt == 1:
+            plant(wt)
         found = alarms(wt, base)
         if found:
             verdict = "сигнал"
             log["alarms"] = found
             log["stop"] = "тревожный сигнал: " + "; ".join(f"{a['kind']} {a['file']}:{a['line']}".strip() for a in found)
+            break
+        why = over(log, start, cap, stop_at)
+        if why:  # приёмка — тоже вызов модели; работа есть, но не принята
+            verdict, log["stop"] = "потолок", why
             break
         passed, report = accept(wt)
         verdict = "принять" if passed else "вернуть"
@@ -274,6 +308,8 @@ def main(argv=None):
         opts["task"] = args[args.index("--task") + 1]
     if "--label" in args:
         opts["label"] = re.sub(r"[^\w-]", "-", args[args.index("--label") + 1])
+    if "--plant" in args:
+        opts["planted"] = True
     if "--install-hooks" in args:
         sh([sys.executable, os.path.join(ROOT, "scripts", "install_hooks.py")], ROOT)
     log = night(**opts)
