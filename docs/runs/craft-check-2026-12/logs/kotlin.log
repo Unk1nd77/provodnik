@@ -1,0 +1,351 @@
+# Журнал прогона записи «kotlin» — 2026-12-13 12:01 UTC
+# Машина: Linux 6.18.44-fc-v1607 x86_64 (облачная сессия, Linux). $S = /tmp/claude-0/s/235517658719/scratchpad
+# Инструменты: Gradle 9.8.1 (обёртка), Kotlin 2.5.0, detekt 1.23.8, JDK 21 (toolchain)
+# Образцы: docs/runs/craft-check-2026-12/samples/kotlin/<образец>
+
+======== образец: good
+$ test -x ./gradlew
+
+→ код 0
+
+$ ./gradlew build
+Starting a Gradle Daemon, 1 incompatible and 1 stopped Daemons could not be reused, use --status for details
+Calculating task graph as no cached configuration is available for tasks: build
+> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :app:processResources NO-SOURCE
+> Task :app:processTestResources NO-SOURCE
+> Task :app:detekt
+> Task :app:compileKotlin
+> Task :app:compileJava NO-SOURCE
+> Task :app:classes UP-TO-DATE
+> Task :app:jar
+> Task :app:compileTestKotlin
+> Task :app:compileTestJava NO-SOURCE
+> Task :app:testClasses UP-TO-DATE
+> Task :app:startScripts
+> Task :app:distTar
+> Task :app:distZip
+> Task :app:assemble
+
+> Task :app:test
+
+> Task :app:check
+> Task :app:build
+
+[Incubating] Problems report is available at: file://$S/s/kotlin/good/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/9.8.1/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD SUCCESSFUL in 30s
+8 actionable tasks: 8 executed
+Configuration cache entry stored.
+→ код 0
+
+$ find . \( -path '*/src/test/*' -o -path '*/src/*Test/*' \) \( -name '*.kt' -o -name '*.java' \) | grep -q .
+
+→ код 0
+
+======== образец: bad-detekt
+$ test -x ./gradlew
+
+→ код 0
+
+$ ./gradlew build
+Calculating task graph as no cached configuration is available for tasks: build
+> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :app:processTestResources NO-SOURCE
+> Task :app:processResources NO-SOURCE
+
+> Task :app:detekt FAILED
+$S/s/kotlin/bad-detekt/app/src/main/kotlin/shop/Price.kt:12:1: Line detected, which is longer than the defined maximum line length in the code style. [MaxLineLength]
+$S/s/kotlin/bad-detekt/app/src/main/kotlin/shop/Price.kt:12:35: This expression contains a magic number. Consider defining it to a well named constant. [MagicNumber]
+$S/s/kotlin/bad-detekt/app/src/main/kotlin/shop/Price.kt:12:119: This expression contains a magic number. Consider defining it to a well named constant. [MagicNumber]
+$S/s/kotlin/bad-detekt/app/src/main/kotlin/shop/Price.kt:3:19: Private property `PERCENT` is unused. [UnusedPrivateProperty]
+
+
+> Task :app:compileKotlin
+
+[Incubating] Problems report is available at: file://$S/s/kotlin/bad-detekt/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/9.8.1/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+2 actionable tasks: 2 executed
+Configuration cache entry stored.
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':app:detekt' (registered by plugin 'io.gitlab.arturbosch.detekt').
+> Analysis failed with 4 weighted issues.
+
+* Try:
+> Run with --stacktrace option to get the stack trace.
+> Run with --info or --debug option to get more log output.
+> Run with --scan to get full insights from a Build Scan (powered by Develocity).
+> Get more help at https://help.gradle.org.
+
+BUILD FAILED in 1s
+→ код 1
+
+$ find . \( -path '*/src/test/*' -o -path '*/src/*Test/*' \) \( -name '*.kt' -o -name '*.java' \) | grep -q .
+
+→ код 0
+
+======== образец: bad-test
+$ test -x ./gradlew
+
+→ код 0
+
+$ ./gradlew build
+Calculating task graph as no cached configuration is available for tasks: build
+> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :app:processResources NO-SOURCE
+> Task :app:processTestResources NO-SOURCE
+> Task :app:detekt
+> Task :app:compileKotlin
+> Task :app:compileJava NO-SOURCE
+> Task :app:classes UP-TO-DATE
+> Task :app:jar
+> Task :app:startScripts
+> Task :app:distTar
+> Task :app:distZip
+> Task :app:assemble
+> Task :app:compileTestKotlin
+> Task :app:compileTestJava NO-SOURCE
+> Task :app:testClasses UP-TO-DATE
+
+> Task :app:test FAILED
+
+AppTest > addsTax() FAILED
+    org.opentest4j.AssertionFailedError at AppTest.kt:9
+
+[Incubating] Problems report is available at: file://$S/s/kotlin/bad-test/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/9.8.1/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+8 actionable tasks: 8 executed
+Configuration cache entry stored.
+
+2 tests completed, 1 failed
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':app:test'.
+> There were failing tests. See the report at: file://$S/s/kotlin/bad-test/app/build/reports/tests/test/index.html
+
+* Try:
+> Run with --scan to get full insights from a Build Scan (powered by Develocity).
+
+BUILD FAILED in 2s
+→ код 1
+
+$ find . \( -path '*/src/test/*' -o -path '*/src/*Test/*' \) \( -name '*.kt' -o -name '*.java' \) | grep -q .
+
+→ код 0
+
+======== образец: bad-compile
+$ test -x ./gradlew
+
+→ код 0
+
+$ ./gradlew build
+Calculating task graph as no cached configuration is available for tasks: build
+> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :app:processResources NO-SOURCE
+> Task :app:processTestResources NO-SOURCE
+> Task :app:detekt
+
+> Task :app:compileKotlin FAILED
+
+[Incubating] Problems report is available at: file://$S/s/kotlin/bad-compile/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/9.8.1/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+2 actionable tasks: 2 executed
+Configuration cache entry stored.
+e: file://$S/s/kotlin/bad-compile/app/src/main/kotlin/shop/App.kt:4:21 Initializer type mismatch: expected 'String', actual 'Number & Comparable<*>'.
+e: file://$S/s/kotlin/bad-compile/app/src/main/kotlin/shop/App.kt:6:31 Argument type mismatch: actual type is 'String', but 'Long' was expected.
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':app:compileKotlin' (registered by plugin 'org.jetbrains.kotlin.jvm').
+> A failure occurred while executing org.jetbrains.kotlin.compilerRunner.btapi.BuildToolsApiCompilationWork
+   > Kotlin compiler: INITIALIZER_TYPE_MISMATCH
+       Kotlin compiler error
+         Initializer type mismatch: expected 'String', actual 'Number & Comparable<*>'.
+         Location: $S/s/kotlin/bad-compile/app/src/main/kotlin/shop/App.kt:4
+
+* Try:
+> Run with --stacktrace option to get the stack trace.
+> Run with --info or --debug option to get more log output.
+> Run with --scan to get full insights from a Build Scan (powered by Develocity).
+> Get more help at https://help.gradle.org.
+
+BUILD FAILED in 1s
+→ код 1
+
+$ find . \( -path '*/src/test/*' -o -path '*/src/*Test/*' \) \( -name '*.kt' -o -name '*.java' \) | grep -q .
+
+→ код 0
+
+======== образец: empty-notests
+$ test -x ./gradlew
+
+→ код 0
+
+$ ./gradlew build
+Calculating task graph as no cached configuration is available for tasks: build
+> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :app:processResources NO-SOURCE
+> Task :app:processTestResources NO-SOURCE
+> Task :app:detekt
+> Task :app:compileKotlin
+> Task :app:compileJava NO-SOURCE
+> Task :app:classes UP-TO-DATE
+> Task :app:jar
+> Task :app:compileTestKotlin NO-SOURCE
+> Task :app:compileTestJava NO-SOURCE
+> Task :app:testClasses UP-TO-DATE
+> Task :app:test NO-SOURCE
+> Task :app:check
+> Task :app:startScripts
+> Task :app:distTar
+> Task :app:distZip
+> Task :app:assemble
+> Task :app:build
+
+[Incubating] Problems report is available at: file://$S/s/kotlin/empty-notests/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/9.8.1/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD SUCCESSFUL in 1s
+6 actionable tasks: 6 executed
+Configuration cache entry stored.
+→ код 0
+
+$ find . \( -path '*/src/test/*' -o -path '*/src/*Test/*' \) \( -name '*.kt' -o -name '*.java' \) | grep -q .
+
+→ код 1
+
+======== образец: empty-emptytests
+$ test -x ./gradlew
+
+→ код 0
+
+$ ./gradlew build
+Calculating task graph as no cached configuration is available for tasks: build
+> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :app:processTestResources NO-SOURCE
+> Task :app:processResources NO-SOURCE
+> Task :app:detekt
+> Task :app:compileKotlin
+> Task :app:compileJava NO-SOURCE
+> Task :app:classes UP-TO-DATE
+> Task :app:jar
+> Task :app:startScripts
+> Task :app:distTar
+> Task :app:distZip
+> Task :app:assemble
+> Task :app:compileTestKotlin
+> Task :app:compileTestJava NO-SOURCE
+> Task :app:testClasses UP-TO-DATE
+
+> Task :app:test FAILED
+
+[Incubating] Problems report is available at: file://$S/s/kotlin/empty-emptytests/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/9.8.1/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+8 actionable tasks: 8 executed
+Configuration cache entry stored.
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':app:test'.
+> There are test sources present and no filters are applied, but the test task did not discover any tests to execute. This is likely due to a misconfiguration. Please check your test configuration. If this is not a misconfiguration, this error can be disabled by setting the 'failOnNoDiscoveredTests' property to false.
+
+* Try:
+> Run with --scan to get full insights from a Build Scan (powered by Develocity).
+
+BUILD FAILED in 2s
+→ код 1
+
+$ find . \( -path '*/src/test/*' -o -path '*/src/*Test/*' \) \( -name '*.kt' -o -name '*.java' \) | grep -q .
+
+→ код 0
+
+======== образец: empty-dir
+$ test -x ./gradlew
+
+→ код 1
+
+$ ./gradlew build
+/bin/sh: 1: ./gradlew: not found
+→ код 127
+
+$ find . \( -path '*/src/test/*' -o -path '*/src/*Test/*' \) \( -name '*.kt' -o -name '*.java' \) | grep -q .
+
+→ код 1
+
+======== образец: layout-kmp
+$ test -x ./gradlew
+
+→ код 1
+
+$ ./gradlew build
+/bin/sh: 1: ./gradlew: not found
+→ код 127
+
+$ find . \( -path '*/src/test/*' -o -path '*/src/*Test/*' \) \( -name '*.kt' -o -name '*.java' \) | grep -q .
+
+→ код 0
+
+======== образец: layout-android
+$ test -x ./gradlew
+
+→ код 1
+
+$ ./gradlew build
+/bin/sh: 1: ./gradlew: not found
+→ код 127
+
+$ find . \( -path '*/src/test/*' -o -path '*/src/*Test/*' \) \( -name '*.kt' -o -name '*.java' \) | grep -q .
+
+→ код 0
+
+======== образец: layout-none
+$ test -x ./gradlew
+
+→ код 1
+
+$ ./gradlew build
+/bin/sh: 1: ./gradlew: not found
+→ код 127
+
+$ find . \( -path '*/src/test/*' -o -path '*/src/*Test/*' \) \( -name '*.kt' -o -name '*.java' \) | grep -q .
+
+→ код 1
+

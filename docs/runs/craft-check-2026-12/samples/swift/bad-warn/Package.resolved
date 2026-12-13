@@ -1,0 +1,15 @@
+{
+  "originHash" : "139be54bc08931a30b4a73f59078f294f218e52103f1329d85fd21dc43bf621a",
+  "pins" : [
+    {
+      "identity" : "swift-log",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/apple/swift-log",
+      "state" : {
+        "revision" : "a8e21d20ba39cdcbd148faf0ea78c7c28206449c",
+        "version" : "1.18.0"
+      }
+    }
+  ],
+  "version" : 3
+}

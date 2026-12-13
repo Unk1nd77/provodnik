@@ -111,6 +111,31 @@ class IndexLinks(unittest.TestCase):
         self.assertEqual([c["tier"] for c in links], ["official", "link"])
         self.assertIn("payments", links[0]["tech"])
 
+    def test_subheadings_inside_company_section_keep_it_official(self):
+        # кусок README VoltAgent: у Microsoft внутри свёртки свои «### Core Skills», «### .NET Skills»;
+        # раньше они сбрасывали раздел, и OpenAI, Flutter, Auth0 и др. ниже получали tier «link»
+        readme = ("### Official Skills by\n\n"
+                  "<details>\n"
+                  '<summary><h3 style="display:inline">Skills by Microsoft</h3></summary>\n\n'
+                  "### Core Skills\n\n"
+                  "- **[microsoft/copilot-sdk](https://x/ms1)** - Build applications powered by GitHub Copilot SDK\n\n"
+                  "### .NET Skills\n\n"
+                  "- **[microsoft/azure-identity-dotnet](https://x/ms2)** - Microsoft Entra ID authentication\n\n"
+                  "</details>\n\n"
+                  "<details>\n"
+                  '<summary><h3 style="display:inline">Skills by OpenAI</h3></summary>\n\n'
+                  "- **[openai/playwright](https://x/oa)** - Automate real browsers from the terminal\n\n"
+                  "</details>\n\n\n"
+                  "### Community Skills\n\n"
+                  "<details>\n"
+                  '<summary><h3 style="display:inline">Vector Databases</h3></summary>\n\n'
+                  "- **[qdrant/skills](https://x/q)** - Agent skills for Qdrant vector search\n\n"
+                  "</details>\n")
+        links = library.index_links(readme, set())
+        self.assertEqual([(c["id"], c["tier"]) for c in links],
+                         [("microsoft/copilot-sdk", "official"), ("microsoft/azure-identity-dotnet", "official"),
+                          ("openai/playwright", "official"), ("qdrant/skills", "link")])
+
 
 class Find(unittest.TestCase):
     CARDS = [

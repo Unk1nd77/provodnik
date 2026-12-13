@@ -5,6 +5,7 @@
 Хук запускается отдельным процессом так же, как его зовёт Claude Code; HOME подменён,
 чтобы журнал сбоев и ~/.provodnik жили во временной папке.
 """
+import hashlib
 import json
 import os
 import subprocess
@@ -33,12 +34,26 @@ class Hooks(unittest.TestCase):
         os.makedirs(os.path.join(self.p, "route"))
         self.put("ROUTE.md", "# Маршрут\n")
         self.put("tests/test_a.py", TEST_TEXT)
+        self.scenarios(1)
         subprocess.run(GIT + ["-C", self.p, "init", "-q", "-b", "main"], check=True, capture_output=True)
         subprocess.run(GIT + ["-C", self.p, "add", "-A"], check=True, capture_output=True)
         subprocess.run(GIT + ["-C", self.p, "commit", "-qm", "init"], check=True, capture_output=True)
 
     def tearDown(self):
         self.tmp.cleanup()
+
+    def scenarios(self, n):
+        """Скрытые сценарии проекта в HOME стенда (как holdout.folder): n штук; 0 — файла нет."""
+        tag = hashlib.sha1(self.p.encode()).hexdigest()[:8]
+        where = os.path.join(self.home, ".provodnik", "hold" + "out", f"proj-{tag}")
+        path = os.path.join(where, "scenarios.md")
+        if not n:
+            if os.path.exists(path):
+                os.remove(path)
+            return
+        os.makedirs(where, exist_ok=True)
+        with open(path, "w") as handle:
+            handle.write("".join(f"## С{i}\nx\n" for i in range(n)))
 
     def put(self, rel, text):
         path = os.path.join(self.p, rel)
@@ -218,6 +233,16 @@ class GateTests(Hooks):
         decision, reason = self.run_hook(GATE, "Write", {"file_path": path, "content": "x = 1\n"})
         self.assertEqual((decision, "книги крафта" in reason), ("deny", True), reason[:200])
 
+    def test_new_code_file_waits_for_hidden_scenarios(self):
+        """Опыт 3 (13.12): оба прогона писали код до сценариста — первая запись кода ждёт сценарии."""
+        self.scenarios(0)
+        self.put("route/craft.json", json.dumps({"python": "взята"}))
+        path = os.path.join(self.p, "app", "core.py")
+        decision, reason = self.run_hook(GATE, "Write", {"file_path": path, "content": "x = 1\n"})
+        self.assertEqual((decision, "до скрытых сценариев" in reason), ("deny", True), reason[:200])
+        self.put("ROUTE.md", "# Маршрут\nРежим: Оживление\n")
+        self.assertEqual(self.decide("Write", {"file_path": path, "content": "x = 1\n"}), "allow")
+
     def test_big_new_code_file_needs_a_card_small_does_not(self):
         self.put("route/craft.json", json.dumps({"python": "взята"}))
         path = os.path.join(self.p, "app", "core.py")
@@ -382,6 +407,21 @@ class GateGapTests(Hooks):
             with self.subTest(rel):
                 self.assertEqual(self.decide("Write", {"file_path": os.path.join(self.p, rel), "content": "x\n"}),
                                  "allow")
+
+
+class GateSignedRoleTests(Hooks):
+    """Опыт 3 (13.12): разведчик и ревьюер звались через Agent, мимо подписи."""
+    hook = GATE
+
+    def test_signed_roles_go_through_sign_py(self):
+        for role in ("provodnik:scout", "provodnik:code-reviewer", "auditor"):
+            with self.subTest(role):
+                decision, reason = self.run_hook(GATE, "Agent", {"subagent_type": role, "prompt": "x"})
+                self.assertEqual((decision, "sign.py run" in reason), ("deny", True), reason[:200])
+
+    def test_other_agents_pass(self):
+        self.assertEqual(self.decide("Agent", {"subagent_type": "provodnik:planner", "prompt": "x"}), "allow")
+        self.assertEqual(self.decide("Task", {"subagent_type": "Explore", "prompt": "x"}), "allow")
 
 
 class GateRouteFirstTests(Hooks):

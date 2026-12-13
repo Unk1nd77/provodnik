@@ -42,6 +42,15 @@ def table_rows(text, title):
     return [r for r in rows[2:] if re.sub(r"[|\s<>…—-]", "", r)]  # без шапки и пустых строк шаблона
 
 
+def parse_card(text, file=""):
+    """Поля карточки из её текста (без проверки подписи)."""
+    verdict = field(text, "Вердикт").lower().replace("писать свое", "писать своё")
+    verdict = next((v for v in VERDICTS if verdict.startswith(v)), verdict)
+    covers = [c.strip(" `") for c in re.split(r"[,;]", field(text, "Покрывает")) if c.strip(" `—-")]
+    return {"file": file, "job": field(text, "Работа"), "verdict": verdict, "covers": covers,
+            "checked": field(text, "Проверено")[:10], "removes": field(text, "Убираем"), "text": text}
+
+
 def load(project):
     cards = []
     for path in sorted(glob.glob(os.path.join(project, "route", "decisions", "*.md"))):
@@ -50,12 +59,7 @@ def load(project):
                 text = handle.read()
         except OSError:
             continue
-        verdict = field(text, "Вердикт").lower().replace("писать свое", "писать своё")
-        verdict = next((v for v in VERDICTS if verdict.startswith(v)), verdict)
-        covers = [c.strip(" `") for c in re.split(r"[,;]", field(text, "Покрывает")) if c.strip(" `—-")]
-        card = {"file": os.path.relpath(path, project), "job": field(text, "Работа"),
-                "verdict": verdict, "covers": covers, "checked": field(text, "Проверено")[:10],
-                "removes": field(text, "Убираем"), "text": text}
+        card = parse_card(text, os.path.relpath(path, project))
         card["problems"] = problems(card) + signature(project, card)
         cards.append(card)
     return cards + craft_cards(project)

@@ -2,34 +2,34 @@
 id: php
 вид: основа
 применяется: ext=.php; files=composer.json,composer.lock,phpunit.xml,phpunit.xml.dist,phpstan.neon,phpstan.neon.dist
-покрывает: composer:phpunit/phpunit, composer:phpstan/phpstan, composer:friendsofphp/php-cs-fixer
-проверено: 2026-12-12
-статус: черновик — в прогоне не проверено
-источники: https://getcomposer.org/doc/01-basic-usage.md https://getcomposer.org/doc/03-cli.md https://getcomposer.org/doc/04-schema.md https://www.php.net/supported-versions.php https://docs.phpunit.de/en/13.5/textui.html https://phpstan.org/user-guide/rule-levels https://www.php-fig.org/per/coding-style/ https://raw.githubusercontent.com/PHP-CS-Fixer/PHP-CS-Fixer/master/doc/usage.rst https://github.com/affaan-m/ECC/tree/main/rules/php
-проверки: composer validate --strict --no-check-publish || vendor/bin/php-cs-fixer check || vendor/bin/phpunit --fail-on-warning --fail-on-empty-test-suite || vendor/bin/phpstan analyse --no-progress
+покрывает: composer:phpunit/phpunit, composer:phpstan/phpstan, composer:laravel/pint
+проверено: 2026-12-13
+статус: проверено в прогоне 2026-12-13 (PHP 8.5, Composer 2.11, PHPUnit 13.5, PHPStan 2.4, Pint 1.32) только на Linux в облаке, macOS не проверено — docs/runs/craft-check-2026-12.md
+источники: https://getcomposer.org/doc/01-basic-usage.md https://getcomposer.org/doc/03-cli.md https://getcomposer.org/doc/04-schema.md https://www.php.net/supported-versions.php https://docs.phpunit.de/en/13.5/textui.html https://phpstan.org/user-guide/rule-levels https://www.php-fig.org/per/coding-style/ https://raw.githubusercontent.com/laravel/docs/13.x/pint.md https://github.com/affaan-m/ECC/tree/main/rules/php
+проверки: composer validate --strict --no-check-publish || vendor/bin/pint --test || vendor/bin/phpunit --fail-on-warning --fail-on-empty-test-suite || vendor/bin/phpstan analyse --no-progress
 ---
 # Основа: проект на PHP (Composer)
 
-Сверено с документацией Composer (2.11), php.net (поддерживаемые ветки), PHPUnit 13.5, PHPStan 2, PER Coding Style и документацией PHP-CS-Fixer.
+Сверено с документацией Composer (2.11), php.net (поддерживаемые ветки), PHPUnit 13.5, PHPStan 2, PER Coding Style и документацией Pint. Форматтер по умолчанию — Pint (слово владельца 13.12).
 
 ## Коротко
 
 - PHP — поддерживаемая ветка с активными исправлениями: 8.4 и новее (8.6 вышла 2026-11-19; 8.3 — только безопасность). Версия — в `composer.json` (`"php": "^8.4"`).
 - Зависимости — только **Composer**: `composer require <пакет>`, для разработки — `--dev`. `composer.json` и `composer.lock` — в гит (и у библиотек тоже), `vendor/` — нет. Новый пакет — только с карточкой решения.
 - Автозагрузка — PSR-4: `"autoload": {"psr-4": {"App\\": "src/"}}`, тесты — `autoload-dev`. После правки — `composer dump-autoload`.
-- В каждом файле — `declare(strict_types=1);`. Стиль — PER Coding Style 3.0 (наследник PSR-12) через **PHP-CS-Fixer** (`composer require --dev friendsofphp/php-cs-fixer`, набор `@PER-CS` в `.php-cs-fixer.dist.php`).
+- В каждом файле — `declare(strict_types=1);`. Стиль — PER Coding Style (наследник PSR-12) через **Pint** (`composer require --dev laravel/pint`, `pint.json`: `{"preset": "per"}`).
 - Тесты — PHPUnit (13.5 требует PHP 8.4+; на 8.3 — 12.5). Статический анализ — PHPStan с `phpstan.neon.dist` (`level` и `paths`).
-- Готово, когда: `composer validate --strict` и `php-cs-fixer check` чистые, PHPUnit зелёный, PHPStan без ошибок.
+- Готово, когда: `composer validate --strict` и `pint --test` чистые, PHPUnit зелёный, PHPStan без ошибок.
 
 ## Устройство
 
 ```
 <проект>/
-  composer.json          # php, require, require-dev, autoload, scripts
+  composer.json          # php, license, require, require-dev, autoload, scripts
   composer.lock          # в гит
   phpunit.xml.dist       # набор тестов, строгие флаги
   phpstan.neon.dist      # parameters: level: 8, paths: [src, tests]
-  .php-cs-fixer.dist.php # setRules(['@PER-CS' => true]), setFinder: src, tests
+  pint.json              # {"preset": "per"}; без него Pint берёт набор laravel
   public/index.php       # для веба: единственная точка входа, без логики
   bin/<команда>          # для консоли: тонкий вход
   src/                   # пространство имён App\
@@ -49,12 +49,12 @@ id: php
 - `var_dump`, `dd`, `die`, `exit` в рабочем коде; `@` для подавления ошибок.
 - `eval`, `extract`, `$$переменные`; SQL и HTML, склеенные из пользовательского ввода (экранирование вывода — `htmlspecialchars` или шаблонизатор).
 - Глобальные переменные и `global`; работа при подключении файла.
-- Смешивать PHPUnit и Pest в одном проекте; держать Pint рядом с PHP-CS-Fixer.
+- Смешивать PHPUnit и Pest в одном проекте; держать PHP-CS-Fixer рядом с Pint.
 - Секреты в коде и в `composer.json` — только окружение.
 
 ## Частые ошибки
 
-- `composer validate` без `--no-check-publish` у приложения: нет `description`/`license` — код 2, хотя проект в порядке.
+- `composer validate --strict` без `"license"` падает и с `--no-check-publish` (Composer 2.11 — общее предупреждение): приложению — `"license": "proprietary"`. Флаг снимает только требования к публикации (`description`).
 - Сводка PHPUnit «OK» не гарантирует код 0, а предупреждения, устаревания и пустой набор тестов по умолчанию код не портят — отсюда `--fail-on-warning --fail-on-empty-test-suite`.
 - PHPStan с файлом настроек без `level` — анализ на уровне 0, почти ничего не проверяет.
 - Сравнение `==` между строкой и числом; `in_array` без третьего аргумента `true`.
@@ -63,7 +63,7 @@ id: php
 ## Готово, когда
 
 - `composer validate --strict --no-check-publish` — код 0, `composer.lock` соответствует `composer.json`;
-- `vendor/bin/php-cs-fixer check` — код 0 (8 — есть что исправить: `vendor/bin/php-cs-fixer fix`);
+- `vendor/bin/pint --test` — код 0 (1 — есть что исправить: `vendor/bin/pint`);
 - `vendor/bin/phpunit --fail-on-warning --fail-on-empty-test-suite` — зелёный;
 - `vendor/bin/phpstan analyse` — без ошибок на уровне из `phpstan.neon.dist` (новый код — 8 и выше);
 - в README одна команда запуска, и она работает в чистой папке после `composer install`.

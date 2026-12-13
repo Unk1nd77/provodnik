@@ -3,10 +3,10 @@ id: csharp-dotnet
 вид: основа
 применяется: ext=.cs; files=*.csproj,*.sln,*.slnx,Directory.Build.props,Directory.Packages.props,global.json
 покрывает:
-проверено: 2026-12-12
-статус: черновик — в прогоне не проверено
-источники: https://dotnet.microsoft.com/en-us/platform/support/policy/dotnet-core https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-format https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-test https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-new-sdk-templates https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/compiler-options/errors-warnings https://learn.microsoft.com/en-us/nuget/consume-packages/central-package-management https://learn.microsoft.com/en-us/nuget/concepts/auditing-packages https://github.com/affaan-m/ECC/tree/main/rules/csharp
-проверки: dotnet build -p:TreatWarningsAsErrors=true || dotnet test --no-build || dotnet format --verify-no-changes
+проверено: 2026-12-13
+статус: проверено в прогоне 2026-12-13 (.NET SDK 10.0.116, xUnit (VSTest)) только на Linux в облаке, macOS не проверено — docs/runs/craft-check-2026-12.md
+источники: https://dotnet.microsoft.com/en-us/platform/support/policy/dotnet-core https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-format https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-test https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-test-vstest https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-new-sdk-templates https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/compiler-options/errors-warnings https://learn.microsoft.com/en-us/nuget/consume-packages/central-package-management https://learn.microsoft.com/en-us/nuget/concepts/auditing-packages https://github.com/affaan-m/ECC/tree/main/rules/csharp
+проверки: dotnet build -p:TreatWarningsAsErrors=true || dotnet test --no-build -- RunConfiguration.TreatNoTestsAsError=true || dotnet format --verify-no-changes || grep -rqsE --include=*.csproj "Microsoft.NET.Test.Sdk|MSTest.Sdk|IsTestProject" .
 ---
 # Основа: проект на C# / .NET
 
@@ -19,7 +19,7 @@ id: csharp-dotnet
 - Общие свойства — в `Directory.Build.props` (`Nullable=enable`, `TreatWarningsAsErrors=true`, `ImplicitUsings`). Версии пакетов — централизованно в `Directory.Packages.props` (`ManagePackageVersionsCentrally=true`), в `.csproj` — `PackageReference` без версии. Новый пакет — только с карточкой решения.
 - Nullable включён везде; `null` проверять `is null` / `is not null`.
 - Асинхронность до конца: `async`/`await` и `CancellationToken`; `.Result` и `.Wait()` — нельзя.
-- Готово, когда: `dotnet build` без предупреждений, `dotnet test` зелёный, `dotnet format --verify-no-changes` выходит с кодом 0.
+- Готово, когда: `dotnet build` без предупреждений, `dotnet test` зелёный и находит тесты, `dotnet format --verify-no-changes` выходит с кодом 0.
 
 ## Устройство
 
@@ -54,7 +54,7 @@ id: csharp-dotnet
 ## Частые ошибки
 
 - `TreatWarningsAsErrors` касается не только компилятора C#: предупреждения аудита NuGet тоже становятся ошибками. Это не повод отключать аудит.
-- VSTest считает «0 тестов» успехом: проверить, что тестовый проект правда находится и тесты идут.
+- VSTest считает «0 тестов» успехом (код 0, «No test is available»), а решение без тестового проекта `dotnet test` проходит молча — отсюда `TreatNoTestsAsError` и поиск тестового проекта в проверках. Аргумент после `--` — для VSTest (шаблоны `dotnet new xunit`/`mstest`); с Microsoft.Testing.Platform не проверено в прогоне.
 - Обновление SDK ломает `--locked-mode` — закрепить SDK в `global.json`.
 - `HttpClient` через `new` на каждый запрос — исчерпание сокетов; брать `IHttpClientFactory`.
 - `DateTime.Now` в логике — `TimeProvider` или `DateTimeOffset.UtcNow`.
@@ -62,6 +62,6 @@ id: csharp-dotnet
 ## Готово, когда
 
 - `dotnet build -p:TreatWarningsAsErrors=true` — без ошибок и предупреждений;
-- `dotnet test` — зелёный, тесты есть на каждый класс с логикой;
+- `dotnet test --no-build -- RunConfiguration.TreatNoTestsAsError=true` — зелёный, тесты есть на каждый класс с логикой;
 - `dotnet format --verify-no-changes` — код выхода 0;
 - в README одна команда запуска (`dotnet run --project src/<Имя>`), и она работает в чистой папке.

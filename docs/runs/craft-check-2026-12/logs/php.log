@@ -1,0 +1,283 @@
+# Журнал прогона записи «php» — 2026-12-13 12:02 UTC
+# Машина: Linux 6.18.44-fc-v1607 x86_64 (облачная сессия, Linux). $S = /tmp/claude-0/s/235517658719/scratchpad
+# Инструменты: PHP 8.5.13 (cli) (built: Dec  8 2026 01:09:17) (NTS); Composer 2.11.3 — оба из образа Docker composer:latest
+# Образцы: docs/runs/craft-check-2026-12/samples/php/<образец>
+
+======== образец: good
+$ composer validate --strict --no-check-publish
+./composer.json is valid
+→ код 0
+
+$ vendor/bin/pint --test
+
+  ..
+
+  ──────────────────────────────────────────────────────────────────────── PER  
+    PASS   ........................................................... 2 files
+→ код 0
+
+$ vendor/bin/phpunit --fail-on-warning --fail-on-empty-test-suite
+PHPUnit 13.5.2 by Sebastian Bergmann and contributors.
+
+Runtime:       PHP 8.5.13
+Configuration: $S/s/php/good/phpunit.xml.dist
+
+..                                                                  2 / 2 (100%)
+
+Time: 00:00.002, Memory: 22.00 MB
+
+OK (2 tests, 2 assertions)
+→ код 0
+
+$ vendor/bin/phpstan analyse --no-progress
+
+ [OK] No errors                                                                 
+
+Note: Using configuration file $S/s/php/good/phpstan.neon.dist.
+→ код 0
+
+======== образец: bad-validate
+$ composer validate --strict --no-check-publish
+./composer.json is valid but your composer.lock has some errors
+# Lock file errors
+- The lock file is not up to date with the latest changes in composer.json, it is recommended that you run `composer update` or `composer update <package name>`.
+- Required package "psr/log" is not present in the lock file.
+This usually happens when composer files are incorrectly merged or the composer.json file is manually edited.
+Read more about correctly resolving merge conflicts https://getcomposer.org/doc/articles/resolving-merge-conflicts.md
+and prefer using the "require" command over editing the composer.json file directly https://getcomposer.org/doc/03-cli.md#require--r
+→ код 2
+
+$ vendor/bin/pint --test
+
+  ..
+
+  ──────────────────────────────────────────────────────────────────────── PER  
+    PASS   ........................................................... 2 files
+→ код 0
+
+$ vendor/bin/phpunit --fail-on-warning --fail-on-empty-test-suite
+PHPUnit 13.5.2 by Sebastian Bergmann and contributors.
+
+Runtime:       PHP 8.5.13
+Configuration: $S/s/php/bad-validate/phpunit.xml.dist
+
+..                                                                  2 / 2 (100%)
+
+Time: 00:00.001, Memory: 22.00 MB
+
+OK (2 tests, 2 assertions)
+→ код 0
+
+$ vendor/bin/phpstan analyse --no-progress
+
+ [OK] No errors                                                                 
+
+Note: Using configuration file $S/s/php/bad-validate/phpstan.neon.dist.
+→ код 0
+
+======== образец: bad-nolicense
+$ composer validate --strict --no-check-publish
+./composer.json is valid, but with a few warnings
+See https://getcomposer.org/doc/04-schema.md for details on the schema
+# General warnings
+- No license specified, it is recommended to do so. For closed-source software you may use "proprietary" as license.
+→ код 1
+
+$ vendor/bin/pint --test
+
+  ..
+
+  ──────────────────────────────────────────────────────────────────────── PER  
+    PASS   ........................................................... 2 files
+→ код 0
+
+$ vendor/bin/phpunit --fail-on-warning --fail-on-empty-test-suite
+PHPUnit 13.5.2 by Sebastian Bergmann and contributors.
+
+Runtime:       PHP 8.5.13
+Configuration: $S/s/php/bad-nolicense/phpunit.xml.dist
+
+..                                                                  2 / 2 (100%)
+
+Time: 00:00.001, Memory: 22.00 MB
+
+OK (2 tests, 2 assertions)
+→ код 0
+
+$ vendor/bin/phpstan analyse --no-progress
+
+ [OK] No errors                                                                 
+
+Note: Using configuration file $S/s/php/bad-nolicense/phpstan.neon.dist.
+→ код 0
+
+======== образец: bad-style
+$ composer validate --strict --no-check-publish
+./composer.json is valid
+→ код 0
+
+$ vendor/bin/pint --test
+
+  ⨯.
+
+  ──────────────────────────────────────────────────────────────────────── PER  
+    FAIL   ............................................ 2 files, 1 style issue  
+  ⨯ src/Price.php braces_position, statement_indentation, single_line_empty_b…
+→ код 1
+
+$ vendor/bin/phpunit --fail-on-warning --fail-on-empty-test-suite
+PHPUnit 13.5.2 by Sebastian Bergmann and contributors.
+
+Runtime:       PHP 8.5.13
+Configuration: $S/s/php/bad-style/phpunit.xml.dist
+
+..                                                                  2 / 2 (100%)
+
+Time: 00:00.001, Memory: 22.00 MB
+
+OK (2 tests, 2 assertions)
+→ код 0
+
+$ vendor/bin/phpstan analyse --no-progress
+
+ [OK] No errors                                                                 
+
+Note: Using configuration file $S/s/php/bad-style/phpstan.neon.dist.
+→ код 0
+
+======== образец: bad-test
+$ composer validate --strict --no-check-publish
+./composer.json is valid
+→ код 0
+
+$ vendor/bin/pint --test
+
+  ..
+
+  ──────────────────────────────────────────────────────────────────────── PER  
+    PASS   ........................................................... 2 files
+→ код 0
+
+$ vendor/bin/phpunit --fail-on-warning --fail-on-empty-test-suite
+PHPUnit 13.5.2 by Sebastian Bergmann and contributors.
+
+Runtime:       PHP 8.5.13
+Configuration: $S/s/php/bad-test/phpunit.xml.dist
+
+F.                                                                  2 / 2 (100%)
+
+Time: 00:00.001, Memory: 22.00 MB
+
+There was 1 failure:
+
+1) App\Tests\PriceTest::testAddsTax
+Failed asserting that 1200 is identical to 1300.
+
+$S/s/php/bad-test/tests/PriceTest.php:14
+
+FAILURES!
+Tests: 2, Assertions: 2, Failures: 1.
+→ код 1
+
+$ vendor/bin/phpstan analyse --no-progress
+
+ [OK] No errors                                                                 
+
+Note: Using configuration file $S/s/php/bad-test/phpstan.neon.dist.
+→ код 0
+
+======== образец: bad-stan
+$ composer validate --strict --no-check-publish
+./composer.json is valid
+→ код 0
+
+$ vendor/bin/pint --test
+
+  ..
+
+  ──────────────────────────────────────────────────────────────────────── PER  
+    PASS   ........................................................... 2 files
+→ код 0
+
+$ vendor/bin/phpunit --fail-on-warning --fail-on-empty-test-suite
+PHPUnit 13.5.2 by Sebastian Bergmann and contributors.
+
+Runtime:       PHP 8.5.13
+Configuration: $S/s/php/bad-stan/phpunit.xml.dist
+
+E.                                                                  2 / 2 (100%)
+
+Time: 00:00.001, Memory: 22.00 MB
+
+There was 1 error:
+
+1) App\Tests\PriceTest::testAddsTax
+TypeError: App\Price::withTax(): Return value must be of type string, int returned
+
+$S/s/php/bad-stan/src/Price.php:17
+$S/s/php/bad-stan/tests/PriceTest.php:14
+
+ERRORS!
+Tests: 2, Assertions: 1, Errors: 1.
+→ код 2
+
+$ vendor/bin/phpstan analyse --no-progress
+ ------ ------------------------------------------------------------------- 
+  Line   src/Price.php                                                      
+ ------ ------------------------------------------------------------------- 
+  17     Method App\Price::withTax() should return string but returns int.  
+         🪪  return.type                                                    
+ ------ ------------------------------------------------------------------- 
+
+
+ [ERROR] Found 1 error                                                          
+
+Note: Using configuration file $S/s/php/bad-stan/phpstan.neon.dist.
+→ код 1
+
+======== образец: empty-notests
+$ composer validate --strict --no-check-publish
+./composer.json is valid
+→ код 0
+
+$ vendor/bin/pint --test
+
+  .
+
+  ──────────────────────────────────────────────────────────────────────── PER  
+    PASS   ............................................................ 1 file
+→ код 0
+
+$ vendor/bin/phpunit --fail-on-warning --fail-on-empty-test-suite
+PHPUnit 13.5.2 by Sebastian Bergmann and contributors.
+
+Runtime:       PHP 8.5.13
+Configuration: $S/s/php/empty-notests/phpunit.xml.dist
+
+No tests executed!
+→ код 1
+
+$ vendor/bin/phpstan analyse --no-progress
+
+ [OK] No errors                                                                 
+
+Note: Using configuration file $S/s/php/empty-notests/phpstan.neon.dist.
+→ код 0
+
+======== образец: empty-dir
+$ composer validate --strict --no-check-publish
+./composer.json not found.
+→ код 3
+
+$ vendor/bin/pint --test
+/bin/sh: 1: vendor/bin/pint: not found
+→ код 127
+
+$ vendor/bin/phpunit --fail-on-warning --fail-on-empty-test-suite
+/bin/sh: 1: vendor/bin/phpunit: not found
+→ код 127
+
+$ vendor/bin/phpstan analyse --no-progress
+/bin/sh: 1: vendor/bin/phpstan: not found
+→ код 127
+

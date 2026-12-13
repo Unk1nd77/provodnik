@@ -1,0 +1,410 @@
+# Журнал прогона записи «kubernetes» — 2026-12-13 12:01 UTC
+# Машина: Linux 6.18.44-fc-v1607 x86_64 (облачная сессия, Linux). $S = /tmp/claude-0/s/235517658719/scratchpad
+# Инструменты: kubeconform development; kubectl v1.37.4, Kustomize Version: v5.8.1; helm v4.3
+# Образцы: docs/runs/craft-check-2026-12/samples/k8s/<образец>
+
+======== образец: good
+$ ! grep -rInE "^[[:space:]-]*image:[[:space:]]*[\"']?[^\"'[:space:]]+:latest([\"'[:space:]@]|$)" --include=*.y*ml --exclude-dir=node_modules --exclude-dir=.git .
+
+→ код 0
+
+$ ! grep -rInE "^[[:space:]-]*image:[[:space:]]*[\"']?[a-z0-9./_-]+[\"']?[[:space:]]*$" --include=*.y*ml --exclude-dir=node_modules --exclude-dir=.git .
+
+→ код 0
+
+$ ! grep -rInE "^[[:space:]]*(privileged|allowPrivilegeEscalation|hostNetwork|hostPID|hostIPC):[[:space:]]*true" --include=*.y*ml --exclude-dir=node_modules --exclude-dir=.git .
+
+→ код 0
+
+$ ! grep -rlE "^kind:[[:space:]]*Secret[[:space:]]*$" --include=*.y*ml --exclude-dir=templates --exclude-dir=node_modules --exclude-dir=.git .
+
+→ код 0
+
+$ find . -name .git -prune -o \( -name 'kustomization.y*ml' -o -name Chart.yaml \) -exec sh -c 'f=$(mktemp); for x; do d=${x%/*}; case $x in *Chart.yaml) helm lint --quiet "$d" > /dev/null && helm template "$d";; *) kubectl kustomize "$d";; esac > "$f" && kubeconform -strict -ignore-missing-schemas - < "$f" && continue; echo "✗ $d"; exit 1; done' sh {} +
+
+→ код 0
+
+$ find . -name .git -prune -o -name node_modules -prune -o -name templates -prune -o -name '*.y*ml' -exec sh -c 'for m; do for x in "${m%/*}"/kustomization.y*ml "${m%/*}"/Chart.yaml; do [ -e "$x" ] && continue 2; done; grep -q "^kind:" "$m" && printf "%s\0" "$m"; done' sh {} + | xargs -0 -r kubeconform -strict -ignore-missing-schemas
+
+→ код 0
+
+======== образец: good-crd
+$ ! grep -rInE "^[[:space:]-]*image:[[:space:]]*[\"']?[^\"'[:space:]]+:latest([\"'[:space:]@]|$)" --include=*.y*ml --exclude-dir=node_modules --exclude-dir=.git .
+
+→ код 0
+
+$ ! grep -rInE "^[[:space:]-]*image:[[:space:]]*[\"']?[a-z0-9./_-]+[\"']?[[:space:]]*$" --include=*.y*ml --exclude-dir=node_modules --exclude-dir=.git .
+
+→ код 0
+
+$ ! grep -rInE "^[[:space:]]*(privileged|allowPrivilegeEscalation|hostNetwork|hostPID|hostIPC):[[:space:]]*true" --include=*.y*ml --exclude-dir=node_modules --exclude-dir=.git .
+
+→ код 0
+
+$ ! grep -rlE "^kind:[[:space:]]*Secret[[:space:]]*$" --include=*.y*ml --exclude-dir=templates --exclude-dir=node_modules --exclude-dir=.git .
+
+→ код 0
+
+$ find . -name .git -prune -o \( -name 'kustomization.y*ml' -o -name Chart.yaml \) -exec sh -c 'f=$(mktemp); for x; do d=${x%/*}; case $x in *Chart.yaml) helm lint --quiet "$d" > /dev/null && helm template "$d";; *) kubectl kustomize "$d";; esac > "$f" && kubeconform -strict -ignore-missing-schemas - < "$f" && continue; echo "✗ $d"; exit 1; done' sh {} +
+
+→ код 0
+
+$ find . -name .git -prune -o -name node_modules -prune -o -name templates -prune -o -name '*.y*ml' -exec sh -c 'for m; do for x in "${m%/*}"/kustomization.y*ml "${m%/*}"/Chart.yaml; do [ -e "$x" ] && continue 2; done; grep -q "^kind:" "$m" && printf "%s\0" "$m"; done' sh {} + | xargs -0 -r kubeconform -strict -ignore-missing-schemas
+
+→ код 0
+
+======== образец: good-plain
+$ ! grep -rInE "^[[:space:]-]*image:[[:space:]]*[\"']?[^\"'[:space:]]+:latest([\"'[:space:]@]|$)" --include=*.y*ml --exclude-dir=node_modules --exclude-dir=.git .
+
+→ код 0
+
+$ ! grep -rInE "^[[:space:]-]*image:[[:space:]]*[\"']?[a-z0-9./_-]+[\"']?[[:space:]]*$" --include=*.y*ml --exclude-dir=node_modules --exclude-dir=.git .
+
+→ код 0
+
+$ ! grep -rInE "^[[:space:]]*(privileged|allowPrivilegeEscalation|hostNetwork|hostPID|hostIPC):[[:space:]]*true" --include=*.y*ml --exclude-dir=node_modules --exclude-dir=.git .
+
+→ код 0
+
+$ ! grep -rlE "^kind:[[:space:]]*Secret[[:space:]]*$" --include=*.y*ml --exclude-dir=templates --exclude-dir=node_modules --exclude-dir=.git .
+
+→ код 0
+
+$ find . -name .git -prune -o \( -name 'kustomization.y*ml' -o -name Chart.yaml \) -exec sh -c 'f=$(mktemp); for x; do d=${x%/*}; case $x in *Chart.yaml) helm lint --quiet "$d" > /dev/null && helm template "$d";; *) kubectl kustomize "$d";; esac > "$f" && kubeconform -strict -ignore-missing-schemas - < "$f" && continue; echo "✗ $d"; exit 1; done' sh {} +
+
+→ код 0
+
+$ find . -name .git -prune -o -name node_modules -prune -o -name templates -prune -o -name '*.y*ml' -exec sh -c 'for m; do for x in "${m%/*}"/kustomization.y*ml "${m%/*}"/Chart.yaml; do [ -e "$x" ] && continue 2; done; grep -q "^kind:" "$m" && printf "%s\0" "$m"; done' sh {} + | xargs -0 -r kubeconform -strict -ignore-missing-schemas
+
+→ код 0
+
+======== образец: good-helm
+$ ! grep -rInE "^[[:space:]-]*image:[[:space:]]*[\"']?[^\"'[:space:]]+:latest([\"'[:space:]@]|$)" --include=*.y*ml --exclude-dir=node_modules --exclude-dir=.git .
+
+→ код 0
+
+$ ! grep -rInE "^[[:space:]-]*image:[[:space:]]*[\"']?[a-z0-9./_-]+[\"']?[[:space:]]*$" --include=*.y*ml --exclude-dir=node_modules --exclude-dir=.git .
+
+→ код 0
+
+$ ! grep -rInE "^[[:space:]]*(privileged|allowPrivilegeEscalation|hostNetwork|hostPID|hostIPC):[[:space:]]*true" --include=*.y*ml --exclude-dir=node_modules --exclude-dir=.git .
+
+→ код 0
+
+$ ! grep -rlE "^kind:[[:space:]]*Secret[[:space:]]*$" --include=*.y*ml --exclude-dir=templates --exclude-dir=node_modules --exclude-dir=.git .
+
+→ код 0
+
+$ find . -name .git -prune -o \( -name 'kustomization.y*ml' -o -name Chart.yaml \) -exec sh -c 'f=$(mktemp); for x; do d=${x%/*}; case $x in *Chart.yaml) helm lint --quiet "$d" > /dev/null && helm template "$d";; *) kubectl kustomize "$d";; esac > "$f" && kubeconform -strict -ignore-missing-schemas - < "$f" && continue; echo "✗ $d"; exit 1; done' sh {} +
+
+→ код 0
+
+$ find . -name .git -prune -o -name node_modules -prune -o -name templates -prune -o -name '*.y*ml' -exec sh -c 'for m; do for x in "${m%/*}"/kustomization.y*ml "${m%/*}"/Chart.yaml; do [ -e "$x" ] && continue 2; done; grep -q "^kind:" "$m" && printf "%s\0" "$m"; done' sh {} + | xargs -0 -r kubeconform -strict -ignore-missing-schemas
+
+→ код 0
+
+======== образец: bad-field
+$ ! grep -rInE "^[[:space:]-]*image:[[:space:]]*[\"']?[^\"'[:space:]]+:latest([\"'[:space:]@]|$)" --include=*.y*ml --exclude-dir=node_modules --exclude-dir=.git .
+
+→ код 0
+
+$ ! grep -rInE "^[[:space:]-]*image:[[:space:]]*[\"']?[a-z0-9./_-]+[\"']?[[:space:]]*$" --include=*.y*ml --exclude-dir=node_modules --exclude-dir=.git .
+
+→ код 0
+
+$ ! grep -rInE "^[[:space:]]*(privileged|allowPrivilegeEscalation|hostNetwork|hostPID|hostIPC):[[:space:]]*true" --include=*.y*ml --exclude-dir=node_modules --exclude-dir=.git .
+
+→ код 0
+
+$ ! grep -rlE "^kind:[[:space:]]*Secret[[:space:]]*$" --include=*.y*ml --exclude-dir=templates --exclude-dir=node_modules --exclude-dir=.git .
+
+→ код 0
+
+$ find . -name .git -prune -o \( -name 'kustomization.y*ml' -o -name Chart.yaml \) -exec sh -c 'f=$(mktemp); for x; do d=${x%/*}; case $x in *Chart.yaml) helm lint --quiet "$d" > /dev/null && helm template "$d";; *) kubectl kustomize "$d";; esac > "$f" && kubeconform -strict -ignore-missing-schemas - < "$f" && continue; echo "✗ $d"; exit 1; done' sh {} +
+stdin - Deployment api is invalid: problem validating schema. Check JSON formatting: jsonschema validation failed with 'https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/master-standalone-strict/deployment-apps-v1.json#' - at '/spec': additional properties 'replica' not allowed
+✗ ./deploy/overlays/prod
+→ код 1
+
+$ find . -name .git -prune -o -name node_modules -prune -o -name templates -prune -o -name '*.y*ml' -exec sh -c 'for m; do for x in "${m%/*}"/kustomization.y*ml "${m%/*}"/Chart.yaml; do [ -e "$x" ] && continue 2; done; grep -q "^kind:" "$m" && printf "%s\0" "$m"; done' sh {} + | xargs -0 -r kubeconform -strict -ignore-missing-schemas
+
+→ код 0
+
+======== образец: bad-type
+$ ! grep -rInE "^[[:space:]-]*image:[[:space:]]*[\"']?[^\"'[:space:]]+:latest([\"'[:space:]@]|$)" --include=*.y*ml --exclude-dir=node_modules --exclude-dir=.git .
+
+→ код 0
+
+$ ! grep -rInE "^[[:space:]-]*image:[[:space:]]*[\"']?[a-z0-9./_-]+[\"']?[[:space:]]*$" --include=*.y*ml --exclude-dir=node_modules --exclude-dir=.git .
+
+→ код 0
+
+$ ! grep -rInE "^[[:space:]]*(privileged|allowPrivilegeEscalation|hostNetwork|hostPID|hostIPC):[[:space:]]*true" --include=*.y*ml --exclude-dir=node_modules --exclude-dir=.git .
+
+→ код 0
+
+$ ! grep -rlE "^kind:[[:space:]]*Secret[[:space:]]*$" --include=*.y*ml --exclude-dir=templates --exclude-dir=node_modules --exclude-dir=.git .
+
+→ код 0
+
+$ find . -name .git -prune -o \( -name 'kustomization.y*ml' -o -name Chart.yaml \) -exec sh -c 'f=$(mktemp); for x; do d=${x%/*}; case $x in *Chart.yaml) helm lint --quiet "$d" > /dev/null && helm template "$d";; *) kubectl kustomize "$d";; esac > "$f" && kubeconform -strict -ignore-missing-schemas - < "$f" && continue; echo "✗ $d"; exit 1; done' sh {} +
+stdin - Deployment api is invalid: problem validating schema. Check JSON formatting: jsonschema validation failed with 'https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/master-standalone-strict/deployment-apps-v1.json#' - at '/spec/replicas': got string, want null or integer
+✗ ./deploy/overlays/prod
+→ код 1
+
+$ find . -name .git -prune -o -name node_modules -prune -o -name templates -prune -o -name '*.y*ml' -exec sh -c 'for m; do for x in "${m%/*}"/kustomization.y*ml "${m%/*}"/Chart.yaml; do [ -e "$x" ] && continue 2; done; grep -q "^kind:" "$m" && printf "%s\0" "$m"; done' sh {} + | xargs -0 -r kubeconform -strict -ignore-missing-schemas
+
+→ код 0
+
+======== образец: bad-kbuild
+$ ! grep -rInE "^[[:space:]-]*image:[[:space:]]*[\"']?[^\"'[:space:]]+:latest([\"'[:space:]@]|$)" --include=*.y*ml --exclude-dir=node_modules --exclude-dir=.git .
+
+→ код 0
+
+$ ! grep -rInE "^[[:space:]-]*image:[[:space:]]*[\"']?[a-z0-9./_-]+[\"']?[[:space:]]*$" --include=*.y*ml --exclude-dir=node_modules --exclude-dir=.git .
+
+→ код 0
+
+$ ! grep -rInE "^[[:space:]]*(privileged|allowPrivilegeEscalation|hostNetwork|hostPID|hostIPC):[[:space:]]*true" --include=*.y*ml --exclude-dir=node_modules --exclude-dir=.git .
+
+→ код 0
+
+$ ! grep -rlE "^kind:[[:space:]]*Secret[[:space:]]*$" --include=*.y*ml --exclude-dir=templates --exclude-dir=node_modules --exclude-dir=.git .
+
+→ код 0
+
+$ find . -name .git -prune -o \( -name 'kustomization.y*ml' -o -name Chart.yaml \) -exec sh -c 'f=$(mktemp); for x; do d=${x%/*}; case $x in *Chart.yaml) helm lint --quiet "$d" > /dev/null && helm template "$d";; *) kubectl kustomize "$d";; esac > "$f" && kubeconform -strict -ignore-missing-schemas - < "$f" && continue; echo "✗ $d"; exit 1; done' sh {} +
+✗ ./deploy/overlays/prod
+error: accumulating resources: accumulation err='accumulating resources from '../../base': '$S/s/k8s/bad-kbuild/deploy/base' must resolve to a file': recursed accumulation of path '$S/s/k8s/bad-kbuild/deploy/base': accumulating resources: accumulation err='accumulating resources from 'missing.yaml': evalsymlink failure on '$S/s/k8s/bad-kbuild/deploy/base/missing.yaml' : lstat $S/s/k8s/bad-kbuild/deploy/base/missing.yaml: no such file or directory': must build at directory: not a valid directory: evalsymlink failure on '$S/s/k8s/bad-kbuild/deploy/base/missing.yaml' : lstat $S/s/k8s/bad-kbuild/deploy/base/missing.yaml: no such file or directory
+→ код 1
+
+$ find . -name .git -prune -o -name node_modules -prune -o -name templates -prune -o -name '*.y*ml' -exec sh -c 'for m; do for x in "${m%/*}"/kustomization.y*ml "${m%/*}"/Chart.yaml; do [ -e "$x" ] && continue 2; done; grep -q "^kind:" "$m" && printf "%s\0" "$m"; done' sh {} + | xargs -0 -r kubeconform -strict -ignore-missing-schemas
+
+→ код 0
+
+======== образец: bad-latest
+$ ! grep -rInE "^[[:space:]-]*image:[[:space:]]*[\"']?[^\"'[:space:]]+:latest([\"'[:space:]@]|$)" --include=*.y*ml --exclude-dir=node_modules --exclude-dir=.git .
+./deploy/base/deployment.yaml:20:          image: ghcr.io/acme/api:latest
+→ код 1
+
+$ ! grep -rInE "^[[:space:]-]*image:[[:space:]]*[\"']?[a-z0-9./_-]+[\"']?[[:space:]]*$" --include=*.y*ml --exclude-dir=node_modules --exclude-dir=.git .
+
+→ код 0
+
+$ ! grep -rInE "^[[:space:]]*(privileged|allowPrivilegeEscalation|hostNetwork|hostPID|hostIPC):[[:space:]]*true" --include=*.y*ml --exclude-dir=node_modules --exclude-dir=.git .
+
+→ код 0
+
+$ ! grep -rlE "^kind:[[:space:]]*Secret[[:space:]]*$" --include=*.y*ml --exclude-dir=templates --exclude-dir=node_modules --exclude-dir=.git .
+
+→ код 0
+
+$ find . -name .git -prune -o \( -name 'kustomization.y*ml' -o -name Chart.yaml \) -exec sh -c 'f=$(mktemp); for x; do d=${x%/*}; case $x in *Chart.yaml) helm lint --quiet "$d" > /dev/null && helm template "$d";; *) kubectl kustomize "$d";; esac > "$f" && kubeconform -strict -ignore-missing-schemas - < "$f" && continue; echo "✗ $d"; exit 1; done' sh {} +
+
+→ код 0
+
+$ find . -name .git -prune -o -name node_modules -prune -o -name templates -prune -o -name '*.y*ml' -exec sh -c 'for m; do for x in "${m%/*}"/kustomization.y*ml "${m%/*}"/Chart.yaml; do [ -e "$x" ] && continue 2; done; grep -q "^kind:" "$m" && printf "%s\0" "$m"; done' sh {} + | xargs -0 -r kubeconform -strict -ignore-missing-schemas
+
+→ код 0
+
+======== образец: bad-notag
+$ ! grep -rInE "^[[:space:]-]*image:[[:space:]]*[\"']?[^\"'[:space:]]+:latest([\"'[:space:]@]|$)" --include=*.y*ml --exclude-dir=node_modules --exclude-dir=.git .
+
+→ код 0
+
+$ ! grep -rInE "^[[:space:]-]*image:[[:space:]]*[\"']?[a-z0-9./_-]+[\"']?[[:space:]]*$" --include=*.y*ml --exclude-dir=node_modules --exclude-dir=.git .
+./deploy/base/deployment.yaml:20:          image: ghcr.io/acme/api
+→ код 1
+
+$ ! grep -rInE "^[[:space:]]*(privileged|allowPrivilegeEscalation|hostNetwork|hostPID|hostIPC):[[:space:]]*true" --include=*.y*ml --exclude-dir=node_modules --exclude-dir=.git .
+
+→ код 0
+
+$ ! grep -rlE "^kind:[[:space:]]*Secret[[:space:]]*$" --include=*.y*ml --exclude-dir=templates --exclude-dir=node_modules --exclude-dir=.git .
+
+→ код 0
+
+$ find . -name .git -prune -o \( -name 'kustomization.y*ml' -o -name Chart.yaml \) -exec sh -c 'f=$(mktemp); for x; do d=${x%/*}; case $x in *Chart.yaml) helm lint --quiet "$d" > /dev/null && helm template "$d";; *) kubectl kustomize "$d";; esac > "$f" && kubeconform -strict -ignore-missing-schemas - < "$f" && continue; echo "✗ $d"; exit 1; done' sh {} +
+
+→ код 0
+
+$ find . -name .git -prune -o -name node_modules -prune -o -name templates -prune -o -name '*.y*ml' -exec sh -c 'for m; do for x in "${m%/*}"/kustomization.y*ml "${m%/*}"/Chart.yaml; do [ -e "$x" ] && continue 2; done; grep -q "^kind:" "$m" && printf "%s\0" "$m"; done' sh {} + | xargs -0 -r kubeconform -strict -ignore-missing-schemas
+
+→ код 0
+
+======== образец: bad-priv
+$ ! grep -rInE "^[[:space:]-]*image:[[:space:]]*[\"']?[^\"'[:space:]]+:latest([\"'[:space:]@]|$)" --include=*.y*ml --exclude-dir=node_modules --exclude-dir=.git .
+
+→ код 0
+
+$ ! grep -rInE "^[[:space:]-]*image:[[:space:]]*[\"']?[a-z0-9./_-]+[\"']?[[:space:]]*$" --include=*.y*ml --exclude-dir=node_modules --exclude-dir=.git .
+
+→ код 0
+
+$ ! grep -rInE "^[[:space:]]*(privileged|allowPrivilegeEscalation|hostNetwork|hostPID|hostIPC):[[:space:]]*true" --include=*.y*ml --exclude-dir=node_modules --exclude-dir=.git .
+./deploy/base/deployment.yaml:29:            allowPrivilegeEscalation: true
+→ код 1
+
+$ ! grep -rlE "^kind:[[:space:]]*Secret[[:space:]]*$" --include=*.y*ml --exclude-dir=templates --exclude-dir=node_modules --exclude-dir=.git .
+
+→ код 0
+
+$ find . -name .git -prune -o \( -name 'kustomization.y*ml' -o -name Chart.yaml \) -exec sh -c 'f=$(mktemp); for x; do d=${x%/*}; case $x in *Chart.yaml) helm lint --quiet "$d" > /dev/null && helm template "$d";; *) kubectl kustomize "$d";; esac > "$f" && kubeconform -strict -ignore-missing-schemas - < "$f" && continue; echo "✗ $d"; exit 1; done' sh {} +
+
+→ код 0
+
+$ find . -name .git -prune -o -name node_modules -prune -o -name templates -prune -o -name '*.y*ml' -exec sh -c 'for m; do for x in "${m%/*}"/kustomization.y*ml "${m%/*}"/Chart.yaml; do [ -e "$x" ] && continue 2; done; grep -q "^kind:" "$m" && printf "%s\0" "$m"; done' sh {} + | xargs -0 -r kubeconform -strict -ignore-missing-schemas
+
+→ код 0
+
+======== образец: bad-secret
+$ ! grep -rInE "^[[:space:]-]*image:[[:space:]]*[\"']?[^\"'[:space:]]+:latest([\"'[:space:]@]|$)" --include=*.y*ml --exclude-dir=node_modules --exclude-dir=.git .
+
+→ код 0
+
+$ ! grep -rInE "^[[:space:]-]*image:[[:space:]]*[\"']?[a-z0-9./_-]+[\"']?[[:space:]]*$" --include=*.y*ml --exclude-dir=node_modules --exclude-dir=.git .
+
+→ код 0
+
+$ ! grep -rInE "^[[:space:]]*(privileged|allowPrivilegeEscalation|hostNetwork|hostPID|hostIPC):[[:space:]]*true" --include=*.y*ml --exclude-dir=node_modules --exclude-dir=.git .
+
+→ код 0
+
+$ ! grep -rlE "^kind:[[:space:]]*Secret[[:space:]]*$" --include=*.y*ml --exclude-dir=templates --exclude-dir=node_modules --exclude-dir=.git .
+./deploy/base/secret.yaml
+→ код 1
+
+$ find . -name .git -prune -o \( -name 'kustomization.y*ml' -o -name Chart.yaml \) -exec sh -c 'f=$(mktemp); for x; do d=${x%/*}; case $x in *Chart.yaml) helm lint --quiet "$d" > /dev/null && helm template "$d";; *) kubectl kustomize "$d";; esac > "$f" && kubeconform -strict -ignore-missing-schemas - < "$f" && continue; echo "✗ $d"; exit 1; done' sh {} +
+
+→ код 0
+
+$ find . -name .git -prune -o -name node_modules -prune -o -name templates -prune -o -name '*.y*ml' -exec sh -c 'for m; do for x in "${m%/*}"/kustomization.y*ml "${m%/*}"/Chart.yaml; do [ -e "$x" ] && continue 2; done; grep -q "^kind:" "$m" && printf "%s\0" "$m"; done' sh {} + | xargs -0 -r kubeconform -strict -ignore-missing-schemas
+
+→ код 0
+
+======== образец: bad-plain
+$ ! grep -rInE "^[[:space:]-]*image:[[:space:]]*[\"']?[^\"'[:space:]]+:latest([\"'[:space:]@]|$)" --include=*.y*ml --exclude-dir=node_modules --exclude-dir=.git .
+
+→ код 0
+
+$ ! grep -rInE "^[[:space:]-]*image:[[:space:]]*[\"']?[a-z0-9./_-]+[\"']?[[:space:]]*$" --include=*.y*ml --exclude-dir=node_modules --exclude-dir=.git .
+
+→ код 0
+
+$ ! grep -rInE "^[[:space:]]*(privileged|allowPrivilegeEscalation|hostNetwork|hostPID|hostIPC):[[:space:]]*true" --include=*.y*ml --exclude-dir=node_modules --exclude-dir=.git .
+
+→ код 0
+
+$ ! grep -rlE "^kind:[[:space:]]*Secret[[:space:]]*$" --include=*.y*ml --exclude-dir=templates --exclude-dir=node_modules --exclude-dir=.git .
+
+→ код 0
+
+$ find . -name .git -prune -o \( -name 'kustomization.y*ml' -o -name Chart.yaml \) -exec sh -c 'f=$(mktemp); for x; do d=${x%/*}; case $x in *Chart.yaml) helm lint --quiet "$d" > /dev/null && helm template "$d";; *) kubectl kustomize "$d";; esac > "$f" && kubeconform -strict -ignore-missing-schemas - < "$f" && continue; echo "✗ $d"; exit 1; done' sh {} +
+
+→ код 0
+
+$ find . -name .git -prune -o -name node_modules -prune -o -name templates -prune -o -name '*.y*ml' -exec sh -c 'for m; do for x in "${m%/*}"/kustomization.y*ml "${m%/*}"/Chart.yaml; do [ -e "$x" ] && continue 2; done; grep -q "^kind:" "$m" && printf "%s\0" "$m"; done' sh {} + | xargs -0 -r kubeconform -strict -ignore-missing-schemas
+./k8s/deployment.yaml - Deployment api is invalid: problem validating schema. Check JSON formatting: jsonschema validation failed with 'https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/master-standalone-strict/deployment-apps-v1.json#' - at '/spec/template/spec/containers/0/ports/0/containerPort': got string, want integer
+→ код 123
+
+======== образец: bad-helm
+$ ! grep -rInE "^[[:space:]-]*image:[[:space:]]*[\"']?[^\"'[:space:]]+:latest([\"'[:space:]@]|$)" --include=*.y*ml --exclude-dir=node_modules --exclude-dir=.git .
+
+→ код 0
+
+$ ! grep -rInE "^[[:space:]-]*image:[[:space:]]*[\"']?[a-z0-9./_-]+[\"']?[[:space:]]*$" --include=*.y*ml --exclude-dir=node_modules --exclude-dir=.git .
+./shop/templates/tests/test-connection.yaml:12:      image: busybox
+→ код 1
+
+$ ! grep -rInE "^[[:space:]]*(privileged|allowPrivilegeEscalation|hostNetwork|hostPID|hostIPC):[[:space:]]*true" --include=*.y*ml --exclude-dir=node_modules --exclude-dir=.git .
+
+→ код 0
+
+$ ! grep -rlE "^kind:[[:space:]]*Secret[[:space:]]*$" --include=*.y*ml --exclude-dir=templates --exclude-dir=node_modules --exclude-dir=.git .
+
+→ код 0
+
+$ find . -name .git -prune -o \( -name 'kustomization.y*ml' -o -name Chart.yaml \) -exec sh -c 'f=$(mktemp); for x; do d=${x%/*}; case $x in *Chart.yaml) helm lint --quiet "$d" > /dev/null && helm template "$d";; *) kubectl kustomize "$d";; esac > "$f" && kubeconform -strict -ignore-missing-schemas - < "$f" && continue; echo "✗ $d"; exit 1; done' sh {} +
+stdin - Deployment release-name-shop is invalid: problem validating schema. Check JSON formatting: jsonschema validation failed with 'https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/master-standalone-strict/deployment-apps-v1.json#' - at '/spec': additional properties 'replica' not allowed
+✗ ./shop
+→ код 1
+
+$ find . -name .git -prune -o -name node_modules -prune -o -name templates -prune -o -name '*.y*ml' -exec sh -c 'for m; do for x in "${m%/*}"/kustomization.y*ml "${m%/*}"/Chart.yaml; do [ -e "$x" ] && continue 2; done; grep -q "^kind:" "$m" && printf "%s\0" "$m"; done' sh {} + | xargs -0 -r kubeconform -strict -ignore-missing-schemas
+
+→ код 0
+
+======== образец: bad-helmlint
+$ ! grep -rInE "^[[:space:]-]*image:[[:space:]]*[\"']?[^\"'[:space:]]+:latest([\"'[:space:]@]|$)" --include=*.y*ml --exclude-dir=node_modules --exclude-dir=.git .
+
+→ код 0
+
+$ ! grep -rInE "^[[:space:]-]*image:[[:space:]]*[\"']?[a-z0-9./_-]+[\"']?[[:space:]]*$" --include=*.y*ml --exclude-dir=node_modules --exclude-dir=.git .
+
+→ код 0
+
+$ ! grep -rInE "^[[:space:]]*(privileged|allowPrivilegeEscalation|hostNetwork|hostPID|hostIPC):[[:space:]]*true" --include=*.y*ml --exclude-dir=node_modules --exclude-dir=.git .
+
+→ код 0
+
+$ ! grep -rlE "^kind:[[:space:]]*Secret[[:space:]]*$" --include=*.y*ml --exclude-dir=templates --exclude-dir=node_modules --exclude-dir=.git .
+
+→ код 0
+
+$ find . -name .git -prune -o \( -name 'kustomization.y*ml' -o -name Chart.yaml \) -exec sh -c 'f=$(mktemp); for x; do d=${x%/*}; case $x in *Chart.yaml) helm lint --quiet "$d" > /dev/null && helm template "$d";; *) kubectl kustomize "$d";; esac > "$f" && kubeconform -strict -ignore-missing-schemas - < "$f" && continue; echo "✗ $d"; exit 1; done' sh {} +
+✗ ./shop
+Error: 1 chart(s) linted, 1 chart(s) failed
+→ код 1
+
+$ find . -name .git -prune -o -name node_modules -prune -o -name templates -prune -o -name '*.y*ml' -exec sh -c 'for m; do for x in "${m%/*}"/kustomization.y*ml "${m%/*}"/Chart.yaml; do [ -e "$x" ] && continue 2; done; grep -q "^kind:" "$m" && printf "%s\0" "$m"; done' sh {} + | xargs -0 -r kubeconform -strict -ignore-missing-schemas
+
+→ код 0
+
+======== образец: empty-dir
+$ ! grep -rInE "^[[:space:]-]*image:[[:space:]]*[\"']?[^\"'[:space:]]+:latest([\"'[:space:]@]|$)" --include=*.y*ml --exclude-dir=node_modules --exclude-dir=.git .
+
+→ код 0
+
+$ ! grep -rInE "^[[:space:]-]*image:[[:space:]]*[\"']?[a-z0-9./_-]+[\"']?[[:space:]]*$" --include=*.y*ml --exclude-dir=node_modules --exclude-dir=.git .
+
+→ код 0
+
+$ ! grep -rInE "^[[:space:]]*(privileged|allowPrivilegeEscalation|hostNetwork|hostPID|hostIPC):[[:space:]]*true" --include=*.y*ml --exclude-dir=node_modules --exclude-dir=.git .
+
+→ код 0
+
+$ ! grep -rlE "^kind:[[:space:]]*Secret[[:space:]]*$" --include=*.y*ml --exclude-dir=templates --exclude-dir=node_modules --exclude-dir=.git .
+
+→ код 0
+
+$ find . -name .git -prune -o \( -name 'kustomization.y*ml' -o -name Chart.yaml \) -exec sh -c 'f=$(mktemp); for x; do d=${x%/*}; case $x in *Chart.yaml) helm lint --quiet "$d" > /dev/null && helm template "$d";; *) kubectl kustomize "$d";; esac > "$f" && kubeconform -strict -ignore-missing-schemas - < "$f" && continue; echo "✗ $d"; exit 1; done' sh {} +
+
+→ код 0
+
+$ find . -name .git -prune -o -name node_modules -prune -o -name templates -prune -o -name '*.y*ml' -exec sh -c 'for m; do for x in "${m%/*}"/kustomization.y*ml "${m%/*}"/Chart.yaml; do [ -e "$x" ] && continue 2; done; grep -q "^kind:" "$m" && printf "%s\0" "$m"; done' sh {} + | xargs -0 -r kubeconform -strict -ignore-missing-schemas
+
+→ код 0
+
+======== образец: empty-yaml
+$ ! grep -rInE "^[[:space:]-]*image:[[:space:]]*[\"']?[^\"'[:space:]]+:latest([\"'[:space:]@]|$)" --include=*.y*ml --exclude-dir=node_modules --exclude-dir=.git .
+
+→ код 0
+
+$ ! grep -rInE "^[[:space:]-]*image:[[:space:]]*[\"']?[a-z0-9./_-]+[\"']?[[:space:]]*$" --include=*.y*ml --exclude-dir=node_modules --exclude-dir=.git .
+
+→ код 0
+
+$ ! grep -rInE "^[[:space:]]*(privileged|allowPrivilegeEscalation|hostNetwork|hostPID|hostIPC):[[:space:]]*true" --include=*.y*ml --exclude-dir=node_modules --exclude-dir=.git .
+
+→ код 0
+
+$ ! grep -rlE "^kind:[[:space:]]*Secret[[:space:]]*$" --include=*.y*ml --exclude-dir=templates --exclude-dir=node_modules --exclude-dir=.git .
+
+→ код 0
+
+$ find . -name .git -prune -o \( -name 'kustomization.y*ml' -o -name Chart.yaml \) -exec sh -c 'f=$(mktemp); for x; do d=${x%/*}; case $x in *Chart.yaml) helm lint --quiet "$d" > /dev/null && helm template "$d";; *) kubectl kustomize "$d";; esac > "$f" && kubeconform -strict -ignore-missing-schemas - < "$f" && continue; echo "✗ $d"; exit 1; done' sh {} +
+
+→ код 0
+
+$ find . -name .git -prune -o -name node_modules -prune -o -name templates -prune -o -name '*.y*ml' -exec sh -c 'for m; do for x in "${m%/*}"/kustomization.y*ml "${m%/*}"/Chart.yaml; do [ -e "$x" ] && continue 2; done; grep -q "^kind:" "$m" && printf "%s\0" "$m"; done' sh {} + | xargs -0 -r kubeconform -strict -ignore-missing-schemas
+
+→ код 0
+
