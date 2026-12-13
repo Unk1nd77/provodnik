@@ -3,9 +3,9 @@ id: vue
 вид: основа
 применяется: ext=.vue; deps=npm:vue,npm:nuxt
 покрывает: npm:vue, npm:vue-router, npm:pinia, npm:vite, npm:@vitejs/plugin-vue, npm:vue-tsc, npm:eslint-plugin-vue, npm:vitest, npm:@vue/test-utils
-проверено: 2026-12-12
+проверено: 2026-12-13
 статус: черновик — в прогоне не проверено
-источники: https://raw.githubusercontent.com/vuejs/docs/main/src/guide/quick-start.md https://raw.githubusercontent.com/vuejs/docs/main/src/guide/typescript/composition-api.md https://raw.githubusercontent.com/vuejs/docs/main/src/style-guide/rules-essential.md https://raw.githubusercontent.com/vuejs/docs/main/src/guide/best-practices/security.md https://raw.githubusercontent.com/vuejs/docs/main/src/guide/scaling-up/state-management.md https://raw.githubusercontent.com/vuejs/docs/main/src/guide/scaling-up/testing.md https://raw.githubusercontent.com/vuejs/pinia/v3/packages/docs/core-concepts/index.md https://raw.githubusercontent.com/vuejs/create-vue/main/template/config/typescript/package.json
+источники: https://vuejs.org/guide/quick-start.html https://vuejs.org/guide/typescript/composition-api.html https://vuejs.org/guide/typescript/overview.html https://vuejs.org/style-guide/rules-essential.html https://vuejs.org/guide/best-practices/security.html https://vuejs.org/guide/essentials/computed.html https://vuejs.org/guide/scaling-up/state-management.html https://vuejs.org/guide/scaling-up/testing.html https://vuejs.org/guide/scaling-up/tooling.html https://raw.githubusercontent.com/vuejs/pinia/v3/packages/docs/core-concepts/index.md https://raw.githubusercontent.com/vuejs/create-vue/main/template/config/typescript/package.json https://raw.githubusercontent.com/vitejs/vite/main/docs/guide/env-and-mode.md
 проверки: ! grep -rInE "v-for=[^>]*v-if=|v-if=[^>]*v-for=" --include=*.vue --exclude-dir=node_modules --exclude-dir=.git --exclude-dir=dist . || ! grep -rInE "<script( setup)?>" --include=*.vue --exclude-dir=node_modules --exclude-dir=.git . || npm run --if-present type-check || npm run --if-present test:unit -- --run
 ---
 # Основа: интерфейс на Vue 3
@@ -14,7 +14,7 @@ id: vue
 
 ## Коротко
 
-- Старт — `npm create vue@latest` (create-vue, Vite): TypeScript, Router, Pinia, Vitest, ESLint — да. Нужен SSR — Nuxt, иначе чистый Vite.
+- Старт — `npm create vue@latest` (create-vue, Vite): TypeScript, Router, Pinia, Vitest, ESLint — да. Нужен SSR — фреймворк (Nuxt), иначе чистый Vite.
 - Каждый компонент — SFC с `<script setup lang="ts">` и Composition API. Options API и `<script>` без `lang="ts"` — нет.
 - Входы и выходы типизированы: `defineProps<Props>()`, `defineEmits<{ change: [id: number] }>()`. Умолчания — деструктуризацией (`const { size = 'md' } = defineProps<Props>()`, Vue 3.5+).
 - Состояние: `ref`/`reactive`; производное — `computed` (без побочных эффектов), а не `watch` с присваиванием. Общее для многих компонентов — стор Pinia.
@@ -36,13 +36,13 @@ src/
 ```
 
 - Имена компонентов — из двух и более слов, PascalCase (`TodoItem`, не `Item`).
-- Компонент показывает, композабл (`useX`) считает и ходит в сеть. Сеть — не в шаблоне и не в `computed`.
+- Компонент показывает, композабл (`useX`) считает и ходит в сеть (не шаблон и не `computed`).
 - Данные вниз — пропсами, события вверх — `emit`. Пропсы не менять; двустороннее — `defineModel()`.
-- Стили — `<style scoped>` или утилиты; глобальные — один файл в `main.ts`.
-- Pinia: стор в стиле setup (`ref` — состояние, `computed` — геттеры, функции — действия). Vuex — только в старых проектах.
-- Тест: `mount(Comp, { props })` из `@vue/test-utils`, проверять видимое (текст, `emitted()`), не внутренности.
-- Типы — `vue-tsc` (скрипт `type-check`; `tsc` не видит `.vue`). В Nuxt — `npx nuxi typecheck`.
-- Nuxt: страницы в `pages/`, данные — `useFetch`/`useAsyncData`, секреты — `runtimeConfig` (не `public`). Компоненты — по этой записи.
+- Стили — `<style scoped>` или утилиты; глобальные — один файл.
+- Pinia: setup-стор (`ref` — состояние, `computed` — геттеры, функции — действия; вернуть всё состояние). Vuex — только в старых проектах.
+- Тест: `mount(Comp, { props })` (`@vue/test-utils`), проверять видимое (текст, `emitted()`), не внутренности.
+- Типы — `vue-tsc` (скрипт `type-check`; `tsc` не видит `.vue`, Vite типы не проверяет).
+- Nuxt — устройство по его документации, компоненты — по этой записи.
 
 ## Запрещено
 
@@ -63,6 +63,5 @@ src/
 
 ## Готово, когда
 
-- `npm run type-check` (vue-tsc) и `npx eslint .` — без ошибок;
-- `npx vitest run` зелёный, на каждый компонент с логикой есть тест через Vue Test Utils;
+- `npm run type-check` (vue-tsc), `npx eslint .`, `npx vitest run` — без ошибок; у компонента с логикой есть тест;
 - `npm run build` собирается, в консоли нет предупреждений Vue.
