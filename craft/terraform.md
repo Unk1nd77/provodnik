@@ -3,10 +3,10 @@ id: terraform
 вид: основа
 применяется: ext=.tf,.tfvars,.tofu; files=.terraform.lock.hcl
 покрывает:
-проверено: 2026-12-12
+проверено: 2026-12-13
 статус: черновик — в прогоне не проверено
-источники: https://github.com/hashicorp/web-unified-docs/blob/main/content/terraform/v1.17.x/docs/language/style.mdx https://github.com/hashicorp/web-unified-docs/blob/main/content/terraform/v1.17.x/docs/language/state/locking.mdx https://github.com/hashicorp/web-unified-docs/blob/main/content/terraform/v1.17.x/docs/cli/commands/validate.mdx https://github.com/hashicorp/web-unified-docs/blob/main/content/terraform/v1.17.x/docs/language/manage-sensitive-data/write-only.mdx https://github.com/opentofu/opentofu/blob/main/website/docs/intro/migration/index.mdx
-проверки: terraform fmt -check -recursive || test -n "$(find . -name .terraform.lock.hcl -not -path '*/.terraform/*')" || find . -name .terraform.lock.hcl -not -path '*/.terraform/*' -exec dirname {} \; | xargs -r -I{} sh -c 'terraform -chdir="{}" init -backend=false -input=false -lockfile=readonly >/dev/null && terraform -chdir="{}" validate -no-color >/dev/null' || ! git ls-files | grep -E '(^|/)(\.terraform/|[^/]*\.tfstate)'
+источники: https://developer.hashicorp.com/terraform/language/style https://developer.hashicorp.com/terraform/language/backend/s3 https://developer.hashicorp.com/terraform/cli/commands/validate https://developer.hashicorp.com/terraform/language/manage-sensitive-data/write-only https://developer.hashicorp.com/terraform/language/files/dependency-lock https://github.com/opentofu/opentofu/blob/main/website/docs/intro/migration/index.mdx
+проверки: terraform fmt -check -recursive || test -n "$(find . -name .terraform.lock.hcl -not -path '*/.terraform/*')" || ! git ls-files | grep -E '(^|/)(\.terraform/|[^/]*\.tfstate)'
 ---
 # Основа: инфраструктура на Terraform
 
@@ -59,7 +59,8 @@ infra/                 # корневой модуль (или envs/<среда>
 
 ## Готово, когда
 
-- проверки проходят (`validate` — в каждой папке с `.terraform.lock.hcl`);
+- проверки проходят;
+- в каждой папке с `.terraform.lock.hcl` чисты `terraform init -backend=false -input=false -lockfile=readonly && terraform validate` (нужна сеть: качает провайдеры);
 - бэкенд удалённый с блокировкой, версии ограничены;
 - у переменных `type`/`description`, секреты `sensitive` и не в репозитории;
 - `terraform plan` показывает ожидаемое, без лишних замен.

@@ -3,9 +3,9 @@ id: supabase
 вид: основа
 применяется: deps=npm:@supabase/supabase-js,npm:@supabase/ssr,pypi:supabase; code=[a-z0-9]+\.supabase\.co\b|from ['"]@supabase/supabase-js['"]|from ['"]@supabase/ssr['"]|\bfrom supabase import\b|\bauth\.uid\(\)
 покрывает: npm:@supabase/supabase-js, npm:@supabase/ssr, npm:supabase, pypi:supabase
-проверено: 2026-12-12
+проверено: 2026-12-13
 статус: черновик — в прогоне не проверено
-источники: https://github.com/supabase/supabase/blob/master/apps/docs/content/guides/database/postgres/row-level-security.mdx https://github.com/supabase/supabase/blob/master/apps/docs/content/guides/getting-started/api-keys.mdx https://github.com/supabase/supabase/blob/master/apps/docs/content/guides/auth/server-side/creating-a-client.mdx https://github.com/supabase/supabase/blob/master/apps/docs/content/guides/deployment/database-migrations.mdx https://github.com/supabase/supabase/blob/master/apps/docs/content/guides/storage/security/access-control.mdx
+источники: https://supabase.com/docs/guides/database/postgres/row-level-security https://supabase.com/docs/guides/getting-started/api-keys https://supabase.com/docs/guides/auth/server-side/creating-a-client https://supabase.com/docs/guides/deployment/database-migrations https://supabase.com/docs/guides/storage/security/access-control https://supabase.com/docs/guides/database/testing https://supabase.com/docs/guides/api/rest/generating-types
 проверки: ! grep -rInE '(NEXT_PUBLIC|VITE|EXPO_PUBLIC|NUXT_PUBLIC|PUBLIC|REACT_APP)_[A-Z0-9_]*(SERVICE_ROLE|SECRET_KEY)' --exclude-dir=node_modules --exclude-dir=.git --exclude-dir=.next --exclude-dir=dist . || ! git grep --untracked -nIE 'sb_secret_[A-Za-z0-9_-]{12}' || test "$(cat supabase/migrations/*.sql 2>/dev/null | grep -ciE 'create table( if not exists)? ("?public"?\.)?"?[a-z0-9_]+"?[[:space:]]*\(')" -le "$(cat supabase/migrations/*.sql 2>/dev/null | grep -ciE 'enable row level security')"
 ---
 # Основа: приложение на Supabase
@@ -15,7 +15,7 @@ Supabase — Postgres (см. `postgres`) с API поверх: доступ ре�
 ## Коротко
 
 - Каждая таблица в открытой схеме (`public`): `enable row level security`, только нужные гранты, политика на каждую операцию `to authenticated` с `(select auth.uid())`.
-- Publishable-ключ (раньше `anon`) — клиенту; secret (раньше `service_role`) обходит RLS — только на сервере, не в `NEXT_PUBLIC_*` и не в гите.
+- Publishable-ключ `sb_publishable_…` (раньше `anon`) — клиенту; secret `sb_secret_…` (раньше `service_role`, старые ключи уходят в начале 2027) обходит RLS — только на сервере, не в `NEXT_PUBLIC_*` и не в гите.
 - Схема — только миграциями CLI в `supabase/migrations/`: `supabase start`, `migration new` или `db diff -f`, проверка `db reset`, выкладка `db push --remote`. Удалённую базу руками не менять.
 - Типы — `supabase gen types typescript > database.types.ts`.
 - SSR — `@supabase/ssr`, не `auth-helpers`. На сервере пользователь — из `getClaims()`/`getUser()`, не `getSession()`.
@@ -31,7 +31,7 @@ supabase/
   seed.sql              # данные для локального стека
 ```
 
-- Клиенты: браузер — `createBrowserClient(url, publishableKey)`; сервер — `createServerClient` с `cookies.getAll/setAll`, новый на каждый запрос. Next.js: обновление сессии в `proxy.ts` (до Next 16 — `middleware.ts`), вернуть ответ из `setAll`.
+- Клиенты: браузер — `createBrowserClient(url, publishableKey)`; сервер — `createServerClient` с `cookies.getAll/setAll`, новый на каждый запрос. Next.js: обновление сессии в `proxy.ts` (до Next 16 — `middleware.ts`), вернуть ответ, собранный последним `setAll`, вместе с его заголовками `Cache-Control`/`Expires`/`Pragma`.
 - Админ-клиент с secret-ключом — отдельный серверный модуль, после своей проверки прав.
 - `using` проверяет старую строку, `with check` — новую; `update` — обе. Колонки политик — с индексами.
 - Права в JWT — только из `app_metadata`; `user_metadata` пользователь меняет сам.
