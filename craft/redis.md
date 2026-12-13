@@ -3,14 +3,12 @@ id: redis
 вид: основа
 применяется: deps=npm:redis,npm:ioredis,pypi:redis,cargo:redis; code=rediss?://[^\s"']+
 покрывает: npm:redis, npm:ioredis, pypi:redis, cargo:redis
-проверено: 2026-12-12
+проверено: 2026-12-13
 статус: черновик — в прогоне не проверено
-источники: https://raw.githubusercontent.com/redis/docs/main/content/commands/keys.md https://raw.githubusercontent.com/redis/docs/main/content/develop/using-commands/keyspace.md https://raw.githubusercontent.com/redis/docs/main/content/develop/clients/patterns/distributed-locks.md https://raw.githubusercontent.com/redis/docs/main/content/develop/reference/eviction/index.md https://raw.githubusercontent.com/redis/docs/main/content/operate/oss_and_stack/management/persistence.md
+источники: https://redis.io/docs/latest/commands/keys/ https://redis.io/docs/latest/commands/set/ https://redis.io/docs/latest/commands/delex/ https://redis.io/docs/latest/develop/clients/patterns/distributed-locks/ https://redis.io/docs/latest/develop/reference/eviction/ https://redis.io/docs/latest/operate/oss_and_stack/management/persistence/ https://redis.io/docs/latest/develop/using-commands/pipelining/ https://redis.io/docs/latest/develop/using-commands/transactions/ https://redis.io/docs/latest/commands/scan/
 проверки: ! grep -rnE '(^|[^[:alnum:]_.])(redis|rdb|client|r|cache|conn)\.keys\(' --include=*.py --include=*.js --include=*.ts --include=*.rs --exclude-dir=node_modules --exclude-dir=.venv --exclude-dir=.git . || ! grep -rnE 'rediss?://[^@/[:space:]]*:[^@[:space:]]+@' --include=*.py --include=*.js --include=*.ts --include=*.rs --exclude-dir=node_modules --exclude-dir=.venv --exclude-dir=.git . | grep -vE '@(localhost|127\.0\.0\.1|redis)[:/]' | grep -q .
 ---
 # Основа: Redis — кэш, очереди, счётчики
-
-Сверено с исходниками официальной документации (`redis/docs`); redis.io был недоступен.
 
 ## Коротко
 

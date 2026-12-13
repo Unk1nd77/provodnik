@@ -3,14 +3,12 @@ id: postgres
 вид: основа
 применяется: deps=npm:pg,npm:postgres,pypi:psycopg,pypi:psycopg2,pypi:psycopg2-binary,pypi:asyncpg,cargo:tokio-postgres,cargo:postgres; code=postgres(ql)?://[^\s"']+
 покрывает: npm:pg, npm:postgres, pypi:psycopg, pypi:psycopg-pool, pypi:psycopg2, pypi:psycopg2-binary, pypi:asyncpg, cargo:tokio-postgres, cargo:postgres
-проверено: 2026-12-12
+проверено: 2026-12-13
 статус: черновик — в прогоне не проверено
-источники: https://raw.githubusercontent.com/postgres/postgres/master/doc/src/sgml/datatype.sgml https://raw.githubusercontent.com/postgres/postgres/master/doc/src/sgml/ddl.sgml https://raw.githubusercontent.com/postgres/postgres/master/doc/src/sgml/perform.sgml https://raw.githubusercontent.com/postgres/postgres/master/doc/src/sgml/config.sgml
+источники: https://www.postgresql.org/docs/current/ddl-constraints.html https://www.postgresql.org/docs/current/datatype-numeric.html https://www.postgresql.org/docs/current/ddl-identity-columns.html https://www.postgresql.org/docs/current/using-explain.html https://www.postgresql.org/docs/current/sql-createindex.html https://www.postgresql.org/docs/current/runtime-config-client.html
 проверки: ! grep -rnE '(^|[^[:alnum:]_])(f"|`) *(SELECT|INSERT|UPDATE|DELETE) [^`"]*\{' --include=*.py --include=*.js --include=*.ts --exclude-dir=node_modules --exclude-dir=.venv --exclude-dir=.git . || ! grep -rnE 'postgres(ql)?://[^:/@[:space:]]+:[^@[:space:]]+@' --include=*.py --include=*.js --include=*.ts --include=*.rs --exclude-dir=node_modules --exclude-dir=.venv --exclude-dir=.git . | grep -vE '@(localhost|127\.0\.0\.1|postgres|db)[:/]' | grep -q . || find . -name node_modules -prune -o -type d \( -name "*migrations*" -o -name alembic -o -name drizzle \) -print | grep -q .
 ---
 # Основа: база данных PostgreSQL
-
-Сверено с исходниками официальной документации (`doc/src/sgml`); postgresql.org был недоступен.
 
 ## Коротко
 
