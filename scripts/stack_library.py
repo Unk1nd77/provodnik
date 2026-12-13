@@ -3,7 +3,8 @@
 
   stack_library.py build [--only имя,имя]   собрать etalon/tech/*.jsonl из etalon/tech/sources.json (нужна сеть);
                                             --only — скачать заново только эти источники, прочие взять из кэша;
-                                            --offline — всё из кэша, без сети (после правки разбора)
+                                            --offline — всё из кэша, без сети (после правки разбора);
+                                            пустой кэш — ошибка, а не поход в сеть
   stack_library.py find <слова> [--kind K] [--eco E] [--lang L] [--status S] [-n 20]
   stack_library.py show <id>                карточка целиком и её состояние
   stack_library.py stats                    сколько чего, сколько проверено
@@ -17,7 +18,7 @@
 go:github.com/gin-gonic/gin, eol:python (продукт endoflife.date), gh:owner/repo (есть только в awesome-списке).
 
 Карточка: id, name, kind, ecosystem, lang, description, domains (разделы awesome-списков и метки
-endoflife.date), latest {version, date}, support (циклы выпуска и конец поддержки по endoflife.date),
+endoflife.date), latest {version, date; у Go с мажором /vN ещё module — путь для import), support (циклы выпуска и конец поддержки по endoflife.date),
 license, repo, downloads {count, period}, sources (откуда взято), collected (дата сборки), checked.
 
 Проверка ленивая. Сборка — это то, что сказали реестры, а не проверка: карточка без отметки
@@ -52,6 +53,11 @@ CACHE = os.path.expanduser(os.environ.get("PROVODNIK_STACK_CACHE", "~/.cache/pro
 STALE_DAYS = 90
 AGENT = "provodnik-stack-library (+https://github.com/Unk1nd77/provodnik)"
 UNCHECKED, CHECKED, STALE = "не проверено", "проверено", "устарело"
+GO_MAJOR_GAP = 3  # сколько мажоров /vN подряд может не быть, прежде чем поиск последнего остановится
+
+
+class RegistryError(Exception):
+    """Реестр не ответил или ответил не тем: версию узнать нельзя."""
 
 # Вид технологии у endoflife.date → наш вид.
 EOL_KIND = {"lang": "language", "framework": "framework", "database": "database", "os": "os",
@@ -189,14 +195,23 @@ def hex_cards(packages):
     return out
 
 
+def crate_released(crate, version):
+    """Дата выпуска версии крейта: из released (сборка) или из versions (ответ crates.io о крейте).
+    updated_at не годится — его двигает любая правка крейта: выпуск старой ветки, отзыв версии."""
+    if crate.get("released"):
+        return day(crate["released"])
+    return next((day(v.get("created_at")) for v in crate.get("versions") or [] if v.get("num") == version), None)
+
+
 def crate_cards(crates):
+    """crates: записи списка crates.io; released — дата выпуска max_stable_version, если её узнали."""
     out = []
     for k in crates:
         version = k.get("max_stable_version") or k.get("default_version") or k.get("max_version")
         repo = k.get("repository")
         c = new_card("cargo:" + k["name"], k["name"], kind_of(k["name"] + " " + (k.get("description") or "")), "cargo",
                      "rust", k.get("description"), ["https://crates.io/crates/" + k["name"], repo],
-                     latest={"version": version, "date": day(k.get("updated_at"))} if version else None,
+                     latest={"version": version, "date": crate_released(k, version)} if version else None,
                      repo=repo, downloads={"count": k.get("recent_downloads"), "period": "90 дней"})
         out.append(c)
     return out
@@ -298,8 +313,19 @@ def go_module(url):
     return "%s/%s/%s" % (m.group(1), m.group(2), re.sub(r"\.git$", "", m.group(3)))
 
 
+def go_version(info):
+    """Ответ go_latest_info → latest карточки; module — путь для import, когда он не равен id."""
+    if not info or not info.get("Version"):
+        return None
+    latest = {"version": info["Version"], "date": day(info.get("Time"))}
+    if info.get("Module"):
+        latest["module"] = info["Module"]
+    return latest
+
+
 def go_cards(list_url, entries, latest):
-    """Записи awesome-go → карточки go:модуль; latest: {модуль: ответ proxy.golang.org/<модуль>/@latest}."""
+    """Записи awesome-go → карточки go:модуль; latest: {модуль: ответ go_latest_info — Version, Time и,
+    если последний мажор живёт по пути /vN, Module}."""
     out, seen = [], set()
     for section, name, url, description, _ in entries:
         module = go_module(url)
@@ -310,7 +336,7 @@ def go_cards(list_url, entries, latest):
         c = new_card("go:" + module, name, kind_of(name + " " + description + " " + section), "go", "go",
                      description, ["https://pkg.go.dev/" + module, url, list_url],
                      domains=[section], repo=url,
-                     latest={"version": info["Version"], "date": day(info.get("Time"))} if info.get("Version") else None)
+                     latest=go_version(info))
         out.append(c)
     return out
 
@@ -456,7 +482,12 @@ def mark(cards, id_, by, sources, note="", when=None):
     if not sources:
         raise ValueError("нужна хотя бы одна ссылка --source https://…, по которой проверено")
     when = when or today()
-    datetime.date.fromisoformat(when)
+    try:
+        datetime.date.fromisoformat(when)
+    except ValueError:
+        raise ValueError("дата --date не читается: %s, нужна ГГГГ-ММ-ДД" % when) from None
+    if when > today():
+        raise ValueError("дата --date из будущего: %s, сегодня %s" % (when, today()))
     hit = [c for c in cards if c["id"] == id_]
     if not hit:
         raise KeyError(id_)
@@ -576,6 +607,13 @@ def fetch_crates(source):
             break
         url = "https://crates.io/api/v1/crates" + data["meta"]["next_page"]
         time.sleep(1)  # crates.io просит не чаще запроса в секунду
+    for k in out:  # дата выпуска версии есть только в ответе о самом крейте: по запросу в секунду на крейт
+        version = k.get("max_stable_version") or k.get("default_version") or k.get("max_version")
+        try:
+            k["released"] = crate_released(get_json("https://crates.io/api/v1/crates/" + k["name"]), version)
+        except (OSError, ValueError):
+            k["released"] = None  # не узнали — у карточки не будет даты, а не чужая
+        time.sleep(1)
     return {"crates": out}
 
 
@@ -603,21 +641,63 @@ def fetch_pypi(source):
 
 
 def fetch_npm(source):
-    out = []
+    out, floor = [], source.get("min_weekly", 0)  # порог один — min_weekly в sources.json, им же режет npm_cards
     for query in source["queries"]:
         for start in range(0, source.get("depth", 250), 250):
             url = "https://registry.npmjs.org/-/v1/search?" + urllib.parse.urlencode(
                 {"text": query, "size": 250, "from": start})
             objects = get_json(url).get("objects") or []
-            out += [o for o in objects if ((o.get("downloads") or {}).get("weekly") or 0) >= 10000]
+            out += [o for o in objects if ((o.get("downloads") or {}).get("weekly") or 0) >= floor]
             time.sleep(0.3)
     return {"objects": out}
 
 
-def go_latest(module):
+def go_proxy(path, get):
+    """Ответ proxy.golang.org или None, если такого модуля нет (404, 410). Сбой сети — исключение."""
     try:
-        return module, get_json("https://proxy.golang.org/%s/@latest" % go_escape(module))
-    except (urllib.error.HTTPError, urllib.error.URLError, TimeoutError, ValueError):
+        return get("https://proxy.golang.org/" + path)
+    except urllib.error.HTTPError as error:
+        if error.code in (404, 410):
+            return None
+        raise
+
+
+def go_latest_info(module, get=None):
+    """Последняя версия модуля Go: {Version, Time} и Module, если она живёт по пути /vN.
+
+    <модуль>/@latest не видит мажоров от v2: у модуля, перешедшего на /vN, он отдаёт последний выпуск
+    до перехода (pgx → v3.6.2+incompatible при живом /v5, chi → v1.5.5 при живом /v5). Поэтому после
+    @latest идём по /vN/@latest вверх от старшего мажора из @v/list, пока GO_MAJOR_GAP подряд не окажутся
+    пустыми; берём старший мажор со стабильным выпуском. Нет такого — ответ @latest как есть. None —
+    proxy модуля не знает. Сбой сети — исключение: версию узнать нельзя, и писать её нельзя."""
+    get = get or http
+    base = go_escape(module)
+    raw = go_proxy(base + "/@latest", get)
+    info = json.loads(raw) if raw else None
+    listed = go_proxy(base + "/@v/list", get) or b""
+    majors = [int(m) for m in re.findall(r"^v(\d+)\.", listed.decode("utf-8", errors="replace"), re.M)]
+    if info and re.match(r"v(\d+)\.", info.get("Version") or ""):
+        majors.append(int(re.match(r"v(\d+)\.", info["Version"]).group(1)))
+    major, misses, best = max([2] + majors), 0, None
+    while misses < GO_MAJOR_GAP:
+        raw = go_proxy("%s/v%d/@latest" % (base, major), get)
+        if raw is None:
+            misses += 1
+        else:
+            misses, found = 0, json.loads(raw)
+            if re.match(r"v\d+\.\d+\.\d+$", found.get("Version") or ""):  # не пред- и не псевдоверсия
+                best = dict(found, Module="%s/v%d" % (module, major))
+        major += 1
+    if best:
+        return best
+    return info if info and info.get("Version") else None
+
+
+def go_latest(module):
+    """(модуль, версия или None) для сборки: сбой сети — версии нет, сборка идёт дальше."""
+    try:
+        return module, go_latest_info(module)
+    except (OSError, ValueError):
         return module, None
 
 
@@ -635,11 +715,18 @@ FETCH = {"endoflife": fetch_endoflife, "hex": fetch_hex, "crates": fetch_crates,
          "npm": fetch_npm, "awesome": fetch_awesome}
 
 
-def raw_of(source, refetch):
-    path = os.path.join(CACHE, "raw", source["name"] + ".json")
+def raw_path(source):
+    return os.path.join(CACHE, "raw", source["name"] + ".json")
+
+
+def raw_of(source, refetch, offline=False):
+    """Сырые данные источника: из кэша или из сети. offline — только кэш, сеть не трогается."""
+    path = raw_path(source)
     if not refetch and os.path.exists(path):
         with open(path, encoding="utf-8") as handle:
             return json.load(handle)
+    if offline:
+        raise SystemExit("--offline: в кэше нет источника %s (%s). Сначала сборка с сетью: build" % (source["name"], path))
     started = time.time()
     raw = FETCH[source["type"]](source)
     raw["fetched"] = today()
@@ -680,7 +767,12 @@ def build(only=None, offline=False):
     unknown = set(only or []) - names
     if unknown:
         raise SystemExit("нет таких источников: " + ", ".join(sorted(unknown)))
-    raws = {s["name"]: raw_of(s, not offline and (only is None or s["name"] in only)) for s in config["sources"]}
+    if offline:  # без сети: чего нет в кэше — называем сразу всё и выходим, не скачивая
+        missing = [s["name"] for s in config["sources"] if not os.path.exists(raw_path(s))]
+        if missing:
+            raise SystemExit("--offline: в кэше %s нет источников: %s. Сначала сборка с сетью: "
+                             "build или build --only %s" % (os.path.join(CACHE, "raw"), ", ".join(missing), ",".join(missing)))
+    raws = {s["name"]: raw_of(s, not offline and (only is None or s["name"] in only), offline) for s in config["sources"]}
     cards = cards_from(config, raws)
     lost = carry(cards, load(), today())
     save(cards)
@@ -690,38 +782,60 @@ def build(only=None, offline=False):
     return cards
 
 
-def refresh_card(c):
-    """Перечитать версию одной карточки из её реестра. Возвращает, что изменилось."""
+def registry_latest(c):
+    """latest карточки (и support у endoflife) прямо из её реестра. Сеть."""
     name, eco = c["name"], c["ecosystem"]
     if eco == "npm":
         p = get_json("https://registry.npmjs.org/%s" % urllib.parse.quote(name, safe="@"))
         version = (p.get("dist-tags") or {}).get("latest")
-        latest = {"version": version, "date": day((p.get("time") or {}).get(version))}
-    elif eco == "pypi":
+        return {"version": version, "date": day((p.get("time") or {}).get(version))}, None
+    if eco == "pypi":
         p = pypi_project(name)
-        latest = {"version": p["info"]["version"], "date": day(p["uploaded"])}
-    elif eco == "cargo":
-        k = get_json("https://crates.io/api/v1/crates/" + name)["crate"]
-        latest = {"version": k.get("max_stable_version") or k.get("max_version"), "date": day(k.get("updated_at"))}
-    elif eco == "hex":
+        if not p:
+            raise RegistryError("PyPI не знает проекта %s" % name)
+        return {"version": p["info"]["version"], "date": day(p["uploaded"])}, None
+    if eco == "cargo":
+        data = get_json("https://crates.io/api/v1/crates/" + name)
+        k = data["crate"]
+        version = k.get("max_stable_version") or k.get("max_version")
+        return {"version": version, "date": crate_released(data, version)}, None
+    if eco == "hex":
         p = get_json("https://hex.pm/api/packages/" + name)
         version = p.get("latest_stable_version") or p.get("latest_version")
-        latest = {"version": version, "date": next((day(r["inserted_at"]) for r in p.get("releases") or []
-                                                    if r.get("version") == version), None)}
-    elif eco == "go":
-        info = get_json("https://proxy.golang.org/%s/@latest" % go_escape(c["id"][3:]))
-        latest = {"version": info["Version"], "date": day(info.get("Time"))}
-    elif eco == "endoflife":
+        return {"version": version, "date": next((day(r.get("inserted_at")) for r in p.get("releases") or []
+                                                  if r.get("version") == version), None)}, None
+    if eco == "go":
+        return go_version(go_latest_info(c["id"][3:])), None
+    try:
         import yaml
-        text = http("https://raw.githubusercontent.com/endoflife-date/endoflife.date/master/products/%s.md"
-                    % c["id"][4:]).decode("utf-8")
-        head = plain(yaml.safe_load(re.match(r"---\s*\n(.*?)\n---", text, re.S).group(1)))
-        fresh = eol_cards({c["id"][4:]: head})[0]
-        latest, c["support"] = fresh["latest"], fresh["support"]
-    else:
+    except ImportError:
+        raise RegistryError("для endoflife.date нужен PyYAML: pip install pyyaml") from None
+    text = http("https://raw.githubusercontent.com/endoflife-date/endoflife.date/master/products/%s.md"
+                % c["id"][4:]).decode("utf-8")
+    head = re.match(r"---\s*\n(.*?)\n---", text, re.S)
+    if not head:
+        raise RegistryError("страница продукта без заголовка")
+    fresh = eol_cards({c["id"][4:]: plain(yaml.safe_load(head.group(1)) or {})})[0]
+    return fresh["latest"], fresh["support"]
+
+
+def refresh_card(c):
+    """Перечитать версию одной карточки из её реестра. Возвращает, что изменилось.
+    ValueError — у карточки нет реестра; RegistryError — реестр не ответил, карточка не тронута."""
+    if c["ecosystem"] not in ("npm", "pypi", "cargo", "hex", "go", "endoflife"):
         raise ValueError("у карточки %s нет реестра: проверяет только разведчик" % c["id"])
+    try:
+        latest, support = registry_latest(c)
+    except RegistryError:
+        raise
+    except Exception as error:  # сеть (URLError, 404, таймаут) и ответ не той формы (JSON, YAML, нет поля)
+        raise RegistryError("%s: %s" % (type(error).__name__, error)) from None
+    if not latest or not latest.get("version"):
+        raise RegistryError("в ответе нет версии")
     before = c.get("latest")
     c["latest"], c["collected"] = latest, today()
+    if support is not None:
+        c["support"] = support
     return before, latest
 
 
@@ -766,8 +880,11 @@ def main(argv):
     if command == "find":
         opts, words = options(rest, ("--kind", "--eco", "--lang", "--status", "-n"))
         one = {k: v[-1] for k, v in opts.items()}
+        if not re.fullmatch(r"[1-9]\d*", one.get("n", "20")):
+            print("-n ждёт число карточек больше нуля, а не «%s»: find <слова> -n 20" % one["n"])
+            return 2
         found, notes = search(cards, " ".join(words), one.get("kind"), one.get("eco"), one.get("lang"),
-                              one.get("status"), int(one.get("n", 20)))
+                              one.get("status"), int(one["n"]) if "n" in one else 20)
         for c in found:
             print(line(c))
         for note in notes:
@@ -787,6 +904,9 @@ def main(argv):
                 before, after = refresh_card(c)
             except ValueError as error:
                 print(error)
+                return 1
+            except RegistryError as error:
+                print("реестр не ответил, карточка %s не тронута: %s" % (c["id"], error))
                 return 1
             save(cards)
             print("%s: %s → %s; %s" % (c["id"], (before or {}).get("version"), after.get("version"), status(c)))
