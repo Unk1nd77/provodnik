@@ -8,10 +8,10 @@
   ],
   "does": "Оформляет решение коротким документом: контекст, выбор, альтернативы, последствия.",
   "hire_when": "Выбрана технология или устройство, которое дорого менять.",
-  "not_when": "Мелкое обратимое решение.",
+  "not_when": "Мелкое обратимое решение. Для ADR и документации эталон — documentation-and-adrs, для устройства системы — architecture-designer.",
   "needs": "Решение и альтернативы.",
   "returns": "Файлы в docs/adr/.",
-  "status": "проверен в прогоне 2",
+  "status": "запасной (был: проверен в прогоне 2)",
   "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
   "path": "shelf/skills/architecture-decision-records/SKILL.md",
   "catalog": "affaan-m/architecture-decision-records"

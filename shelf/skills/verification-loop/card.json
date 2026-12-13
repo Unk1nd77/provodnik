@@ -8,10 +8,10 @@
   ],
   "does": "Сборка, типы, линтер, тесты, поиск секретов — одним кругом.",
   "hire_when": "Перед коммитом кода и перед выкладкой.",
-  "not_when": "Бэкапы, серверы, документы — это не про них.",
+  "not_when": "Бэкапы, серверы, документы — это не про них. Эталон темы «проверка-руками» — verification-before-completion: короче и строже.",
   "needs": "Проект с командами сборки и тестов.",
   "returns": "Что прошло и что нет.",
-  "status": "кандидат",
+  "status": "запасной",
   "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
   "path": "shelf/skills/verification-loop/SKILL.md",
   "catalog": "affaan-m/verification-loop"

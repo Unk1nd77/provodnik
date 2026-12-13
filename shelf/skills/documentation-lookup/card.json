@@ -9,10 +9,10 @@
   ],
   "does": "Достаёт свежую документацию библиотек и сервисов.",
   "hire_when": "Нужен точный факт об API, версии, лимите.",
-  "not_when": "Факт уже есть в «Фактах» со свежей датой.",
+  "not_when": "Факт уже есть в «Фактах» со свежей датой. Эталон для сверки с документацией — source-driven-development: этот работает только через сторонний сервис Context7.",
   "needs": "Название библиотеки или сервиса и вопрос.",
   "returns": "Ответ со ссылкой на документацию.",
-  "status": "кандидат",
+  "status": "устарел",
   "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
   "path": "shelf/skills/documentation-lookup/SKILL.md",
   "catalog": "affaan-m/documentation-lookup"

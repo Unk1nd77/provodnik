@@ -1,0 +1,523 @@
+{
+  "note": "Эталонные скиллы и агенты по темам: этапы реестра и частые виды работы. etalon — скилл темы, also — парный ему, agent — эталонный агент, reserve — запасные (reserve_notes — чем запасной хуже эталона), rejected — что плохо у отвергнутых. shelf — где лежит на складе (null — не перенесён, только ссылка из каталога; agents/… — агент ядра). Статусы в каталоге ставит library.py mark.",
+  "checked": "2026-12-13",
+  "topics": {
+    "исследование": {
+      "etalon": "affaan-m/search-first",
+      "also": [],
+      "why": "Короткий понятный порядок «сначала поищи, потом строй»: репозиторий → пакеты → MCP/скиллы → GitHub/веб, затем решение «взять / расширить / написать своё» по таблице. Не требует платных сервисов, честно говорит, какие каналы поиска недоступны, и годится для любого стека.",
+      "agent": {
+        "id": "wshobson/search-specialist",
+        "why": "Короткий (59 строк) агент веб-поиска на встроенных WebSearch/WebFetch, без платных сервисов: варианты запросов, перекрёстная проверка, источники с цитатами, противоречия и пробелы. Уводит длинный поиск из основного контекста."
+      },
+      "reserve": [
+        "addyosmani/source-driven-development",
+        "affaan-m/deep-research"
+      ],
+      "reserve_notes": {
+        "affaan-m/deep-research": "хороший метод отчёта с источниками, но жёстко завязан на платные MCP firecrawl/exa (ключи в ~/.claude.json); можно взять только как образец формата отчёта"
+      },
+      "rejected": {
+        "alirezarezvani/research": "тяжёлый маршрутизатор (253 строки + scripts/references) на 7 узких скиллов-специалистов, которых нет; пишет журнал в ~/.research_sessions (вне проекта), для документа нужен Node docx",
+        "affaan-m/research-ops": "обёртка над ECC-скиллами exa-search/deep-research/market-research; без них сама по себе почти пустая",
+        "github/build-evidence-map": "узкий: карта доводов для одного спорного решения, нужен Node-валидатор и формат .doubt.json, упоминает внешний пакет doubt-ai",
+        "sickn33/brainstorming": "сырой сборник копий, не выбираем"
+      },
+      "shelf": {
+        "affaan-m/search-first": "shelf/skills/search-first/SKILL.md",
+        "wshobson/search-specialist": "shelf/agents/search-specialist/agent.md"
+      }
+    },
+    "требования": {
+      "etalon": "addyosmani/spec-driven-development",
+      "also": [],
+      "why": "Самый полный и общий способ записать требования до кода: допущения вслух, цель, критерии успеха, границы «всегда / спросить / никогда», «вне объёма», открытые вопросы, и жёсткая остановка до одобрения человеком. Один файл, без скриптов, подходит любому проекту.",
+      "agent": null,
+      "reserve": [
+        "addyosmani/interview-me",
+        "addyosmani/idea-refine",
+        "affaan-m/intent-driven-development"
+      ],
+      "reserve_notes": {
+        "affaan-m/intent-driven-development": "438 строк, уклон в приёмочные критерии под риск; хорош, но длинноват — в запас"
+      },
+      "rejected": {
+        "obra/brainstorming": "сильный, но 355 строк, жёстко сцеплен с superpowers (обязательный переход в writing-plans, сам коммитит дизайн в git); «визуальный компаньон» поднимает локальный сервер и по умолчанию грузит логотип с primeradiant.com с версией в адресе (по сути телеметрия, отключается переменными окружения)",
+        "alirezarezvani/spec-driven-workflow": "333 строки + скрипты-генераторы/валидаторы, тон «Iron Law, без исключений» — слишком тяжело для новичка",
+        "github/create-specification": "шаблон-промпт с ${input:…} под Copilot, без диалога с человеком и без ворот одобрения",
+        "sickn33/spec-driven-development": "сырой сборник копий, не выбираем"
+      },
+      "shelf": {
+        "addyosmani/spec-driven-development": "shelf/skills/spec-driven-development/SKILL.md"
+      }
+    },
+    "устройство": {
+      "etalon": "jeffallan/architecture-designer",
+      "also": [],
+      "why": "Короткий (125 строк) общий скилл про устройство системы целиком: требования (вкл. нефункциональные) → выбор шаблонов → схема Mermaid → решения в формате ADR → проверка с человеком; справки вынесены в references и грузятся по нужде. Явно запрещает переусложнение «на вырост».",
+      "agent": {
+        "id": "affaan-m/architect",
+        "why": "Общий архитектор только с чтением (Read, Grep, Glob): анализ текущего устройства, требования, предложение, разбор компромиссов, ADR, чек-лист и список антипаттернов. Безопасен: ничего не меняет в проекте."
+      },
+      "reserve": [
+        "affaan-m/architecture-decision-records",
+        "addyosmani/api-and-interface-design",
+        "addyosmani/documentation-and-adrs"
+      ],
+      "reserve_notes": {},
+      "rejected": {
+        "wshobson/architecture-decision-records": "только ADR, тяжелее аналога из ECC (166 строк + 2 справки шаблонов, включая RFC/deprecation) — ECC-версия короче и спрашивает согласия перед записью",
+        "wshobson/architecture-patterns": "про конкретные backend-шаблоны (Clean/Hexagonal/DDD), а не про проектирование системы под задачу",
+        "google/google-cloud-solution-architecture": "официальный, но привязан к Google Cloud",
+        "wshobson/comprehensive-review-architect-review": "перечень модных слов (Istio, Kafka, микросервисы), мало порядка действий; тянет к переусложнению",
+        "wshobson/architect": "агент привязан к своему конвейеру ship-mate (.claude/pipeline/*, state.json)",
+        "jeffallan/architect": "агент привязан к своим процедурам и маркеру ticket-guard, не самостоятелен"
+      },
+      "shelf": {
+        "jeffallan/architecture-designer": "shelf/skills/architecture-designer/SKILL.md",
+        "affaan-m/architect": "agents/architect.md"
+      }
+    },
+    "план": {
+      "etalon": "addyosmani/planning-and-task-breakdown",
+      "also": [],
+      "why": "Общий и самодостаточный: граф зависимостей, вертикальные срезы, размер задач (XS–XL), у каждой — критерии приёмки и проверка, контрольные точки, запрет перезаписывать чужой незаконченный план. Не завязан на TDD-шаги и цепочку конкретной библиотеки.",
+      "agent": null,
+      "reserve": [
+        "obra/writing-plans",
+        "affaan-m/planner"
+      ],
+      "reserve_notes": {
+        "obra/writing-plans": "очень сильный, но сцеплен с superpowers (обязательные subagent-driven-development/executing-plans, using-git-worktrees, путь docs/superpowers/plans) и навязывает TDD-шаги с коммитом на каждую задачу — в запас"
+      },
+      "rejected": {
+        "github/create-implementation-plan": "шаблон-промпт под Copilot, без проверки и одобрения человеком",
+        "github/breakdown-plan": "заточен под GitHub Issues/проектную автоматизацию",
+        "affaan-m/plan-orchestrate": "раскладывает готовый план по исполнителям ECC, а не составляет его",
+        "sickn33/planning-and-task-breakdown": "сырой сборник копий, не выбираем"
+      },
+      "shelf": {
+        "addyosmani/planning-and-task-breakdown": "shelf/skills/planning-and-task-breakdown/SKILL.md"
+      }
+    },
+    "код": {
+      "etalon": "addyosmani/incremental-implementation",
+      "also": [
+        "addyosmani/source-driven-development"
+      ],
+      "why": "Тема распадается на две части, обе закрывает addyosmani. incremental-implementation задаёт дисциплину тонких вертикальных срезов (сделал, проверил, закоммитил, дальше), simplicity first и scope discipline, годится для любого стека. Для «источников истины» в пару берётся addyosmani/source-driven-development (он в checks и card): прежде чем писать код под фреймворк, свериться с официальной документацией нужной версии и указать источник.",
+      "agent": null,
+      "reserve": [
+        "github/tiny-stepping"
+      ],
+      "reserve_notes": {},
+      "rejected": {
+        "sickn33/incremental-implementation": "сырая копия addyosmani из сборника sickn33",
+        "sickn33/source-driven-development": "сырая копия addyosmani",
+        "affaan-m/documentation-lookup": "привязан к стороннему сервису Context7 MCP, вне его бесполезен",
+        "affaan-m/docs-lookup": "агент на том же Context7 MCP",
+        "google/retrieving-developer-knowledge": "только документация Google (смотрел только описание в каталоге)"
+      },
+      "shelf": {
+        "addyosmani/incremental-implementation": "shelf/skills/incremental-implementation/SKILL.md",
+        "addyosmani/source-driven-development": "shelf/skills/source-driven-development/SKILL.md"
+      }
+    },
+    "вид": {
+      "etalon": "anthropics/frontend-design",
+      "also": [],
+      "why": "Официальный, короткий (71 строка), только SKILL.md, без сети и скриптов. Даёт процесс «план токенов → сверка с брифом → сборка → самокритика», список типовых примет «AI-дизайна» и планку качества (адаптивность, видимый фокус, reduced motion, контраст), плюс раздел про тексты в интерфейсе. Годится для любого стека.",
+      "agent": {
+        "id": "addyosmani/accessibility-auditor",
+        "why": "Отдельный аудитор доступности: каждая находка привязана к WCAG 2.2 SC, отделяет нарушения от рекомендаций, не выдаёт проверку скринридером за выполненную без реального теста; без сети, 135 строк, MIT."
+      },
+      "reserve": [
+        "vercel-labs/web-design-guidelines",
+        "addyosmani/accessibility-engineering",
+        "affaan-m/accessibility"
+      ],
+      "reserve_notes": {},
+      "rejected": {
+        "affaan-m/frontend-design-direction": "ECC-специфичный «спасённый» PR, сам отсылает к anthropics/frontend-design как к канону; 172 строки + node-скрипт проверки «evidence contract»",
+        "affaan-m/design-system": "тонкий (83 строки), опирается на browser MCP и «изучение 3 сайтов конкурентов», описывает несуществующие /design-system команды",
+        "wshobson/accessibility-compliance": "SKILL.md 51 строка, но 2100+ строк справочников; дублирует WCAG, без рабочего процесса аудита",
+        "sickn33/frontend-design": "сырой сборник копий, не выбираем",
+        "github/accessibility-expert": "299 строк, рассчитан на Copilot, длинный и общий; addyosmani/accessibility-auditor компактнее и строже (привязка к SC, тег manual)"
+      },
+      "shelf": {
+        "anthropics/frontend-design": "shelf/skills/frontend-design/SKILL.md",
+        "addyosmani/accessibility-auditor": "shelf/agents/accessibility-auditor/agent.md"
+      }
+    },
+    "проверка-руками": {
+      "etalon": "obra/verification-before-completion",
+      "also": [
+        "anthropics/webapp-testing"
+      ],
+      "why": "Самая короткая (120 строк) и универсальная проверка перед «готово»: никаких заявлений об успехе без свежего вывода команды, которая их доказывает. Шлюз IDENTIFY, RUN, READ, VERIFY. Для браузерной части в пару берётся официальный anthropics/webapp-testing (он в checks и card): локальная проверка веб-приложения через Playwright, Apache-2.0.",
+      "agent": null,
+      "reserve": [
+        "affaan-m/verification-loop",
+        "addyosmani/browser-testing-with-devtools"
+      ],
+      "reserve_notes": {},
+      "rejected": {
+        "affaan-m/browser-qa": "проверка после выкладки на staging через claude-in-chrome или browserbase, Core Web Vitals, визуальная регрессия — тяжело и привязано к конкретным MCP",
+        "github/webapp-testing": "ставит пакет глобально (npm i -g @playwright/cli) и докладывает чужой скилл в .agents/skills, нужна сеть",
+        "sickn33/verification-before-completion": "сырая копия obra",
+        "affaan-m/django-verification": "стековые варианты verification-loop (Django, Laravel, Spring, Quarkus)",
+        "sickn33/webapp-testing": "сырая копия anthropics"
+      },
+      "shelf": {
+        "obra/verification-before-completion": "shelf/skills/verification-before-completion/SKILL.md",
+        "anthropics/webapp-testing": "shelf/skills/webapp-testing/SKILL.md"
+      }
+    },
+    "ревью": {
+      "etalon": "addyosmani/code-review-and-quality",
+      "also": [],
+      "why": "Полноценный процесс ревью по пяти осям (корректность, читаемость, архитектура, безопасность, производительность). Метки серьёзности, правило «сначала тесты» с мутационной проверкой, отсев ложных находок («ноль находок — тоже результат»), запрет на угодливость. Подходит любому стеку, а агент code-reviewer из той же библиотеки использует те же метки.",
+      "agent": {
+        "id": "addyosmani/code-reviewer",
+        "why": "Короткий (102 строки) агент staff-инженера с теми же пятью осями и метками Critical/Required/Optional/Nit, что и скилл-эталон. Не делегирует другим агентам и возвращает вердикт APPROVE или REQUEST CHANGES с file:line. Запасной — affaan-m/code-reviewer с хорошим фильтром уверенности, но он втрое длиннее и требует «MUST BE USED for all code changes»."
+      },
+      "reserve": [
+        "obra/requesting-code-review",
+        "obra/receiving-code-review",
+        "affaan-m/code-reviewer"
+      ],
+      "reserve_notes": {},
+      "rejected": {
+        "wshobson/code-refactoring-code-reviewer": "агент-«эксперт» со списком модных слов и платных инструментов (Bito, Codiga, SonarQube, Snyk), без процесса",
+        "alirezarezvani/code-reviewer": "тяжёлый: языковые пакеты правил, скрипты скоринга, assets",
+        "github/gilfoyle-code-review-mode": "агент-персонаж с сарказмом, не эталон",
+        "google/gerrit-code-review": "только Gerrit через REST API",
+        "sickn33/requesting-code-review": "сырая копия obra"
+      },
+      "shelf": {
+        "addyosmani/code-review-and-quality": "shelf/skills/code-review-and-quality/SKILL.md",
+        "addyosmani/code-reviewer": "shelf/agents/quality-reviewer/agent.md"
+      }
+    },
+    "безопасность": {
+      "etalon": "addyosmani/security-and-hardening",
+      "also": [],
+      "why": "Общий, стеконезависимый по сути скилл: сначала модель угроз (границы доверия + STRIDE), затем правила «всегда / спросить / никогда», контроль по OWASP 2025, SSRF, цепочка поставок, приватность и LLM-риски. Длинные примеры вынесены в references и читаются по нужде; проверенная библиотека, MIT.",
+      "agent": {
+        "id": "addyosmani/security-auditor",
+        "why": "Короткий (112 строк) аудитор с понятными разделами проверки, шкалой серьёзности и шаблоном отчёта; требует PoC для Critical/High, запрещает «чинить» отключением защиты, учитывает LLM Top 10. Парный к эталонному скиллу из той же библиотеки."
+      },
+      "reserve": [
+        "trailofbits/differential-review",
+        "github/security-review",
+        "trailofbits/sharp-edges",
+        "affaan-m/security-review"
+      ],
+      "reserve_notes": {},
+      "rejected": {
+        "jeffallan/security-reviewer": "короче, но слабее по содержанию (нет модели угроз, цепочки поставок, LLM-рисков)",
+        "trailofbits/insecure-defaults": "в каталоге только ссылка (kind=link), файла нет — эталоном быть не может",
+        "sickn33/security-and-hardening": "копия addyosmani из сырого сборника sickn33, не выбираем"
+      },
+      "shelf": {
+        "addyosmani/security-and-hardening": "shelf/skills/security-and-hardening/SKILL.md",
+        "addyosmani/security-auditor": "shelf/agents/security-auditor/agent.md"
+      }
+    },
+    "выкладка": {
+      "etalon": "addyosmani/shipping-and-launch",
+      "also": [
+        "addyosmani/observability-and-instrumentation"
+      ],
+      "why": "Покрывает весь запуск без привязки к облаку: чек-лист перед выкладкой, флаги функций, поэтапный раскат с числовыми порогами «дальше / стоп / откат», бюджет ошибок, план отката и проверку в первый час. Для наблюдаемости — парный addyosmani/observability-and-instrumentation из той же библиотеки.",
+      "agent": null,
+      "reserve": [
+        "affaan-m/deployment-patterns",
+        "wshobson/deployment-pipeline-design"
+      ],
+      "reserve_notes": {},
+      "rejected": {
+        "wshobson/cicd-automation-deployment-engineer": "агент-«энциклопедия» (GitOps, ArgoCD, Jenkins, Spinnaker…), перечень технологий вместо процесса, model: haiku",
+        "github/azure-deployment-preflight": "привязан к Azure/Bicep",
+        "vercel-labs/deploy-to-vercel": "официальный, но под один хостинг",
+        "sickn33/shipping-and-launch": "копия addyosmani из сырого сборника"
+      },
+      "shelf": {
+        "addyosmani/shipping-and-launch": "shelf/skills/shipping-and-launch/SKILL.md",
+        "addyosmani/observability-and-instrumentation": "shelf/skills/observability-and-instrumentation/SKILL.md"
+      }
+    },
+    "продвижение": {
+      "etalon": "affaan-m/seo",
+      "also": [],
+      "why": "Короткий (155 строк) честный SEO-скилл без скриптов и сервисов: сначала технические блокеры (индексация, canonical, robots, скорость), потом страница (title, description, заголовки), разметка schema.org, карта ключевых слов и внутренние ссылки; запрещает «манипуляции» и советы без привязки к конкретной странице. Годится для любого сайта.",
+      "agent": {
+        "id": "affaan-m/seo-specialist",
+        "why": "Парный к эталону агент-аудитор (71 строка): читает файлы сайта, при нужде WebSearch/WebFetch, выдаёт находки по важности в формате «где / что не так / как исправить». Не пишет в проект."
+      },
+      "reserve": [
+        "affaan-m/marketing-campaign",
+        "alirezarezvani/content-strategy",
+        "alirezarezvani/seo-audit"
+      ],
+      "reserve_notes": {
+        "alirezarezvani/seo-audit": "хорош, но тяжелее (172 строки + 4 справки + 2 скрипта); seo_checker.py по флагу --url сам скачивает страницу (urllib), ожидает .claude/product-marketing-context.md из своей экосистемы"
+      },
+      "rejected": {
+        "alirezarezvani/content-production": "очень тяжёлый (276 строк + 4 скрипта ~1400 строк + справки)",
+        "wshobson/content-marketer": "набор модных слов и платных AI-инструментов (Jasper, ContentBot), мало порядка действий",
+        "wshobson/seo-content-auditor": "узкий: оценивает только присланный текст; семейство из 10 мелких seo-агентов wshobson дробит тему",
+        "affaan-m/content-engine": "про соцсети (X, LinkedIn, TikTok), а не про продвижение проекта в целом",
+        "sickn33/boring-marketing-seo-content": "сырой сборник копий, не выбираем"
+      },
+      "shelf": {
+        "affaan-m/seo": "shelf/skills/seo/SKILL.md",
+        "affaan-m/seo-specialist": "shelf/agents/seo-specialist/agent.md"
+      }
+    },
+    "тесты": {
+      "etalon": "addyosmani/test-driven-development",
+      "also": [],
+      "why": "Покрывает обе половины темы: цикл red-green-refactor и Prove-It для багов, плюс тестовую стратегию (пирамида, размеры тестов, реальные реализации вместо моков, DAMP). Перед первым тестом требует найти собственные команды тестов в репозитории и не подставлять npm test по умолчанию, так что годится для любого стека.",
+      "agent": {
+        "id": "addyosmani/test-engineer",
+        "why": "Короткий (95 строк) агент-тест-инженер из той же библиотеки и с теми же принципами: проектирует набор тестов, ищет пробелы в покрытии, пишет Prove-It-тест на баг. Возвращает приоритизированный список рекомендуемых тестов."
+      },
+      "reserve": [
+        "obra/test-driven-development"
+      ],
+      "reserve_notes": {},
+      "rejected": {
+        "affaan-m/tdd-workflow": "594 строки; жёсткие 80% покрытия, обязательные checkpoint-коммиты, моки под Supabase/Redis/OpenAI — уклон в JS-стек",
+        "affaan-m/tdd-guide": "агент с обязательными 80% покрытия и правом записи; по смыслу дублирует скилл",
+        "sickn33/test-driven-development": "сырой сборник",
+        "wshobson/tdd-workflows-tdd-orchestrator": "раздутый агент-оркестратор нескольких агентов (смотрел только описание)",
+        "github/tdd-red-phase---write-failing-tests-first": "агенты фаз TDD привязаны к контексту GitHub issue"
+      },
+      "shelf": {
+        "addyosmani/test-driven-development": "shelf/skills/test-driven-development/SKILL.md",
+        "addyosmani/test-engineer": "shelf/agents/test-engineer/agent.md"
+      }
+    },
+    "отладка": {
+      "etalon": "obra/systematic-debugging",
+      "also": [],
+      "why": "Канонический скилл: железное правило «без исследования первопричины никаких исправлений», четыре фазы (первопричина, паттерн, гипотеза, исправление) и стоп-правило «после трёх неудачных исправлений пересмотреть архитектуру». Не зависит от стека, SKILL.md всего 283 строки, справочные файлы подключаются по нужде.",
+      "agent": null,
+      "reserve": [
+        "addyosmani/debugging-and-error-recovery",
+        "wshobson/debugging-strategies"
+      ],
+      "reserve_notes": {},
+      "rejected": {
+        "wshobson/debugging-toolkit-debugger": "агент на 33 строки, общие слова, сразу «implement minimal fix»",
+        "affaan-m/agent-introspection-debugging": "про отладку сбоев самого агента, другая тема",
+        "github/java-debugging": "только Java",
+        "wshobson/parallel-debugging": "отладка конкурирующими гипотезами несколькими агентами, тяжело для общего случая (смотрел только описание)",
+        "sickn33/systematic-debugging": "сырая копия obra"
+      },
+      "shelf": {
+        "obra/systematic-debugging": "shelf/skills/systematic-debugging/SKILL.md"
+      }
+    },
+    "рефакторинг": {
+      "etalon": "addyosmani/code-simplification",
+      "also": [],
+      "why": "Один файл без зависимостей, процессный и общий для любого стека. Сохранять поведение в точности, Chesterton's Fence, по одному упрощению с прогоном тестов, рефакторинг не смешивать с фичами, предупреждение против переупрощения. Скилл — переложение официального плагина Anthropic code-simplifier.",
+      "agent": null,
+      "reserve": [
+        "github/refactor"
+      ],
+      "reserve_notes": {},
+      "rejected": {
+        "affaan-m/refactor-cleaner": "агент только для JS; запускает npx knip/depcheck/ts-prune, то есть качает и исполняет пакеты из сети",
+        "wshobson/code-refactoring-legacy-modernizer": "миграция легаси и смена фреймворков, другая задача",
+        "github/java-refactoring-extract-method": "только Java и один приём",
+        "github/refactor-method-complexity-reduce": "промпт-шаблон с ${input:...}, не самостоятельный скилл",
+        "sickn33/code-refactoring-refactor-clean": "сырой сборник"
+      },
+      "shelf": {
+        "addyosmani/code-simplification": "shelf/skills/code-simplification/SKILL.md"
+      }
+    },
+    "API": {
+      "etalon": "addyosmani/api-and-interface-design",
+      "also": [],
+      "why": "Про проектирование любых интерфейсов, не только REST: закон Хайрама, контракт прежде реализации, единая модель ошибок, проверка на границах, только добавляющие изменения, именование, пагинация, плюс редкий и ценный раздел о правильной реализации Idempotency-Key. Один файл, MIT.",
+      "agent": null,
+      "reserve": [
+        "affaan-m/api-design",
+        "wshobson/api-design-principles",
+        "jeffallan/api-designer",
+        "alirezarezvani/api-design-reviewer"
+      ],
+      "reserve_notes": {},
+      "rejected": {
+        "sickn33/api-and-interface-design": "копия addyosmani из сырого сборника",
+        "testmu-ai/api-skill": "только ссылка (kind=link), файла нет",
+        "sickn33/api-designer": "сырой сборник sickn33"
+      },
+      "shelf": {
+        "addyosmani/api-and-interface-design": "shelf/skills/api-and-interface-design/SKILL.md"
+      }
+    },
+    "базы": {
+      "etalon": "alirezarezvani/database-designer",
+      "also": [],
+      "why": "Единственный кандидат, который одним скиллом покрывает всю тему — схему и нормализацию, выбор СУБД (SQL/NoSQL), индексы, запросы (JOIN/CTE/оконные функции, EXPLAIN, N+1) и миграции expand-contract с откатом — не завязан на один ORM или Supabase. Минус: тяжёлая папка со скриптами, их можно не переносить (см. checks).",
+      "agent": null,
+      "reserve": [
+        "affaan-m/database-migrations",
+        "affaan-m/postgres-patterns",
+        "wshobson/sql-optimization-patterns",
+        "alirezarezvani/database-schema-designer"
+      ],
+      "reserve_notes": {},
+      "rejected": {
+        "affaan-m/database-reviewer": "агент жёстко под PostgreSQL+Supabase (RLS с auth.uid()), поэтому не взят общим агентом",
+        "google/cloud-databases-onboarding": "официальный, но под Google Cloud",
+        "sickn33/database-design": "сырой сборник sickn33"
+      },
+      "shelf": {
+        "alirezarezvani/database-designer": "shelf/skills/database-designer/SKILL.md"
+      }
+    },
+    "фронтенд": {
+      "etalon": "addyosmani/frontend-ui-engineering",
+      "also": [],
+      "why": "Не привязан к фреймворку: архитектура компонентов, состояние, следование дизайн-системе, доступность, адаптивность, состояния загрузки/пустоты/ошибки и чек-лист проверки. Прямо запрещает ставить инструменты ради проверки. MIT, без сети. React-специфику и производительность закрывают запасные vercel-react-best-practices и cloudflare/web-perf.",
+      "agent": {
+        "id": "addyosmani/web-performance-auditor",
+        "why": "Аудитор производительности веба с двумя режимами: быстрый — по исходникам, все находки помечены как «потенциальное влияние», без выдуманных цифр; глубокий — по отчётам Lighthouse/PSI/CrUX/трассам DevTools. MIT."
+      },
+      "reserve": [
+        "vercel-labs/vercel-react-best-practices",
+        "vercel-labs/vercel-composition-patterns",
+        "cloudflare/web-perf"
+      ],
+      "reserve_notes": {},
+      "rejected": {
+        "affaan-m/react-performance": "переработка vercel-react-best-practices — лучше брать оригинал",
+        "affaan-m/frontend-patterns": "сборник React/Next паттернов без процесса и проверки, привязан к стеку",
+        "wshobson/application-performance-frontend-developer": "агент-персона со списком технологий; та же копия ещё в 3 плагинах wshobson (frontend-mobile-development, frontend-mobile-security, multi-platform-apps)",
+        "vercel-labs/vercel-optimize": "привязан к платформе Vercel (стоимость и производительность развёрнутых проектов)",
+        "github/premium-frontend-ui": "про «иммерсивные» эффекты и анимации, не про обычный продуктовый интерфейс"
+      },
+      "shelf": {
+        "addyosmani/frontend-ui-engineering": "shelf/skills/frontend-ui-engineering/SKILL.md",
+        "addyosmani/web-performance-auditor": "shelf/agents/web-performance-auditor/agent.md"
+      }
+    },
+    "мобильное": {
+      "etalon": "vercel-labs/vercel-react-native-skills",
+      "also": [],
+      "why": "Тема стековая; самый массовый кроссплатформенный стек — React Native/Expo, и здесь официальный (Vercel) MIT-набор из 38 правил с приоритетами, где SKILL.md (121 строка) — индекс, а правила читаются по требованию. Без сети. Для выпуска в сторы на любом стеке — запасной alirezarezvani/mobile-release с агентом.",
+      "agent": null,
+      "reserve": [
+        "alirezarezvani/mobile-release",
+        "affaan-m/swiftui-patterns",
+        "jeffallan/kotlin-specialist",
+        "jeffallan/flutter-expert"
+      ],
+      "reserve_notes": {},
+      "rejected": {
+        "wshobson/multi-platform-apps-mobile-developer": "агент-персона из перечня технологий (Xamarin, MAUI, Ionic…) без процесса и проверок; копия также в frontend-mobile-development",
+        "jeffallan/react-native-expert": "беднее правил Vercel, база RN 0.73/Expo 50 устаревает; Error Recovery советует `npx expo install` — нормально, но слабее эталона",
+        "google/google-mobile-ads-get-started": "про рекламный SDK Google, не общая мобильная разработка",
+        "affaan-m/liquid-glass-design": "узко про стиль iOS 26",
+        "alirezarezvani/cs-mobile-release": "агентом не взят: без своего скилла mobile-release и его трёх скриптов не работает; взять вместе с ним — решение владельца"
+      },
+      "shelf": {
+        "vercel-labs/vercel-react-native-skills": "shelf/skills/vercel-react-native-skills/SKILL.md"
+      }
+    },
+    "LLM-агенты": {
+      "etalon": "anthropics/claude-api",
+      "also": [
+        "github/agentic-eval"
+      ],
+      "why": "Официальный и самый полный по теме: выбор поверхности (вызов/воркфлоу/агент), tool use, MCP, кэширование, миграции моделей, аудит промптов и харнесса, сборка эвалов и hill-climb. Но он огромный и быстро устаревает (id моделей), и уже встроен в Claude Code как скилл claude-api — поэтому эталон «по ссылке», не переносить.",
+      "agent": null,
+      "reserve": [
+        "anthropics/mcp-builder",
+        "anthropics/skill-creator",
+        "addyosmani/context-engineering"
+      ],
+      "reserve_notes": {},
+      "rejected": {
+        "obra/writing-skills": "узко про написание скиллов, обязательно требует superpowers:test-driven-development, ссылается на файлы других скиллов superpowers",
+        "wshobson/prompt-engineering-patterns": "общий справочник техник промптинга без проверки результата; claude-api prompt-audit и agentic-eval полезнее",
+        "cloudflare/agents-sdk": "привязан к Cloudflare Agents SDK",
+        "google/agent-platform-eval-flywheel": "привязан к Google Cloud",
+        "alirezarezvani/cs-agent-launcher-orchestrator": "узко про Claude Managed Agents и свой процесс ./my-agent/goal.json",
+        "github/java-mcp-server-generator": "под один язык; mcp-builder покрывает TS и Python и содержит лучшие практики дизайна инструментов"
+      },
+      "shelf": {
+        "anthropics/claude-api": null,
+        "github/agentic-eval": "shelf/skills/agentic-eval/SKILL.md"
+      }
+    },
+    "документация": {
+      "etalon": "addyosmani/documentation-and-adrs",
+      "also": [],
+      "why": "Один файл (324 строки), MIT, без сети. Покрывает ADR (с правилом «сначала следуй принятой в репо схеме»), комментарии «почему», API-доки, README, changelog, доки для агентов, вычитку прозы без потери оговорок и проверку устаревания доки по git-истории.",
+      "agent": null,
+      "reserve": [
+        "github/docs-sync-audit",
+        "affaan-m/architecture-decision-records",
+        "jeffallan/code-documenter"
+      ],
+      "reserve_notes": {},
+      "rejected": {
+        "anthropics/doc-coauthoring": "в папке нет LICENSE (в отличие от других скиллов anthropics) — переносить нельзя, только ссылка; к тому же это процесс соавторства длинных документов (PRD, RFC), а не документация к коду",
+        "vercel-labs/writing-guidelines": "при каждом запуске скачивает правила с raw.githubusercontent.com/.../main без закрепления версии — удалённая подмена инструкций; сам по себе пустой (39 строк)",
+        "affaan-m/doc-updater": "агент под TS-проекты ECC: `npx tsx scripts/codemaps/generate.ts` (скрипта нет в чужом проекте), `npx madge`, `npx jsdoc2md`; генерирует docs/CODEMAPS",
+        "jeffallan/doc-writer": "агент встроен в процесс Jeffallan (procedure, ticket-guard, guard docs-check), вне его не работает",
+        "github/gem-documentation-writer": "часть конвейера gem-*, вывод — только JSON статуса, без самостоятельной ценности"
+      },
+      "shelf": {
+        "addyosmani/documentation-and-adrs": "shelf/skills/documentation-and-adrs/SKILL.md"
+      }
+    },
+    "git": {
+      "etalon": "addyosmani/git-workflow-and-versioning",
+      "also": [],
+      "why": "Самый общий: атомарные коммиты с сообщениями «почему», короткие ветки (trunk-based), worktree для параллельных агентов, гигиена перед коммитом (поиск секретов в staged), сводка изменений, плюс версии/теги/changelog. Без скриптов, MIT.",
+      "agent": null,
+      "reserve": [
+        "obra/finishing-a-development-branch",
+        "obra/using-git-worktrees",
+        "wshobson/git-advanced-workflows"
+      ],
+      "reserve_notes": {},
+      "rejected": {
+        "affaan-m/git-workflow": "716 строк — слишком длинный для общей темы",
+        "sickn33/git-pr-workflows-git-workflow": "сырой сборник sickn33"
+      },
+      "shelf": {
+        "addyosmani/git-workflow-and-versioning": "shelf/skills/git-workflow-and-versioning/SKILL.md"
+      }
+    },
+    "CI": {
+      "etalon": "addyosmani/ci-cd-and-automation",
+      "also": [],
+      "why": "Даёт принцип (ворота качества: lint → типы → тесты → сборка → аудит, ни одно не пропускать), рабочий пример GitHub Actions, петлю «упавший CI → агенту», защиту веток, работу с секретами и ускорение конвейера. Проверенная библиотека, без скриптов.",
+      "agent": null,
+      "reserve": [
+        "wshobson/github-actions-templates",
+        "github/github-actions-hardening",
+        "trailofbits/agentic-actions-auditor"
+      ],
+      "reserve_notes": {},
+      "rejected": {
+        "github/github-actions-ci-cd-best-practices": "инструкция (kind=instruction) на 607 строк, справочник, а не скилл",
+        "wshobson/cicd-automation-deployment-engineer": "агент-перечень технологий, без процесса",
+        "google/google-cicd-pipeline-design": "официальный, но под Google Cloud",
+        "sickn33/ci-cd-and-automation": "копия addyosmani из сырого сборника"
+      },
+      "shelf": {
+        "addyosmani/ci-cd-and-automation": "shelf/skills/ci-cd-and-automation/SKILL.md"
+      }
+    }
+  }
+}

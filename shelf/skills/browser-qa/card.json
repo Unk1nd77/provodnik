@@ -8,10 +8,10 @@
   ],
   "does": "Порядок прохода сайта в браузере: сценарии, ширины, ошибки.",
   "hire_when": "Перед итогом у сайта или веб-приложения (закон 5).",
-  "not_when": "Нет интерфейса.",
+  "not_when": "Нет интерфейса. Эталон темы «проверка-руками» — verification-before-completion, браузер локально — webapp-testing; этот привязан к claude-in-chrome/browserbase и проверке на staging.",
   "needs": "Адрес и главный сценарий.",
   "returns": "Что пройдено, что сломано.",
-  "status": "кандидат",
+  "status": "устарел",
   "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
   "path": "shelf/skills/browser-qa/SKILL.md",
   "catalog": "affaan-m/browser-qa"
