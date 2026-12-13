@@ -166,6 +166,35 @@ class NightTest(unittest.TestCase):
         self.assertEqual(self.branch_file(log, night.QUEUE), QUEUE)
         self.assertIn("Почини CI", self.branch_file(log, "docs/runs/night/2026-12-14-issue-7.md"))
 
+    def test_next_night_takes_the_next_task_before_the_branch_is_merged(self):
+        """Галочка живёт на ветке ночи, main её не видит: вторая ночь подряд не берёт ту же задачу."""
+        self.windows, self.verdicts = [20, 22], [True, True]
+        first = night.night(today="2026-12-14")
+        second = night.night(today="2026-12-15")
+        self.assertEqual(first["task"], "первая задача с продолжением")
+        self.assertEqual(second["task"], "вторая задача")
+
+    def test_pushed_night_branch_counts_too(self):
+        """В облаке ветки прошлых ночей приходят как origin/night/*."""
+        self.windows, self.verdicts = [20, 21, 22], [False, False, False]
+        first = night.night(today="2026-12-14")
+        self.assertEqual(first["verdict"], "вернуть")
+        self.git(self.repo, "update-ref", "refs/remotes/origin/" + first["branch"], first["branch"])
+        self.git(self.repo, "update-ref", "-d", "refs/heads/" + first["branch"])  # своей ветки нет, только origin
+        self.assertIn("первая задача с продолжением", night.taken(self.repo))
+
+    def test_task_stopped_by_the_cap_is_taken_again(self):
+        self.start, self.windows, self.verdicts = [10], [14], [True]
+        self.assertEqual(night.night(cap=1, today="2026-12-14")["verdict"], "потолок")
+        self.windows, self.verdicts = [20], [True]
+        self.assertEqual(night.night(today="2026-12-15")["task"], "первая задача с продолжением")
+
+    def test_queue_whose_tasks_were_all_taken_is_empty(self):
+        self.windows, self.verdicts = [20, 22], [True, True]
+        night.night(today="2026-12-14")
+        night.night(today="2026-12-15")
+        self.assertEqual(night.night(today="2026-12-16"), {"verdict": "очередь пуста"})
+
     def test_empty_queue_does_nothing(self):
         with open(os.path.join(self.repo, night.QUEUE), "w") as handle:
             handle.write("- [x] всё сделано\n")

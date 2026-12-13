@@ -4,7 +4,8 @@
   python3 tools/night.py run [--cap N] [--stop-at N] [--install-hooks] [--task "слова" --label issue-N] [--plant]
   python3 tools/night.py queue          # что в очереди
 
-Берёт первую строку без галочки из docs/runs/night-queue.md и делает её в worktree с веткой
+Берёт первую строку без галочки из docs/runs/night-queue.md, которую ещё не брала ветка night/*
+(кроме остановленных потолком), и делает её в worktree с веткой
 night/<дата>-<n>: сценарист (holdout.py write) → строитель (claude -p, до 3 кругов) → тревожные
 сигналы (scripts/alarms.py) → приёмка (holdout.py accept).
 
@@ -74,6 +75,26 @@ def read_queue(path):
             items[-1]["text"] += " " + line.strip()
             items[-1]["lines"][1] = i
     return items
+
+
+def taken(root):
+    """Задачи, которые уже брала прошлая ночь: галочка ставится на ветке ночи, а не в main, поэтому
+    без этого каждая ночь до слияния брала бы ту же первую задачу. Смотрим последнюю строку журнала
+    на всех ветках night/* (своих и origin). «Потолок» не в счёт: задачу остановило окно подписки,
+    а не она сама, — её можно взять снова."""
+    refs = sh(["git", "for-each-ref", "--format=%(refname)", "refs/heads/night/", "refs/remotes/"], root).stdout
+    found = set()
+    for ref in refs.split():
+        if "/night/" not in ref:
+            continue
+        rows = sh(["git", "show", f"{ref}:{LEDGER}"], root).stdout.strip().splitlines()
+        try:
+            row = json.loads(rows[-1]) if rows else {}
+        except ValueError:
+            continue
+        if isinstance(row, dict) and row.get("task") and row.get("verdict") != "потолок":
+            found.add(row["task"])
+    return found
 
 
 def tick(path, item, note):
@@ -209,7 +230,8 @@ def night(cap=CAP, stop_at=STOP_AT, today=None, task=None, label=None, planted=F
     if task:
         item = {"n": label or "task", "text": task.strip(), "lines": None}
     else:
-        items = [i for i in read_queue(os.path.join(ROOT, QUEUE)) if not i["done"]]
+        busy = taken(ROOT)
+        items = [i for i in read_queue(os.path.join(ROOT, QUEUE)) if not i["done"] and i["text"] not in busy]
         if not items:
             return {"verdict": "очередь пуста"}
         item = items[0]
