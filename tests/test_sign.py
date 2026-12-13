@@ -212,6 +212,7 @@ class SignTests(Stand):
         self.assertEqual((call["role"], call["cwd"]), ("code-reviewer", self.p))
         self.assertEqual(argv[argv.index("--allowedTools") + 1], "Read,Grep,Glob,Bash")  # из agents/code-reviewer.md
         self.assertEqual(argv[argv.index("--max-budget-usd") + 1], "1.5")
+        self.assertEqual(argv[argv.index("--plugin-dir") + 1], ROOT)  # своя копия оболочки, не установленная
 
     # --- с --step переход пишет программа
     def test_step_records_pass_with_signed_report(self):

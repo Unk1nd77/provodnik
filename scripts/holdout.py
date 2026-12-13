@@ -52,10 +52,12 @@ def run_claude(project, role, prompt, tools, budget):
     """Отдельный процесс Claude с ролью: только у него хук открывает папку сценариев."""
     os.makedirs(folder(project), exist_ok=True)
     env = dict(os.environ, **{ROLE_VAR: role, "PROVODNIK_HOLDOUT": folder(project)})
-    cmd = ["claude", "-p", prompt, "--model", "sonnet", "--output-format", "json",
+    # --plugin-dir: подпроцесс берёт эту копию оболочки, а не установленную (проба 13.12: одноимённый
+    # плагин подменяется, хуки идут один раз)
+    cmd = ["claude", "-p", prompt, "--model", "sonnet", "--output-format", "json", "--plugin-dir", ROOT,
            "--allowedTools", ",".join(tools), "--add-dir", folder(project),
            "--max-budget-usd", str(budget)]
-    out = subprocess.run(cmd, cwd=project, env=env, capture_output=True, text=True, timeout=1800)
+    out = subprocess.run(cmd, cwd=project, env=env, capture_output=True, text=True, timeout=1800, stdin=subprocess.DEVNULL)
     try:
         data = json.loads(out.stdout)
     except ValueError:

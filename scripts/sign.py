@@ -110,9 +110,12 @@ def agent_text(role):
 
 def run_claude(project, role, prompt, tools, budget):
     env = dict(os.environ, **{ROLE_VAR: role})
-    cmd = ["claude", "-p", prompt, "--model", "sonnet", "--output-format", "json",
+    # --plugin-dir: подпроцесс берёт эту копию оболочки, а не установленную (проба 13.12: одноимённый
+    # плагин подменяется, хуки идут один раз)
+    cmd = ["claude", "-p", prompt, "--model", "sonnet", "--output-format", "json", "--plugin-dir", ROOT,
            "--allowedTools", ",".join(tools), "--max-budget-usd", str(budget)]
-    out = subprocess.run(cmd, cwd=project, env=env, capture_output=True, text=True, timeout=2400, check=False)
+    out = subprocess.run(cmd, cwd=project, env=env, capture_output=True, text=True, timeout=2400, check=False,
+                         stdin=subprocess.DEVNULL)
     try:
         data = json.loads(out.stdout)
     except ValueError as error:

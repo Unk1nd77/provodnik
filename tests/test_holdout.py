@@ -122,6 +122,7 @@ class WriteTests(Stand):
         self.assertEqual((call["role"], call["folder"], call["cwd"]), ("сценарист", folder, self.p))
         argv = call["argv"]
         self.assertEqual(argv[argv.index("--add-dir") + 1], folder)
+        self.assertEqual(argv[argv.index("--plugin-dir") + 1], os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
     def test_count_shows_number_not_text(self):
         self.scenarios(SECRET + "### подробность\n## Сценарий 2: выйти\n")
