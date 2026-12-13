@@ -195,6 +195,121 @@ class EtalonTest(unittest.TestCase):
         self.assertIn("Строк: 1 из 2", out)
 
 
+def solution(ident="reddit-access", **extra):
+    base = {"id": ident, "task": "посты Reddit без договора", "project": "новости",
+            "worked": [], "failed": ["json 403"], "checked": TODAY.isoformat(),
+            "refs": ["commit:4e40dc9"]}
+    base.update(extra)
+    return base
+
+
+class SolutionsTest(unittest.TestCase):
+    """Эталон решений: решение без исхода или без ссылки на коммит/прогон не принимается,
+    одна и та же работа не лежит в обоих эталонах."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.old = etalon.PATH, etalon.SOLUTIONS
+        etalon.PATH = os.path.join(self.tmp.name, "etalon", "stack.json")
+        etalon.SOLUTIONS = os.path.join(self.tmp.name, "etalon", "solutions.json")
+
+    def tearDown(self):
+        etalon.PATH, etalon.SOLUTIONS = self.old
+        self.tmp.cleanup()
+
+    def save(self, path, rows):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w") as handle:
+            json.dump({"rows": rows}, handle, ensure_ascii=False)
+
+    def run_main(self, *args):
+        old_argv = sys.argv
+        sys.argv = ["etalon.py", *args]
+        out = io.StringIO()
+        try:
+            with redirect_stdout(out):
+                code = etalon.main()
+        finally:
+            sys.argv = old_argv
+        return code, out.getvalue()
+
+    def test_good_solution_has_no_problems(self):
+        self.assertEqual(etalon.solution_problems(solution()), [])
+        self.assertEqual(etalon.solution_problems(solution(worked="одна фраза", failed=None)), [])
+        self.assertEqual(etalon.solution_problems(solution(refs=["run:docs/runs/run-4.md"])), [])
+        self.assertEqual(etalon.solution_problems(solution(refs=["https://x.example/run"])), [])
+
+    def test_outcome_is_required(self):
+        self.assertTrue(etalon.solution_problems(solution(worked=[], failed=[])))
+        self.assertTrue(etalon.solution_problems(solution(worked="", failed=None)))
+
+    def test_refs_are_required_and_must_point_somewhere(self):
+        for refs in ([], None, "commit:4e40dc9", ["по памяти"], ["commit:zzzzzzz"], ["commit:4e40"],
+                     ["commit:4e40dc9", "прогон вчера"]):
+            self.assertTrue(etalon.solution_problems(solution(refs=refs)), refs)
+
+    def test_required_fields(self):
+        for key in ("task", "project"):
+            self.assertTrue(etalon.solution_problems(solution(**{key: " "})), key)
+        self.assertTrue(etalon.solution_problems(solution(checked="вчера")))
+        self.assertTrue(etalon.solution_problems(solution(id="Reddit Access")))
+        self.assertTrue(etalon.solution_problems(solution(sources=["https://a.example", "по памяти"])))
+        bare = solution()
+        del bare["task"], bare["refs"]
+        self.assertTrue(etalon.solution_problems(bare))
+
+    def test_check_covers_solutions_file(self):
+        self.save(etalon.PATH, [row()])
+        self.save(etalon.SOLUTIONS, [solution()])
+        self.assertEqual(self.run_main("check")[0], 0)
+        self.save(etalon.SOLUTIONS, [solution(refs=[])])
+        code, out = self.run_main("check")
+        self.assertEqual(code, 1)
+        self.assertIn("решение:", out)
+
+    def test_check_catches_duplicates_and_same_id_in_both(self):
+        self.save(etalon.PATH, [row()])
+        self.save(etalon.SOLUTIONS, [solution(), solution()])
+        code, out = self.run_main("check")
+        self.assertEqual(code, 1)
+        self.assertIn("повтор id в решениях", out)
+        self.save(etalon.SOLUTIONS, [solution("jwt-python")])
+        code, out = self.run_main("check")
+        self.assertEqual(code, 1)
+        self.assertIn("и в stack.json, и в solutions.json", out)
+
+    def test_missing_solutions_file_is_not_an_error(self):
+        self.save(etalon.PATH, [row()])
+        self.assertEqual(etalon.load_solutions(), [])
+        self.assertEqual(self.run_main("check")[0], 0)
+
+    def test_solve_writes_solutions_not_stack(self):
+        self.save(etalon.PATH, [row()])
+        code, _ = self.run_main("solve", json.dumps(solution()))
+        self.assertEqual(code, 0)
+        self.assertEqual([r["id"] for r in etalon.load_solutions()], ["reddit-access"])
+        self.assertEqual([r["id"] for r in etalon.load()], ["jwt-python"])
+        code, _ = self.run_main("solve", json.dumps(solution(failed=["robots Disallow"])))
+        self.assertEqual(etalon.load_solutions()[0]["failed"], ["robots Disallow"])
+
+    def test_solve_rejects_stack_row_and_bad_input(self):
+        code, out = self.run_main("solve", json.dumps(row()))
+        self.assertEqual(code, 1)
+        self.assertIn("Ничего не записано", out)
+        self.assertEqual(self.run_main("solve", "[1, 2]")[0], 1)
+        self.assertEqual(self.run_main("solve", "{сломано")[0], 1)
+        self.assertFalse(os.path.exists(etalon.SOLUTIONS))
+
+    def test_put_does_not_accept_solution_row(self):
+        self.assertEqual(self.run_main("put", json.dumps(solution()))[0], 1)
+
+    def test_solved_filters_by_word(self):
+        self.save(etalon.SOLUTIONS, [solution(), solution("gdelt", task="русские СМИ из GDELT")])
+        code, out = self.run_main("solved", "gdelt")
+        self.assertEqual(code, 0)
+        self.assertIn("Решений: 1 из 2", out)
+
+
 class RealEtalonTest(unittest.TestCase):
     """Настоящие данные etalon/stack.json — на копии, чтобы put их не тронул."""
 
@@ -216,6 +331,26 @@ class RealEtalonTest(unittest.TestCase):
         self.assertEqual(bad, [])
         ids = [r["id"] for r in rows]
         self.assertEqual(len(ids), len(set(ids)))
+
+    def test_real_solutions_pass_check(self):
+        solved = etalon.load(os.path.join(REPO, "etalon", "solutions.json"))
+        self.assertGreater(len(solved), 0)
+        self.assertEqual(etalon.check_all(etalon.load(), solved), [])
+
+    def test_real_solution_refs_exist_in_git(self):
+        """Ссылка commit:<хеш> в эталоне решений ведёт на настоящий коммит, run:<путь> — на файл."""
+        import subprocess
+        solved = etalon.load(os.path.join(REPO, "etalon", "solutions.json"))
+        if not os.path.isdir(os.path.join(REPO, ".git")):
+            self.skipTest("нет git-истории")
+        for item in solved:
+            for ref in item["refs"]:
+                if ref.startswith("commit:"):
+                    found = subprocess.run(["git", "-C", REPO, "cat-file", "-e", ref[7:] + "^{commit}"],
+                                           capture_output=True)
+                    self.assertEqual(found.returncode, 0, f"{item['id']}: нет коммита {ref}")
+                elif ref.startswith("run:"):
+                    self.assertTrue(os.path.exists(os.path.join(REPO, ref[4:])), f"{item['id']}: нет {ref}")
 
     def test_put_of_existing_row_keeps_real_data(self):
         rows = etalon.load()
