@@ -205,6 +205,8 @@ def skill_calls(record):
 def route_first(path, event):
     """Код вне проекта с ROUTE.md, а Проводник включён: сначала маршрут и «До кода», потом код."""
     import craft  # noqa: E402
+    if os.path.realpath(path).startswith(os.path.realpath(ROOT) + os.sep):
+        return  # сама оболочка работает без маршрута (слово владельца 13.12)
     if not craft.tech_of(path) or not provodnik_on(event.get("transcript_path")):
         return
     print(json.dumps({"hookSpecificOutput": {

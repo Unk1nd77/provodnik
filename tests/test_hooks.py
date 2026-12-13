@@ -414,6 +414,13 @@ class GateRouteFirstTests(Hooks):
         self.assertEqual(self.hook_with("Write", {"file_path": os.path.join(self.p, "a" + self.ext), "content": "x"})[0],
                          "allow")
 
+    def test_shell_repository_itself_needs_no_route(self):
+        """Слово владельца 13.12: репозиторий оболочки работает без маршрута — «код до маршрута» к нему не применяется."""
+        inside = os.path.join(ROOT, "scripts", "x_route_first_probe" + self.ext)
+        decision, reason = self.hook_with("Write", {"file_path": inside, "content": "x"})
+        self.assertEqual(decision, "allow", reason)
+        self.assertFalse(os.path.exists(inside))
+
     def test_without_provodnik_nothing_changes(self):
         self.assertEqual(self.hook_with("Write", {"file_path": os.path.join(self.p, "a" + self.ext), "content": "x"},
                                         transcript=False)[0], "allow")
