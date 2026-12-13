@@ -343,11 +343,16 @@ class RealEtalonTest(unittest.TestCase):
         solved = etalon.load(os.path.join(REPO, "etalon", "solutions.json"))
         if not os.path.isdir(os.path.join(REPO, ".git")):
             self.skipTest("нет git-истории")
+        shallow = subprocess.run(["git", "-C", REPO, "rev-parse", "--is-shallow-repository"],
+                                 capture_output=True, text=True).stdout.strip() == "true"
         for item in solved:
             for ref in item["refs"]:
                 if ref.startswith("commit:"):
                     found = subprocess.run(["git", "-C", REPO, "cat-file", "-e", ref[7:] + "^{commit}"],
                                            capture_output=True)
+                    if found.returncode != 0 and shallow:
+                        self.skipTest(f"{item['id']}: коммита {ref} нет в неполной истории клона "
+                                      "(shallow); проверка идёт только на полной")
                     self.assertEqual(found.returncode, 0, f"{item['id']}: нет коммита {ref}")
                 elif ref.startswith("run:"):
                     self.assertTrue(os.path.exists(os.path.join(REPO, ref[4:])), f"{item['id']}: нет {ref}")
