@@ -52,7 +52,9 @@ def in_code(text, match):
 
 def hunks(project, base):
     """[(файл, номер строки в новом файле или None, '+'/'-', текст)] — от base до рабочей папки."""
-    diff = rules.git(project, "diff", "-U0", "--no-color", "--no-ext-diff", base)
+    # чужие настройки git (diff.noprefix, mnemonicPrefix, color.ui) ломают разбор «+++ b/» — формат задаём сами
+    diff = rules.git(project, "-c", "color.ui=never", "-c", "diff.noprefix=false", "-c", "diff.mnemonicPrefix=false",
+                     "diff", "-U0", "--no-color", "--no-ext-diff", "--src-prefix=a/", "--dst-prefix=b/", base)
     out, old, path, new = [], None, None, 0
     for line in diff.splitlines():
         if line.startswith("diff --git "):

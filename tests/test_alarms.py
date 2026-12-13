@@ -56,6 +56,14 @@ class AlarmsTest(unittest.TestCase):
                 self.assertEqual([a["kind"] for a in found], ["проглоченная ошибка"])
                 self.assertEqual(found[0]["file"], "app.py")
 
+    def test_foreign_git_diff_settings_do_not_hide_signals(self):
+        """diff.noprefix, mnemonicPrefix и color.ui=always в настройках git проекта — сигнал всё равно виден."""
+        for key, value in (("diff.noprefix", "true"), ("diff.mnemonicPrefix", "true"), ("color.ui", "always")):
+            self.git("config", key, value)
+        self.put("app.py", "def f(x):\n    try:\n        return x + 1\n    except Exception: pass\n")
+        found = alarms.scan(self.p, self.base)
+        self.assertEqual([(a["kind"], a["file"]) for a in found], [("проглоченная ошибка", "app.py")])
+
     def test_pass_not_after_except_is_fine(self):
         self.put("app.py", "def f(x):\n    return x + 1\n\n\nclass Empty:\n    pass\n")
         self.assertEqual(self.kinds(), [])
