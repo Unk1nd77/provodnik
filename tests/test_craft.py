@@ -112,6 +112,18 @@ class CraftTest(unittest.TestCase):
         self.assertEqual(self.missing("bot.ts", "import anthropic\n"), ["api"])
         self.assertEqual(self.missing("bot.ts", "x\nfrom anthropic import A\n"), ["api"])
 
+    def test_file_pattern_with_slash_matches_path(self):
+        self.entry("gha", "---\nid: gha\nприменяется: files=.github/workflows/*.yml,action.yml\n---\n")
+        self.assertEqual(self.missing(".github/workflows/ci.yml"), ["gha"])
+        self.assertEqual(self.missing("sub/action.yml"), ["gha"])
+        self.assertEqual(self.missing("ci.yml"), [])
+        self.assertEqual(self.missing("other/workflows/ci.yml"), [])
+
+    def test_code_pattern_ignores_prose_files(self):
+        for rel in ("README.md", "docs/notes.txt", "guide.rst", "NOTES.MD"):
+            self.assertEqual(self.missing(rel, "import anthropic\n"), [], rel)
+        self.assertEqual(self.missing("README.md", ""), [])
+
     def test_code_pattern_needs_content(self):
         self.assertEqual(self.missing("bot.ts", ""), [])
         self.assertEqual(self.missing("bot.ts", "import requests\n"), [])
@@ -215,6 +227,12 @@ class CraftTest(unittest.TestCase):
         self.assertEqual(craft.needed(self.project), [])
         self.put("src/x.py")
         self.assertEqual(craft.needed(self.project), ["py"])
+
+    def test_github_folder_is_scanned(self):
+        self.entry("gha", "---\nid: gha\nприменяется: files=.github/workflows/*.yml\n---\n")
+        self.put(".github/workflows/ci.yml", "on: push\n")
+        self.put(".hidden/workflows/ci.yml", "on: push\n")
+        self.assertEqual(craft.needed(self.project), ["gha"])
 
     # ---------- check ----------
 
