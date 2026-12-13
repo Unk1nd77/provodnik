@@ -285,6 +285,8 @@ def main():
         home = find_project(cwd)
         if home:
             foreign_gate(home, os.path.normpath(path))
+        if os.path.realpath(path).startswith(os.path.realpath(ROOT) + os.sep):
+            return  # сама оболочка работает без маршрута (слово владельца 13.12), даже если рядом лежит чужой ROUTE.md
         project = find_project(path)
         if not project:
             route_first(path, event)
