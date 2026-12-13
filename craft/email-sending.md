@@ -3,9 +3,9 @@ id: email-sending
 вид: рецепт
 применяется: deps=npm:nodemailer,npm:resend,pypi:resend,npm:@sendgrid/mail,pypi:sendgrid,npm:postmark,pypi:postmarker,npm:@aws-sdk/client-sesv2,npm:@aws-sdk/client-ses,npm:mailgun.js,npm:react-email,cargo:lettre; code=smtplib\.SMTP|createTransport\(|send_mail\(|EmailMultiAlternatives|List-Unsubscribe
 покрывает: npm:nodemailer, npm:resend, npm:@sendgrid/mail, npm:postmark, npm:@aws-sdk/client-sesv2, cargo:lettre
-проверено: 2026-12-12
+проверено: 2026-12-13
 статус: черновик — в прогоне не проверено
-источники: https://github.com/nodemailer/nodemailer https://github.com/OWASP/CheatSheetSeries/blob/master/cheatsheets/Forgot_Password_Cheat_Sheet.md https://github.com/OWASP/CheatSheetSeries/blob/master/cheatsheets/Input_Validation_Cheat_Sheet.md
+источники: https://support.google.com/a/answer/81126 https://www.rfc-editor.org/rfc/rfc8058 https://github.com/nodemailer/nodemailer https://github.com/OWASP/CheatSheetSeries/blob/master/cheatsheets/Forgot_Password_Cheat_Sheet.md https://github.com/OWASP/CheatSheetSeries/blob/master/cheatsheets/Input_Validation_Cheat_Sheet.md
 проверки: ! grep -rInE "smtps?://[^:/ @]+:[^@ ]+@" --exclude-dir=.git --exclude-dir=node_modules --exclude-dir=.venv --exclude-dir=route .
 ---
 # Рецепт: отправка почты
@@ -14,12 +14,11 @@ id: email-sending
 
 ## Коротко
 
-- Отправка — через сервис доставки (Postmark, Resend, SES, SendGrid, Mailgun) по API или SMTP; свой почтовый сервер — нет. Выбор — карточкой решения; служебные письма и рассылки — разными потоками (часто разными поддоменами), чтобы жалобы на рассылку не топили письма сброса пароля.
-- Домен отправителя настроен: **SPF, DKIM, DMARC**; адрес «От» — на своём домене. Крупные почтовики требуют этого от массовых отправителей и отписку в один клик (`List-Unsubscribe` + `List-Unsubscribe-Post`, RFC 8058) — страницы требований в этом прогоне не открылись, сверить перед сборкой.
+- Отправка — через сервис доставки по API; по умолчанию **Postmark** (слово владельца, 2026-12-13), Resend — равная замена; SES, SendGrid, Mailgun — карточкой решения. Свой почтовый сервер — нет. служебные письма и рассылки — разными потоками (часто разными поддоменами), чтобы жалобы на рассылку не топили письма сброса пароля.
+- Домен: **SPF и DKIM**, **DMARC** (от 5000 писем в день в Gmail — обязательно, политика может быть `none`), домен «От» совпадает с доменом SPF или DKIM; TLS; спам-жалобы ниже 0,3%. Рассылки — с отпиской в один клик: `List-Unsubscribe: <https://…>` и `List-Unsubscribe-Post: List-Unsubscribe=One-Click`, оба заголовка под подписью DKIM (RFC 8058), плюс видимая ссылка в тексте.
 - Письмо уходит из **фоновой задачи**, не в веб-запросе; повтор задачи не шлёт письмо дважды (ключ идемпотентности).
 - У каждого письма — HTML **и** текстовая часть. Пользовательские данные в шаблоне экранируются.
-- Отказы (bounce) и жалобы принимаются вебхуком; адрес с жёстким отказом или жалобой больше не получает писем.
-- Ссылки в письмах строятся из настроек домена, а не из заголовка `Host`.
+- Отказы и жалобы — вебхуком; такой адрес больше не получает писем.
 - Готово, когда: письма проверены в тестовом ящике (Mailpit и т. п.), текстовая часть есть, отказы обрабатываются.
 
 ## Устройство

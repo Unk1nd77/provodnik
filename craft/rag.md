@@ -3,7 +3,7 @@ id: rag
 вид: рецепт
 применяется: deps=pypi:pgvector,npm:pgvector,pypi:voyageai,npm:voyageai,pypi:chromadb,pypi:qdrant-client,npm:@qdrant/js-client-rest,pypi:lancedb,pypi:faiss-cpu,pypi:pinecone,npm:@pinecone-database/pinecone,pypi:sentence-transformers,pypi:llama-index; code=CREATE EXTENSION vector|vector_cosine_ops|input_type=["']document|contextualized_embed
 покрывает: pypi:pgvector, pypi:voyageai, npm:voyageai, pypi:qdrant-client, pypi:chromadb
-проверено: 2026-12-12
+проверено: 2026-12-13
 статус: черновик — в прогоне не проверено
 источники: https://www.anthropic.com/engineering/contextual-retrieval https://platform.claude.com/docs/en/build-with-claude/embeddings https://github.com/pgvector/pgvector
 проверки:
@@ -18,7 +18,7 @@ id: rag
 - Схема: документы → куски (до нескольких сотен токенов) → вектора → индекс; запрос → поиск → лучшие куски → ответ модели со ссылками на источники.
 - Гибридный поиск: векторы **и** BM25, слияние рангов (RRF), затем переранжирование. По замерам Anthropic: контекст у кусков −35% промахов, + BM25 −49%, + переранжирование −67%.
 - Контекст куска: перед векторизацией к каждому куску добавляется 50–100 токенов «о чём документ и где этот кусок».
-- Векторная база: уже есть Postgres — pgvector (HNSW); иначе — отдельная (Qdrant и др.), выбор — карточкой решения. Модель векторов — одна для документов и запросов (Voyage: `input_type` = `document` / `query`, всегда).
+- Векторная база по умолчанию — **pgvector** в Postgres, индекс HNSW (слово владельца, 2026-12-13); отдельная (Qdrant и др.) — карточкой решения, если Postgres нет или векторов сотни миллионов. Модель векторов — одна для документов и запросов (Voyage: `input_type` = `document` / `query`, всегда).
 - Без замеров RAG не готов: набор вопросов с правильными кусками, метрика recall@k.
 - Готово, когда: recall@20 на своём наборе измерен и записан, ответы содержат ссылки на источники.
 

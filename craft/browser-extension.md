@@ -3,9 +3,9 @@ id: browser-extension
 вид: рецепт
 применяется: deps=npm:wxt,npm:plasmo,npm:webextension-polyfill,npm:@crxjs/vite-plugin,npm:@types/chrome; code=chrome\.runtime\.|browser\.runtime\.|chrome\.scripting\.|"manifest_version"
 покрывает: npm:wxt, npm:plasmo, npm:webextension-polyfill, npm:@types/chrome
-проверено: 2026-12-12
+проверено: 2026-12-13
 статус: черновик — в прогоне не проверено
-источники: https://github.com/mdn/content/blob/main/files/en-us/mozilla/add-ons/webextensions/content_security_policy/index.md https://github.com/mdn/content/blob/main/files/en-us/mozilla/add-ons/webextensions/manifest.json/permissions/index.md https://github.com/mdn/content/blob/main/files/en-us/mozilla/add-ons/webextensions/content_scripts/index.md
+источники: https://developer.chrome.com/docs/extensions/develop/concepts/service-workers/lifecycle https://developer.chrome.com/docs/extensions/develop/security-privacy/stay-secure https://developer.chrome.com/docs/extensions/develop/migrate/what-is-mv3 https://github.com/mdn/content/blob/main/files/en-us/mozilla/add-ons/webextensions/content_security_policy/index.md https://github.com/mdn/content/blob/main/files/en-us/mozilla/add-ons/webextensions/manifest.json/permissions/index.md https://github.com/mdn/content/blob/main/files/en-us/mozilla/add-ons/webextensions/content_scripts/index.md
 проверки: ! grep -rInE "unsafe-eval|unsafe-inline" --include=manifest.json --exclude-dir=node_modules --exclude-dir=.git . || ! grep -rIn "<all_urls>" --include=manifest.json --exclude-dir=node_modules --exclude-dir=.git .
 ---
 # Рецепт: расширение браузера
@@ -18,8 +18,7 @@ id: browser-extension
 - Права — минимальные: `activeTab` вместо доступа ко всем сайтам; доступ к сайтам (`host_permissions`) — точными шаблонами; редкие возможности — в `optional_permissions`/`optional_host_permissions` и запрашиваются при нужде. `<all_urls>` — только со словом владельца.
 - Весь код — в пакете расширения: удалённые скрипты, `eval`, `new Function`, встроенные обработчики запрещены политикой (CSP MV3: `script-src 'self'`). Ослабление CSP ради чужих скриптов — отказ в каталоге.
 - Скрипт на странице (content script) работает в изолированном мире, но **страница ему враг**: данные со страницы и из `postMessage` — недоверенный ввод.
-- Фоновая часть в MV3 — сервис-воркер: он засыпает, глобальные переменные теряются. Состояние — в `storage`, таймеры — через `alarms`.
-- Секретов в расширении нет: код читается любым пользователем.
+- Фоновая часть в MV3 — сервис-воркер: Chrome гасит его после 30 с простоя, при запросе дольше 5 мин и ответе `fetch` дольше 30 с; глобальные переменные теряются. Состояние — в `storage`, таймеры — через `alarms`.
 - Готово, когда: расширение собирается, загружается «распакованным» без ошибок, права в манифесте объяснены в README.
 
 ## Устройство
@@ -31,7 +30,7 @@ id: browser-extension
 ```
 
 - **Фоновая часть** — единственное место с сетью к своему серверу и с правами; скрипт на странице просит её сообщением.
-- **Сообщения** (`runtime.sendMessage`, порты `runtime.connect`): у каждого — тип и схема; приёмник проверяет `sender` (своё ли расширение, какая вкладка) и форму данных; ответ — только нужное.
+- **Сообщения** (`runtime.sendMessage`, порты `runtime.connect`): внешние источники — только перечисленные в `externally_connectable`; у каждого сообщения — тип и схема; приёмник проверяет `sender` (своё ли расширение, какая вкладка) и форму данных; ответ — только нужное.
 - **Скрипт на странице**: читает и меняет DOM, но не видит переменных страницы; вставка текста — через `textContent`, не `innerHTML`; в MV3 его запросы подчиняются CORS страницы.
 - **Внедрение по требованию** — `scripting.executeScript` с `activeTab` вместо постоянного скрипта на всех сайтах.
 - **Хранение**: `storage.local` для данных, `storage.sync` — только мелкие настройки; токены — с коротким сроком, не в `sync`.
@@ -48,7 +47,7 @@ id: browser-extension
 
 ## Частые ошибки
 
-- Состояние в глобальной переменной сервис-воркера пропадает через полминуты простоя.
+- Состояние в глобальной переменной сервис-воркера пропадает через 30 секунд простоя.
 - Обработчик события зарегистрирован асинхронно — событие, разбудившее воркер, теряется.
 - Ожидание, что скрипт на странице видит функции сайта — он в изолированном мире.
 - Скрипт не внедряется на служебные страницы и в `about:blank`/`data:` — это норма, обработай отсутствие.
