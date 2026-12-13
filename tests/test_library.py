@@ -132,6 +132,11 @@ class Find(unittest.TestCase):
         self.assertEqual(len(library.find(cards, "test")), 1)
         self.assertEqual(library.find(cards, "sting"), [])
 
+    def test_name_match_starts_a_word(self):
+        cards = [make("a/b", "curated", "s/1/SKILL.md", "8", "manim-video", "Manim explainers"),
+                 make("a/c", "curated", "s/2/SKILL.md", "7", "nim-lang", "Nim language")]
+        self.assertEqual([c["name"] for c in library.find(cards, "nim")], ["nim-lang"])
+
 
 if __name__ == "__main__":
     unittest.main()

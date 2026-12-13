@@ -300,7 +300,7 @@ def score(c, words):
     name, text = c["name"].lower(), (c["name"] + " " + c["description"]).lower()
     hits = 0
     for w in words:
-        if w in name:
+        if re.search(r"(?:^|[\W_])" + re.escape(w), name):  # начало слова имени, не «manim» на «nim»
             hits += 3
         elif re.search(r"\b" + re.escape(w), text):
             hits += 1
