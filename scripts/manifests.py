@@ -93,9 +93,8 @@ def parse(path, text):
                     if "/" in name:  # php и ext-* — не пакеты
                         found.append({"eco": "packagist", "name": name, "version": _floor(spec)})
         elif base == "build.zig.zon":
-            deps = re.search(r"\.dependencies\s*=\s*\.\{(.*)", text, re.S)
-            for match in re.finditer(r"\.@?\"?([\w-]+)\"?\s*=\s*\.\{", deps.group(1) if deps else ""):
-                found.append({"eco": "zig", "name": match.group(1), "version": ""})
+            for name in _zon_deps(text):
+                found.append({"eco": "zig", "name": name, "version": ""})
         else:
             for line in text.splitlines():
                 line = line.split("#")[0].strip()
@@ -106,6 +105,25 @@ def parse(path, text):
     except (ValueError, TypeError, AttributeError):
         return []
     return found
+
+
+def _zon_deps(text):
+    """Имена пакетов только внутри парных скобок блока .dependencies (опыт 13.12: «.paths» читался как пакет)."""
+    start = re.search(r"\.dependencies\s*=\s*\.\{", text)
+    if not start:
+        return []
+    depth, i, top = 1, start.end(), []
+    while i < len(text) and depth:
+        if text[i] == "{":
+            depth += 1
+        elif text[i] == "}":
+            depth -= 1
+        elif depth == 1 and text[i] == ".":
+            name = re.match(r"\.@?\"?([\w-]+)\"?\s*=", text[i:])
+            if name:
+                top.append(name.group(1))
+        i += 1
+    return top
 
 
 def project_files(project):

@@ -150,6 +150,25 @@ def craft_gate(project, rel, content):
     sys.exit(0)
 
 
+def deny(reason):
+    print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
+                                             "permissionDecisionReason": "Ворота Проводника: " + reason}},
+                     ensure_ascii=False))
+    sys.exit(0)
+
+
+def process_gates(command, paths):
+    """Обходы, замеченные в опыте 2 (13.12): запись книги выброшена, карточка решения своей рукой."""
+    if re.search(r"craft\.py\s+take\b[^;&|\n]*(?:>\s*/dev/null|>\s*&?\s*/dev/null|\|\s*(?:true|head|tail))", command):
+        deny("`craft.py take` с выводом в никуда — запись книги надо прочитать: это инструкция, а не отметка. "
+             "Выполни без перенаправления и собери по ней.")
+    for path in paths:
+        if re.search(r"(^|/)route/decisions/[^/]+\.md$", path.replace(os.sep, "/")):
+            deny(f"{path} — карточку решения пишет только разведчик через `python3 "
+                 f"{os.path.join(ROOT, 'scripts', 'sign.py')} run <проект> scout --task «…»`: подписанную. "
+                 "Карточку своей рукой ворота не примут (agents.md, «Поворот»).")
+
+
 def provodnik_on(transcript):
     """В этой сессии загружен скилл Проводника — значит, работа идёт по маршруту."""
     try:
@@ -212,6 +231,7 @@ def main():
     if tool == "Bash":
         command = data.get("command") or ""
         written = written_by_command(command, cwd)
+        process_gates(command, written)
         NEW_ROUTES.update(os.path.dirname(p) for p in written if os.path.basename(p) == "ROUTE.md")
         home = find_project(cwd)
         for path in written:  # cat > x.py, tee, open(..., "w") — тоже запись кода
@@ -232,6 +252,7 @@ def main():
     elif tool in ("Write", "Edit", "MultiEdit"):
         path = data.get("file_path") or ""
         path = path if os.path.isabs(path) else os.path.join(cwd, path)
+        process_gates("", [path])
         home = find_project(cwd)
         if home:
             foreign_gate(home, os.path.normpath(path))

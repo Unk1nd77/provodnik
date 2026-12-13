@@ -109,6 +109,8 @@ def final_text(transcript):
             continue
         message = item.get("message") if isinstance(item.get("message"), dict) else {}
         content = message.get("content")
+        if item.get("isMeta"):  # текст скилла, отклик хука — не новый ход и не человек (опыт 2, 13.12)
+            continue
         if item.get("type") == "user" and (isinstance(content, str) or any(
                 isinstance(c, dict) and c.get("type") == "text" for c in content or [])):
             texts, origin = [], item.get("turnOrigin")

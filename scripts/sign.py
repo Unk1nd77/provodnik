@@ -140,13 +140,18 @@ def run(project, role, opt):
         raise ValueError("нужно задание: --task <файл или текст> — что проверить, масштаб, «Хорошо, когда», команда сценария")
     body, tools = agent_text(role)
     tail = ("Верни только карточку решения по шаблону " + os.path.join(ROOT, "skills", "provodnik", "templates",
-            "decision.md") + " — она будет сохранена как есть." if role == "scout" else
+            "decision.md") + " — она будет сохранена как есть. Карточка — первой, всегда, даже если в проекте "
+            "что-то не так: замечания (ROUTE.md, законы, «ВНИМАНИЕ») — только после неё, разделом «## Замечания»."
+            if role == "scout" else
             "Самой последней строкой ответа напиши ровно «ИТОГ: pass» (принять) или «ИТОГ: return» (вернуть). "
             "Ревью возвращает работу при любой находке CRITICAL или HIGH.")
     prompt = body + f"\n\n## Задание\nПроект: {project}\n\n{task}\n\n## Ответ\n{tail}\n"
     reply, cost = run_claude(project, role, prompt, tools, opt.get("budget", "3"))
     when = datetime.datetime.now().strftime("%Y-%m-%d-%H%M")
     if role == "scout":
+        start = re.search(r"(?m)^#\s", reply)  # текст до заголовка карточки — не карточка: в «Замечания»
+        if start and start.start() > 0 and re.search(r"(?mi)^\*{0,2}Вердикт", reply[start.start():]):
+            reply = reply[start.start():].rstrip() + "\n\n## Замечания\n\n" + reply[:start.start()].strip()
         if not re.search(r"(?mi)^\*{0,2}Вердикт", reply):
             raise ValueError("разведчик не вернул карточку (нет строки «Вердикт»): " + reply[-300:])
         job = re.search(r"(?mi)^\*{0,2}Работа:?\*{0,2}:?\s*(.+)$", reply)
@@ -190,7 +195,10 @@ def main():
     project = os.path.realpath(os.path.expanduser(args[1]))
     try:
         if rules.route_info(project) is None:
-            raise ValueError(f"в {project} нет ROUTE.md")
+            template = os.path.join(ROOT, "skills", "provodnik", "templates", "ROUTE.md")
+            raise ValueError(f"в {project} нет ROUTE.md — сначала маршрут: cp {template} {project}/ROUTE.md, "
+                             "впиши масштаб и бюджет, затем повтори эту команду (разведчика в обход sign.py "
+                             "не запускай: карточку без подписи ворота не примут)")
         if args[0] == "list":
             for rel, row in sorted(signatures(project).items()):
                 ok = "подписан" if verified(project, rel) else "ИЗМЕНЁН после подписи или удалён"

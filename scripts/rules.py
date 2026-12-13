@@ -324,10 +324,40 @@ def craft_checks(project):
             found.append("код есть, а «До кода» не пройден: ни одна запись книги не взята (route/craft.json пуст) и "
                          "отступлений нет — `craft.py match`, `craft.py take`, `library.py find` (build.md, закон 4)")
         reports = glob.glob(os.path.join(project, "route", "reports", "*шаг*.md"))
-        bare = [os.path.basename(p) for p in reports if "До кода" not in read(p)]
+        if not reports:  # опыт 2 (13.12): отчётов шагов не было вовсе — проверка «До кода» молча проходила
+            found.append("код есть, а отчёта шага нет: route/reports/<дата>-шаг-K.md со строкой «До кода» — что взято "
+                         "из книги, что нанято из библиотеки (или почему нет), что сверено с эталоном (build.md)")
+        bare, thin = [], []
+        for path in sorted(reports):
+            text = read(path)
+            if "До кода" not in text:
+                bare.append(os.path.basename(path))
+                continue
+            part = text[text.index("До кода"):][:1500].lower()
+            # «книги нет» не заменяет ступени «библиотека» и «эталон»: обе названы — хотя бы «пусто»
+            if not re.search(r"библиотек|library|скилл|registry|нанят|найм", part) or not re.search(r"эталон|etalon", part):
+                thin.append(os.path.basename(path))
         if bare:
-            found.append(f"в отчёте шага нет строки «До кода»: {', '.join(sorted(bare)[:3])} — что взято из книги, "
+            found.append(f"в отчёте шага нет строки «До кода»: {', '.join(bare[:3])} — что взято из книги, "
                          "библиотеки и эталона до кода (build.md)")
+        if thin:
+            found.append(f"«До кода» без библиотеки или эталона: {', '.join(thin[:3])} — по каждой находке "
+                         "`library.py find` решение «нанимаю (registry.py hire) / нет — почему», и `etalon.py find` по пакетам")
+        route = read(os.path.join(project, "ROUTE.md"))
+        if ("## Смета" not in route and not os.path.exists(os.path.join(project, "docs", "product", "costs.md"))
+                and "Оживлен" not in route):
+            found.append("код пишется, а сметы нет: раздел «## Смета» в ROUTE.md или docs/product/costs.md (закон 3, money.md)")
+        if not os.path.exists(os.path.join(project, ".gitignore")):
+            found.append("код есть, а .gitignore нет (закон 8)")
+        import holdout  # noqa: E402 — holdout импортирует rules
+        if not holdout.count(project):
+            found.append("код есть, а скрытых сценариев нет: `holdout.py write <проект> --words <файл>` до первого "
+                         "шага с кодом (build.md)")
+        import decisions  # noqa: E402
+        broken = [c["file"] for c in decisions.load(project) if c.get("problems")]
+        if broken:
+            found.append(f"негодные карточки решений: {', '.join(broken[:3])} — `decisions.py check`; карточку "
+                         "даёт только `sign.py run <проект> scout`, своей рукой её не пишут")
         return found
     except Exception:  # noqa: BLE001 — проверка книги не должна ронять остальные законы
         return []

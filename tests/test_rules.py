@@ -387,6 +387,40 @@ class GateChecksTest(Project):
         self.assertFalse(rules.unsigned(self.p, "ревью", {"result": "pass"}))  # без даты — старая запись
 
 
+class CraftChecksTest(Project):
+    """Опыт 2 (13.12, Gleam и Zig): конец хода молчал — отчётов шагов нет, .gitignore нет, карточка негодна."""
+
+    def setUp(self):
+        super().setUp()
+        self.route()
+        self.put("src/main.zig", "x\n")
+
+    def found(self):
+        return " ".join(rules.craft_checks(self.p))
+
+    def test_code_without_step_report_gitignore_and_costs(self):
+        found = self.found()
+        self.assertIn("отчёта шага нет", found)
+        self.assertIn(".gitignore нет", found)
+        self.assertIn("сметы нет", found)
+        self.assertIn("книга для zig пуста", found)
+
+    def test_deviation_does_not_replace_library_and_etalon(self):
+        self.put("route/craft-deviations.md", "- zig: книги нет — по карточке 002 — слово пользователя\n")
+        self.put("route/reports/2026-12-13-шаг-1.md", "До кода: книги нет — строка отступления.\n")
+        found = self.found()
+        self.assertNotIn("книга для zig пуста", found)
+        self.assertIn("«До кода» без библиотеки или эталона", found)
+        self.put("route/reports/2026-12-13-шаг-1.md",
+                 "До кода: книги нет; library.py find zig — пусто, embedded-iot-mentor — не нанят: про ESP-IDF на C; "
+                 "etalon.py find zig:microzig — в эталоне нет.\n")
+        self.assertNotIn("До кода", self.found())
+
+    def test_no_code_no_checks(self):
+        os.remove(os.path.join(self.p, "src", "main.zig"))
+        self.assertEqual(rules.craft_checks(self.p), [])
+
+
 class HumanTest(Project):
     def test_projects_are_remembered_without_temporary_folders(self):
         self.assertEqual(rules.projects(), set())

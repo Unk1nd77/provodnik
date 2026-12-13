@@ -253,6 +253,16 @@ class SignTests(Stand):
         self.assertEqual(cards, ["route/decisions/001-выбор-базы.md", "route/decisions/002-очередь-задач.md"])
         self.assertEqual([self.verify(c) for c in cards], [0, 0])
 
+    def test_scout_notes_before_card_go_after_it(self):
+        """Опыт 2 (13.12): разведчик начинал с «ВНИМАНИЕ про ROUTE.md» — карточка уходит первой, замечания за ней."""
+        out = self.review("ВНИМАНИЕ: в ROUTE.md нет масштаба.\n\n# Решение\n**Работа:** Сервер\n**Вердикт:** брать",
+                          role="scout")
+        self.assertEqual(out.returncode, 0, out.stdout)
+        with open(os.path.join(self.p, self.reports("decisions")[0])) as handle:
+            text = handle.read()
+        self.assertTrue(text.startswith("# Решение"), text)
+        self.assertIn("## Замечания\n\nВНИМАНИЕ", text)
+
     def test_scout_without_verdict_line_is_rejected(self):
         out = self.review("**Работа:** Выбор базы\nбрать готовое", role="scout")
         self.assertEqual(out.returncode, 1)

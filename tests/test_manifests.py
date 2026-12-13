@@ -259,6 +259,11 @@ class OtherEcosystemsTest(unittest.TestCase):
                          [("packagist", "laravel/framework", "12.0")])
         zon = '.{\n .name = .x,\n .dependencies = .{\n  .microzig = .{ .url = "u", .hash = "h" },\n },\n}\n'
         self.assertEqual(self.deps("build.zig.zon", zon), [("zig", "microzig", "")])
+        # опыт 13.12: пустой блок и «.paths» за ним — не пакеты
+        zon = '.{\n .dependencies = .{},\n .paths = .{ "build.zig", "src" },\n}\n'
+        self.assertEqual(self.deps("build.zig.zon", zon), [])
+        zon = '.{ .dependencies = .{ .a = .{ .url = "u", .lazy = true }, .@"b-c" = .{ .path = "x" } }, .paths = .{""} }'
+        self.assertEqual(self.deps("build.zig.zon", zon), [("zig", "a", ""), ("zig", "b-c", "")])
 
     def test_install_commands(self):
         got = [(d["eco"], d["name"]) for d in manifests.from_command(

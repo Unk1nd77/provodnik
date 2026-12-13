@@ -431,6 +431,24 @@ class GateRouteFirstTests(Hooks):
         self.assertIn("книга пуста", reason)
 
 
+class GateBypassTests(Hooks):
+    """Опыт 2 (13.12): запись книги в никуда и карточка решения своей рукой."""
+    hook = GATE
+
+    def test_take_into_nowhere_is_denied(self):
+        take = "python3 craft.py " + "take . git"
+        self.assertEqual(self.bash(take + " >/dev/null 2>&1"), "deny")
+        self.assertEqual(self.bash(take + " > /dev/null"), "deny")
+        self.assertEqual(self.bash(take), "allow")
+
+    def test_hand_written_decision_card_is_denied(self):
+        card = os.path.join(self.p, "route", "decisions", "001-zig.md")
+        decision, reason = self.run_hook(GATE, "Write", {"file_path": card, "content": "# Решение\n"})
+        self.assertEqual(decision, "deny")
+        self.assertIn("sign.py", reason)
+        self.assertEqual(self.bash("cat > route/decisions/002.md <<'EOF'\nx\nEOF"), "deny")
+
+
 class GuardShlexRegression(Hooks):
     """Регрессия 12.12.2026: hook-errors.log владельца — guard: NameError: name 'shlex' is not defined.
 

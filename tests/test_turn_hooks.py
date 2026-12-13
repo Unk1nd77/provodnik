@@ -407,6 +407,15 @@ class BriefTests(Stand):
                 reason = self.stop(STOP, self.stop_event(cwd=self.elsewhere))
                 self.assertEqual(reason is not None, blocked, reason)
 
+    def test_skill_text_and_hook_feedback_keep_the_sdk_origin(self):
+        """Опыт 2 (13.12): текст скилла (isMeta) сбрасывал turnOrigin «sdk» — краткость резала ответ программе."""
+        self.say_user("сделай")
+        self.rows[-1]["turnOrigin"] = "sdk"
+        self.say_user("Base directory for this skill: …")
+        self.rows[-1]["isMeta"] = True
+        self.say_agent("я" * 300)
+        self.assertIsNone(self.stop(STOP, self.stop_event(cwd=self.elsewhere)))
+
     def test_role_process_answer_is_not_cut(self):
         """Найдено пилотом В1: приёмщик (claude -p с ролью) переписывал отчёт в 150 знаков и терял часть
         для строителя — приёмка не сохранялась."""
@@ -646,9 +655,14 @@ class SessionStartTests(Stand):
 class JournalTests(Stand):
     """Сбой хука за сутки виден в начале следующей сессии, старый — нет."""
 
-    def write_journal(self, when):
+    def write_journal(self, when, root=ROOT):
         with open(os.path.join(self.state, "hook-errors.log"), "w") as handle:
-            handle.write(f"{when.isoformat(timespec='seconds')} stop_check: KeyError: 'x' @ \n")
+            handle.write(f"{when.isoformat(timespec='seconds')} stop_check: KeyError: 'x' @  [{root}]\n")
+
+    def test_crash_of_another_copy_is_not_reported(self):
+        """Опыт 2 (13.12): агентам в worktree пересказывали сбой основной папки."""
+        self.write_journal(datetime.datetime.now() - datetime.timedelta(hours=1), root="/другая/копия")
+        self.assertNotIn("падали", self.start())
 
     def start(self):
         return json.loads(self.run_hook(START, {"cwd": self.p, "hook_event_name": "SessionStart"}))[
