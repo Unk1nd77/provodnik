@@ -30,7 +30,7 @@ PYPI_DJANGO = {"info": {"name": "Django", "summary": "A high-level Python web fr
                         "license": None, "license_expression": "BSD-3-Clause",
                         "project_urls": {"Source": "https://github.com/django/django"}, "classifiers": []},
                "uploaded": "2026-12-02T10:00:00Z", "downloads": 1000}
-PYPI_TOOL = {"info": {"name": "Some_Tool", "summary": "Does things", "version": "1.0", "license": "MIT\n" * 40,
+PYPI_TOOL = {"info": {"name": "Some_Tool", "summary": "Command-line tool for things", "version": "1.0", "license": "MIT\n" * 40,
                       "project_urls": None, "classifiers": ["Environment :: Console"]},
              "uploaded": None, "downloads": 5}
 HEX_PHOENIX = {"name": "phoenix", "html_url": "https://hex.pm/packages/phoenix", "latest_stable_version": "1.8.3",
@@ -115,11 +115,34 @@ class Helpers(unittest.TestCase):
         self.assertEqual(sl.go_module("https://example.com/a/b"), "")
 
     def test_kind_from_words(self):
-        self.assertEqual(sl.kind_of("A high-level Python web framework"), "framework")
-        self.assertEqual(sl.kind_of("Command-line interface for X"), "tool")
-        self.assertEqual(sl.kind_of("Embedded key-value database"), "database")
-        self.assertEqual(sl.kind_of("PostgreSQL database driver"), "library")
-        self.assertEqual(sl.kind_of("Parse dates"), "library")
+        self.assertEqual(sl.kind_of("django", "A high-level Python web framework"), "framework")
+        self.assertEqual(sl.kind_of("x", "Command-line interface for X"), "tool")
+        self.assertEqual(sl.kind_of("x", "Embedded key-value database"), "database")
+        self.assertEqual(sl.kind_of("pg", "PostgreSQL database driver"), "library")
+        self.assertEqual(sl.kind_of("x", "Parse dates"), "library")
+
+    def test_kind_noise_from_names_is_gone(self):
+        # ревью PR #11, п. 4: @types/cli-spinner и typing-extensions выходили «tool»
+        self.assertEqual(sl.kind_of("@types/cli-spinner", "TypeScript definitions for cli-spinner"), "library")
+        self.assertEqual(sl.kind_of("click-cli", "Composable helpers"), "library", "cli в имени — не инструмент")
+        ext = dict(PYPI_TOOL, info=dict(PYPI_TOOL["info"], name="typing_extensions",
+                                        summary="Backported and Experimental Type Hints"))
+        c = sl.pypi_cards([ext])[0]
+        self.assertEqual((c["kind"], c["kind_by"]), ("library", "догадка по описанию"),
+                         "Environment :: Console — не довод")
+        self.assertEqual(sl.eol_cards({"django": DJANGO_EOL})[0]["kind_by"], "endoflife.date")
+
+    def test_prerelease_is_marked(self):
+        # ревью PR #11, п. 11: npm отдаёт предвыпуск как latest
+        for v in ("19.0.0-rc.1", "6.0.0-next.3", "v0.0.0-20230101000000-abcdef123456", "2.0b1", "3.0rc2", "1.2.dev3"):
+            self.assertTrue(sl.prerelease(v), v)
+        for v in ("1.0.0", "v1.12.0", "2024.1", "1.0.post1", None):
+            self.assertFalse(sl.prerelease(v), v)
+        config = {"sources": [{"name": "n", "type": "npm"}]}
+        pre = dict(NPM, package=dict(NPM["package"], version="6.0.0-next.3"))
+        card = sl.cards_from(config, {"n": {"objects": [pre]}})[0]
+        self.assertTrue(card["latest"]["prerelease"])
+        self.assertNotIn("prerelease", sl.cards_from(config, {"n": {"objects": [NPM]}})[0]["latest"])
 
     def test_pypi_names_are_normalized(self):
         self.assertEqual(sl.pypi_id("Typing_Extensions"), "typing-extensions")
@@ -252,6 +275,17 @@ class GoLatest(unittest.TestCase):
 
 
 class Link(unittest.TestCase):
+    def test_programs_and_games_are_not_technologies(self):
+        # ревью PR #11, п. 5: в github.jsonl были программы, игры, примеры
+        lists = [{"url": "u", "lang": "rust", "entries": [
+            ("Applications", "alacritty", "https://github.com/alacritty/alacritty", "A terminal", ""),
+            ("Games", "veloren", "https://github.com/veloren/veloren", "A game", ""),
+            ("Applications", "serde", "https://github.com/serde-rs/serde", "x", ""),
+            ("Parsing", "nom", "https://github.com/rust-bakery/nom", "Parser combinators", "")]}]
+        out = {c["id"]: c for c in sl.link(sl.crate_cards([CRATE]), lists)}
+        self.assertEqual(sorted(out), ["cargo:serde", "gh:rust-bakery/nom"])
+        self.assertIn("Applications", out["cargo:serde"]["domains"], "пакету из реестра раздел добавляется всё равно")
+
     def test_support_goes_to_package_and_lists_add_domains_or_cards(self):
         cards = (sl.eol_cards({"django": DJANGO_EOL}) + sl.pypi_cards([PYPI_DJANGO]) + sl.hex_cards([HEX_PHOENIX]) +
                  sl.crate_cards([CRATE]))
@@ -497,7 +531,7 @@ class Shipped(unittest.TestCase):
         ids = [c["id"] for c in self.cards]
         self.assertEqual(len(ids), len(set(ids)), "id повторяются")
         fields = {"id", "name", "kind", "ecosystem", "lang", "description", "domains", "latest", "support",
-                  "license", "repo", "downloads", "sources", "collected", "checked"}
+                  "license", "repo", "downloads", "sources", "collected", "checked", "kind_by"}
         prefix = {"endoflife": "eol", "github": "gh", "npm": "npm", "pypi": "pypi", "cargo": "cargo", "hex": "hex", "go": "go"}
         for c in self.cards:
             self.assertTrue(fields <= set(c), c["id"])

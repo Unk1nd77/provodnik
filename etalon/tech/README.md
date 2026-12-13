@@ -24,10 +24,10 @@ python3 scripts/stack_library.py build --offline                 # всё из �
 |---|---|
 | `id` | `экосистема:имя` — `eol:python`, `npm:react`, `pypi:django`, `cargo:serde`, `hex:phoenix`, `go:github.com/gin-gonic/gin`, `gh:owner/repo` |
 | `name`, `description` | имя и описание из реестра |
-| `kind` | `language`, `framework`, `library`, `database`, `os`, `server`, `app`, `service`, `device`, `standard`, `tool`. У endoflife.date — их категория; у пакетов — по словам описания, это подсказка |
+| `kind`, `kind_by` | `language`, `framework`, `library`, `database`, `os`, `server`, `app`, `service`, `device`, `standard`, `tool`. `kind_by`: `endoflife.date` — их категория; `догадка по описанию` — у пакетов, по словам (tool — только по описанию, не по имени; `@types/…` — library). Догадку не выдавать за факт |
 | `ecosystem`, `lang` | где распространяется (`endoflife`, `npm`, `pypi`, `cargo`, `hex`, `go`, `github`) и на каком языке |
 | `domains` | разделы awesome-списков и метки endoflife.date: «Web Frameworks», «Databases»… |
-| `latest` | `{version, date}` — последняя стабильная версия по реестру и дата её выпуска; `null` — реестр не знает или не ответил (записи только из списка). У модулей Go с мажором от v2 ещё `module` — путь для `import` (`github.com/jackc/pgx/v5`): id карточки остаётся без `/vN` |
+| `latest` | `{version, date}` — последняя стабильная версия по реестру и дата её выпуска; `null` — реестр не знает или не ответил (записи только из списка). `prerelease: true` — реестр отдаёт как последнюю предвыпуск (`-rc`, `-next`, `b1`, псевдоверсию Go `v0.0.0-…`). У модулей Go с мажором от v2 ещё `module` — путь для `import` (`github.com/jackc/pgx/v5`): id карточки остаётся без `/vN` |
 | `support` | циклы выпуска и конец поддержки по endoflife.date (`product`, `cycles`: `cycle`, `released`, `eol`, `lts`, `latest`); пакету — если endoflife.date знает его по purl |
 | `license`, `repo`, `downloads` | лицензия, репозиторий, загрузки `{count, period}` — у каждого реестра свой период |
 | `sources` | откуда карточка: страница реестра, репозиторий, endoflife.date, awesome-список |
@@ -48,6 +48,6 @@ python3 scripts/stack_library.py build --offline                 # всё из �
 
 ## Источники
 
-`sources.json`: endoflife.date (репозиторий, ~490 продуктов с циклами и концом поддержки), hex.pm (по загрузкам), crates.io (по загрузкам; дата версии — дата её выпуска, отдельным запросом на крейт), PyPI (верх списка hugovk/top-pypi-packages), npm (поиск по ~90 темам; порог загрузок в неделю — `min_weekly` в `sources.json`, сейчас 100 000), awesome-go (каждая запись — модуль, версия из proxy.golang.org: `@latest` и мажоры `/vN` — без них у перешедших на `/vN` выходит выпуск до перехода), awesome-rust, awesome-elixir, awesome-gleam, awesome-zig, awesome-python, awesome-nodejs (разделы — к пакетам по репозиторию, остальное — карточки `gh:`).
+`sources.json`: endoflife.date (репозиторий, ~490 продуктов с циклами и концом поддержки), hex.pm (по загрузкам), crates.io (по загрузкам; дата версии — дата её выпуска, отдельным запросом на крейт), PyPI (верх списка hugovk/top-pypi-packages), npm (поиск по ~90 темам; порог загрузок в неделю — `min_weekly` в `sources.json`, сейчас 100 000), awesome-go (каждая запись — модуль, версия из proxy.golang.org: `@latest` и мажоры `/vN` — без них у перешедших на `/vN` выходит выпуск до перехода), awesome-rust, awesome-elixir, awesome-gleam, awesome-zig, awesome-python, awesome-nodejs (разделы — к пакетам по репозиторию, остальное — карточки `gh:`; записи из разделов с программами, играми, примерами и чтением — `NOT_TECH` в скрипте — карточек `gh:` не заводят).
 
 deps.dev, API endoflife.date, Maven Central и NuGet облачной сессии закрыты; Java/.NET пока только как продукты endoflife.date. Новый источник — запись в `sources.json`, новый тип — функция `fetch_*` и `*_cards` в скрипте.
