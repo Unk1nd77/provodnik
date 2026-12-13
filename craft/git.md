@@ -3,9 +3,9 @@ id: git
 вид: основа
 применяется: files=.gitignore,.gitattributes
 покрывает:
-проверено: 2026-12-12
+проверено: 2026-12-13
 статус: черновик — в прогоне не проверено
-источники: https://github.com/git/git/blob/master/Documentation/git-commit.adoc https://github.com/git/git/blob/master/Documentation/git-push.adoc https://github.com/git/git/blob/master/Documentation/gitattributes.adoc https://github.com/github/docs/blob/main/content/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository.md https://github.com/github/docs/blob/main/content/repositories/working-with-files/managing-large-files/about-large-files-on-github.md
+источники: https://git-scm.com/docs/git-commit https://git-scm.com/docs/SubmittingPatches https://git-scm.com/docs/git-push https://git-scm.com/docs/gitignore https://git-scm.com/docs/gitattributes https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository https://docs.github.com/en/repositories/working-with-files/managing-large-files/about-large-files-on-github https://docs.github.com/en/repositories/working-with-files/managing-large-files/configuring-git-large-file-storage
 проверки: test -f .gitignore || ! git ls-files | grep -iE '(^|/)(\.env|\.dev\.vars)(\.[a-z0-9_-]+)?$|(^|/)id_(rsa|ecdsa|ed25519)$' | grep -viE '\.(example|sample|template)$' || ! git ls-files | grep -E '(^|/)(node_modules|\.venv|venv|__pycache__|\.terraform)/'
 ---
 # Основа: работа с git в проекте
@@ -32,26 +32,26 @@ id: git
 - Сообщение:
   `Add retry limit to webhook sender` / пустая строка / `Sender retried forever on 5xx and blocked the queue.` Заголовок повелительный, без точки; язык — как принято в репо.
 - Концы строк в живом репо: `* text=auto` в `.gitattributes`, затем `git add --renormalize .` отдельным коммитом.
-- `--force-with-lease` перезапишет удалённую ветку, только если она там же, где твоя копия её отслеживания; отказ — кто-то успел запушить.
-- GitHub предупреждает о файле >50 МиБ и отклоняет >100 МиБ: такие — `git lfs track "*.bin"` до первого коммита с ними.
-- Секрет утёк: отозвать/сменить ключ → убрать из кода, читать из окружения. Историю (`git filter-repo --sensitive-data-removal`) переписывать только для неотзываемого и по слову владельца: ломает чужие клоны и PR, а на GitHub старые коммиты ещё видны по SHA.
+- `--force-with-lease` перезапишет удалённую ветку, только если она там же, где твоя копия её отслеживания; отказ — кто-то успел запушить. Фоновый `git fetch` эту защиту обходит.
+- Файл >50 МиБ — предупреждение при push, >100 МиБ GitHub блокирует: такие — `git lfs track "*.bin"` до первого коммита с ними.
+- Секрет утёк: отозвать/сменить ключ → убрать из кода, читать из окружения. Историю (`git filter-repo --sensitive-data-removal`) — только для неотзываемого и по слову владельца: ломает клоны и PR, а на GitHub коммиты ещё видны по SHA.
 
 ## Запрещено
 
 - Коммитить `.env`, `.dev.vars`, приватные ключи, токены, дампы баз, `node_modules/`, `.venv/`, результаты сборки.
 - `git push --force` (без lease), push в `main`/`master`, переписывать опубликованную чужую историю (`rebase`, `commit --amend`, `reset` уже запушенного в общую ветку).
 - `git add -A`, `git add .`, `git commit -a`, если не проверил, что именно попадёт в коммит.
-- Один коммит на всю задачу «WIP», «fix», «update» без тела.
-- Считать, что удаление файла новым коммитом убрало секрет: он остаётся в истории.
+- Один коммит «WIP»/«fix»/«update» без тела на всю задачу.
+- Считать, что удаление файла новым коммитом убрало секрет из истории.
 
 ## Частые ошибки
 
-- `.gitignore` добавлен после коммита — файл уже отслеживается и правило на него не действует. Убрать из индекса: `git rm --cached <путь>`.
-- В `.gitignore` записали `.env*` и заодно скрыли `.env.example` — верни строкой `!.env.example`.
+- `.gitignore` добавлен после коммита — на отслеживаемый файл правило не действует: `git rm --cached <путь>`.
+- `.env*` в `.gitignore` скрыл и `.env.example` — верни строкой `!.env.example` (не сработает, если игнорируется вся папка).
 - `.sh` с CRLF не запускается в Linux — `*.sh text eol=lf`.
 
 ## Готово, когда
 
-- `.gitignore` есть (проверка машиной) и покрывает секреты, зависимости, сборку; `.gitattributes` задаёт концы строк;
+- `.gitignore` есть (проверка машиной) и покрывает секреты, зависимости, сборку; концы строк — в `.gitattributes`;
 - в `git ls-files` нет `.env`, ключей, папок зависимостей;
-- каждый коммит про одно и с осмысленным сообщением, работа в своей ветке, `git status` чистый.
+- коммиты про одно, с осмысленным сообщением, ветка своя, `git status` чистый.
