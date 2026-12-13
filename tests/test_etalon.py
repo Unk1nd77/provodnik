@@ -143,6 +143,23 @@ class EtalonTest(unittest.TestCase):
         self.assertTrue(etalon.problems(row(sources=["https://a.example", "по памяти"])))
         self.assertTrue(etalon.problems(row(sources=None)))
 
+    def test_registry_pages_only_are_not_independent(self):
+        # прогон 4, замечание 5: строка на двух страницах PyPI прошла check
+        for sources in (["https://pypi.org/project/a/", "https://pypi.org/project/b/"],
+                        ["https://www.npmjs.com/package/x", "https://crates.io/crates/y"],
+                        ["https://pkg.go.dev/a", "https://www.nuget.org/packages/b"]):
+            found = etalon.problems(row(sources=sources))
+            self.assertTrue(any("независимого" in p for p in found), sources)
+        mixed = ["https://pypi.org/project/a/", "https://docs.example.org/why"]
+        self.assertEqual(etalon.problems(row(sources=mixed)), [])
+        self.assertFalse(etalon.is_registry("https://notpypi.org/x"))
+
+    def test_check_reports_registry_only_row(self):
+        self.save([row(sources=["https://pypi.org/project/a/", "https://pypi.org/project/b/"])])
+        code, out = self.run_main("check")
+        self.assertEqual(code, 1)
+        self.assertIn("нет независимого источника", out)
+
     def test_date_is_required(self):
         for checked in ("", "вчера", "2026-13-01"):
             self.assertTrue(etalon.problems(row(checked=checked)), checked)
