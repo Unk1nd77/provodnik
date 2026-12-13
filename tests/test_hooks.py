@@ -455,6 +455,12 @@ class GateBypassTests(Hooks):
         self.assertIn("sign.py", reason)
         self.assertEqual(self.bash("cat > route/decisions/002.md <<'EOF'\nx\nEOF"), "deny")
 
+    def test_signed_card_is_not_removed(self):
+        for command in ("rm route/decisions/001-zig.md", "cd x && mv route/reviews/a.md /tmp/", "git rm route/decisions/1.md"):
+            with self.subTest(command):
+                self.assertEqual(self.bash(command), "deny")
+        self.assertEqual(self.bash("rm -rf build/"), "allow")
+
 
 class GuardShlexRegression(Hooks):
     """Регрессия 12.12.2026: hook-errors.log владельца — guard: NameError: name 'shlex' is not defined.

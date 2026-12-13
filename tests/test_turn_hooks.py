@@ -416,6 +416,10 @@ class BriefTests(Stand):
         self.say_agent("я" * 300)
         self.assertIsNone(self.stop(STOP, self.stop_event(cwd=self.elsewhere)))
 
+    def test_role_process_gets_no_law_checks(self):
+        """Опыт 3 (13.12): хук в процессе разведчика требовал «До кода» и портил карточку."""
+        self.assertIsNone(self.brief("я" * 300, env={"PROVODNIK_ROLE": "scout"}))
+
     def test_role_process_answer_is_not_cut(self):
         """Найдено пилотом В1: приёмщик (claude -p с ролью) переписывал отчёт в 150 знаков и терял часть
         для строителя — приёмка не сохранялась."""

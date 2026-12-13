@@ -193,6 +193,8 @@ def main():
         return
     if event.get("stop_hook_active"):
         return  # Claude уже продолжает работу из-за хука: второй раз не останавливаем
+    if os.environ.get("PROVODNIK_ROLE"):
+        return  # опыт 3 (13.12): законы проекта — забота строителя; в роли хук портил карточку и тратил «один раз»
     cwd = event.get("cwd") or os.getcwd()
 
     import rules  # noqa: E402
