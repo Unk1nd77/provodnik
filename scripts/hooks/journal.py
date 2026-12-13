@@ -22,12 +22,27 @@ def crashed(hook):
           + " @ " + (traceback.format_exc().strip().splitlines()[-3].strip()[:120] if traceback.format_exc().count("\n") > 3 else ""))
 
 
-def recent(hours=24):
-    """Сколько сбоев за последние часы и последний из них."""
+HOOKS = os.path.dirname(os.path.abspath(__file__))
+
+
+def fixed(line, hooks=HOOKS):
+    """Файл упавшего хука изменён позже сбоя — сбой, скорее всего, уже исправлен, пугать им незачем.
+    Время в журнале — до секунды, поэтому «позже» — больше чем на секунду."""
+    try:
+        when = datetime.datetime.fromisoformat(line[:19])
+        hook = line[20:].split(":", 1)[0].strip()
+        changed = os.path.getmtime(os.path.join(hooks, hook + ".py"))
+    except (ValueError, OSError):
+        return False
+    return datetime.datetime.fromtimestamp(changed) > when + datetime.timedelta(seconds=1)
+
+
+def recent(hours=24, hooks=HOOKS):
+    """Сколько сбоев за последние часы и последний из них; сбои уже исправленных хуков не в счёт."""
     try:
         lines = open(PATH).read().splitlines()
     except OSError:
         return 0, ""
     edge = (datetime.datetime.now() - datetime.timedelta(hours=hours)).isoformat(timespec="seconds")
-    fresh = [line for line in lines if line[:19] >= edge]
+    fresh = [line for line in lines if line[:19] >= edge and not fixed(line, hooks)]
     return len(fresh), fresh[-1] if fresh else ""
