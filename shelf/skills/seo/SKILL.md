@@ -149,7 +149,6 @@ Fix: Generate a unique title per product using the product name and primary cate
 
 ## Related Skills
 
-- `seo-specialist`
-- `frontend-patterns`
-- `brand-voice`
+- `seo-specialist` (agent)
 - `market-research`
+- `frontend-ui-engineering`

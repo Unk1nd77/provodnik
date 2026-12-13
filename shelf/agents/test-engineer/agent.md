@@ -91,6 +91,5 @@ When analyzing test coverage:
 
 ## Composition
 
-- **Invoke directly when:** the user asks for test design, coverage analysis, or a Prove-It test for a specific bug.
-- **Invoke via:** `/ship` (parallel fan-out for coverage gap analysis alongside `code-reviewer` and `security-auditor`). `/test` runs the `test-driven-development` skill in the main session and does not spawn this persona.
-- **Do not invoke from another persona.** Recommendations to add tests belong in your report; the user or a slash command decides when to act on them. See [docs/agents.md](../docs/agents.md).
+- **Hired by:** the Provodnik orchestrator from the shelf (`registry.py hire test-engineer`) for a step of the route in `ROUTE.md`, or directly when the user asks for test design, coverage analysis or a Prove-It test for a bug.
+- **Do not invoke other personas.** If the work needs another role (`quality-reviewer`, `security-auditor`), put it in your report as a recommendation; the orchestrator decides who is hired next.
