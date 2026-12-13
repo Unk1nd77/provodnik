@@ -78,13 +78,14 @@ main = origin/main = `3ee3c3d`, CI зелёный. Push сделала «Поч�
 | `tools/night.py`, `tests/test_night.py`, `docs/runs/night*`, `scripts/night_plant.py` | Починка 16 ошибок | не трогать |
 | `tools/v1.py`, `docs/runs/v1-*`, `docs/runs/v1-audits/` | Починка 16 ошибок (В1; облачные ветки v1/* — только через неё и по слову владельца) | не трогать |
 | `library/`, `scripts/library.py`, `tests/test_library*`, `docs/library-*` | Библиотека | не трогать |
-| `docs/ROADMAP.md` | Dark factory (черновик цели — в заметках группы) | не трогать |
+| `docs/ROADMAP.md` | Dark factory — перенос черновика цели «устав и цех» (задача от 11:40, по слову владельца); дифф читает владелец до push | не трогать |
 | `docs/work-registry.md` | диспетчер | правят только строку своей сессии |
 | `etalon/tech/` (новое), `scripts/stack_library.py` (новое), его тесты | облачная (а) — ещё не запущена | не трогать |
 | строки `etalon/stack.json`, `etalon/solutions.json`, `etalon/sources.json` | облачная (б) — ещё не запущена | не трогать |
 | `craft/dotnet*`/`csharp-dotnet.md`, `php.md`, `go.md`, `java.md`, `kotlin.md`, `kubernetes.md`, `swift.md` | облачная (в) — ещё не запущена | не трогать |
 | `scripts/etalon.py` | ночная очередь (задача «нет независимого источника») | (а) и (б) не трогают |
-| `scripts/alarms.py`, `scripts/cost.py`, `hooks/` | ночная очередь | только через очередь |
+| `scripts/alarms.py`, `tests/test_alarms*` | Описание Проводника — `diff.noprefix` (задача от 11:40, по слову владельца); после коммита — снова ночная очередь | не трогать |
+| `scripts/cost.py` | ночная очередь | только через очередь |
 | `scripts/hooks/gate.py`, `scripts/hooks/session_start.py`, `scripts/rules.py` (craft_checks, quick_checks), `scripts/manifests.py`, `scripts/sign.py`, `agents/scout.md`, `skills/provodnik/{SKILL,task,build,agents}.md`, их тесты | Библиотека — правки по опыту 2 (13.12), закоммичено | свободно |
 | всё прочее (`craft/` остальное, `skills/`, `agents/`, `scripts/` остальное) | свободно — сначала вписать строку сюда | — |
 
@@ -131,15 +132,14 @@ kubeconform (`craft/kubernetes.md`), swift build/test (`craft/swift.md`). Пра
 
 ## Ждёт решения владельца
 
+- [x] 11:40 — «дай им задачи»: `alarms.py` → «Описание Проводника», цель в ROADMAP → «Dark factory».
+
 - [ ] Ветки В1: `v1/cloud-pilot`, `v1/cloud-run`, `v1/rerun-10-12`; pilot и run конфликтуют между собой в `docs/runs/v1-results.jsonl`
       (каждая с main сливается чисто). Предложение: влить `v1/cloud-run`, строку задачи 1 перенести из pilot,
       делает «Починка 16 ошибок». **[Влить так] [Подождать перепрогона 10 и 12]**
 - [ ] Запустить облачные (а), (б), (в) — карточки в сессии диспетчера. **[Все три] [Только (б) и (в)]**
 - [x] Push main — сделан, `3ee3c3d`, CI зелёный.
 - [x] PR #10 слит по слову владельца (`84473d8`), CI на main зелёный; облачная (б) в ветку `claude/zen-cerf-l7zcc4` больше не коммитит.
-- [ ] `scripts/alarms.py` и `diff.noprefix`: кому чинить. **[«Описание Проводника»] [В ночную очередь]**
-- [ ] Свободны «Библиотека» и «Dark factory»: дать работу или архивировать. **[Архивировать] [Дам задачи]**
-- [ ] Dark factory: перенести черновик цели («устав и цех») в `docs/ROADMAP.md`. **[Да] [Нет]**
 - [ ] Удалить с origin влитые `claude/great-einstein-wbstpu` и `night/2026-12-12-1`. **[Удалить] [Оставить]**
 - [ ] Закрыть issue #8 (CI на main зелёный). **[Закрыть] [Оставить]**
 - [ ] burmalda: CI main красный 8 дней, 3 PR висят. **[Чинить main] [Закрыть PR]**
