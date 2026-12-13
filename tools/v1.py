@@ -3,6 +3,7 @@
 
   python3 tools/v1.py run [номер …]   # задачи по очереди; уже записанные в итог пропускаются
   python3 tools/v1.py report          # сводка по docs/runs/v1-results.jsonl
+  python3 tools/v1.py read <номер>    # минуты владельца: показать итог и аудит задачи, замерить чтение
   python3 tools/v1.py clean           # убрать worktree и ветки v1/*
 
 Одна задача: worktree с веткой v1/<n> → сценарист (holdout.py write) → строитель (claude -p sonnet, до 3 кругов)
@@ -38,7 +39,7 @@ ROUTE = """# Задача В1-{n}
 
 | № | Шаг | Кто | Проверка | Статус |
 |---|---|---|---|---|
-| 1 | {words} | строитель | приёмка | в работе |
+| 1 | {words} | строитель | аудит+приёмка | в работе |
 
 Как запускать: скрипты — `python3 scripts/<имя>.py`, тесты — `{tests}`.
 """
@@ -209,8 +210,18 @@ def alarm_kinds(wt, base):
         return ["не прочитаны"]
 
 
+def forecast(now=None):
+    """Вилка цены до работы (цель Ц2, scripts/price.py) — та же, что у ночей: tools/night.py forecast."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import night  # noqa: E402
+    return night.forecast(ROOT, now)
+
+
 def run_one(n, words, planted, base):
     t0, usd, log = time.time(), 0.0, {"n": n, "words": words, "planted": planted}
+    # Ц2: вилку называем до первого вызова модели; date — начало работы, с секундами (price.py сверяет named ≤ date)
+    log["date"] = datetime.datetime.now().isoformat(timespec="seconds")
+    log["forecast"] = forecast(log["date"])
     wt = worktree(n, words, base)
     have = sh([sys.executable, os.path.join(ROOT, "scripts", "holdout.py"), "count", wt], wt).stdout
     if re.search(r"сценариев: [1-9]", have):  # повторный запуск после сбоя — сценарии уже есть
@@ -260,8 +271,7 @@ def run_one(n, words, planted, base):
         usd += cost
         with open(os.path.join(WORK, f"audit-t{n:02d}.md"), "w") as handle:
             handle.write(text)
-    log.update(usd=round(usd, 3), minutes=round((time.time() - t0) / 60, 1),
-               date=datetime.datetime.now().isoformat(timespec="minutes"))
+    log.update(usd=round(usd, 3), minutes=round((time.time() - t0) / 60, 1))
     return log
 
 
@@ -319,6 +329,30 @@ def report():
     return 0
 
 
+def read(n, ask=input, clock=time.time):
+    """Минуты владельца: показывает итог задачи и её аудит, ждёт Enter, пишет прошедшие минуты в owner_minutes.
+    Время чтения меряется самим чтением, а не оценкой задним числом; повторное чтение прибавляется."""
+    with open(RESULTS) as handle:
+        rows = [json.loads(line) for line in handle if line.strip()]
+    row = next((r for r in rows if r.get("n") == n), None)
+    if row is None:
+        print(f"В1-{n} в итоге нет.")
+        return 1
+    print(f"В1-{n}: {row.get('words', '')}\nВердикт: {row.get('verdict')} · {', '.join(r.get('passed', '') for r in row.get('rounds', []))}"
+          f" · аудит {row.get('audit', '—')}")
+    audit_file = os.path.join(WORK, f"audit-t{n:02d}.md")
+    if os.path.exists(audit_file):
+        with open(audit_file) as handle:
+            print(handle.read())
+    start = clock()
+    ask("Прочитал — Enter: ")
+    row["owner_minutes"] = round(row.get("owner_minutes", 0) + (clock() - start) / 60, 1)
+    with open(RESULTS, "w") as handle:
+        handle.write("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows))
+    print(f"Минуты владельца на В1-{n}: {row['owner_minutes']}.")
+    return 0
+
+
 def clean():
     for line in sh(["git", "worktree", "list", "--porcelain"], ROOT).stdout.splitlines():
         if line.startswith("worktree ") and line[9:].startswith(WORK):
@@ -334,6 +368,8 @@ if __name__ == "__main__":
         sys.exit(run([int(a) for a in sys.argv[2:]]))
     if mode == "report":
         sys.exit(report())
+    if mode == "read":
+        sys.exit(read(int(sys.argv[2])))
     if mode == "clean":
         sys.exit(clean())
     print(__doc__)

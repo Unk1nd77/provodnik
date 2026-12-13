@@ -165,5 +165,60 @@ class PlantTest(unittest.TestCase):
         self.assertEqual(v1.MISS["added"], 1)
 
 
+class RunTest(unittest.TestCase):
+    """Маршрут задачи, вилка цены до работы (Ц2) и минуты владельца — без живых вызовов модели."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.dir = os.path.realpath(self.tmp.name)
+        self.results = os.path.join(self.dir, "results.jsonl")
+        for name, value in (("RESULTS", self.results), ("WORK", self.dir)):
+            patcher = mock.patch.object(v1, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def test_route_template_keeps_law_5(self):
+        """Аудитор трижды отметил: у последнего шага учебного маршрута «приёмка» вместо «аудит+приёмка»."""
+        sys.path.insert(0, os.path.join(ROOT, "scripts"))
+        import rules  # noqa: E402
+        route = v1.ROUTE.format(n=1, words="правка", tests=v1.TESTS)
+        self.assertEqual([p for p in rules.check_drift(self.dir, route) if "закон 5" in p], [])
+
+    def test_forecast_is_named_before_the_first_model_call(self):
+        """Ц2: вилка в строке задачи до работы, в формате scripts/price.py; сценарист упал — модель не звали."""
+        sys.path.insert(0, os.path.join(ROOT, "scripts"))
+        import price  # noqa: E402
+        failed = subprocess.CompletedProcess([], 1, "сценарист упал", "")
+        with mock.patch.object(v1, "worktree", return_value=self.dir), \
+                mock.patch.object(v1, "sh", return_value=failed), \
+                mock.patch.object(v1, "claude", side_effect=AssertionError("модель не должна вызываться")):
+            log = v1.run_one(3, "правка", False, "base")
+        self.assertIn("сценарист", log["error"])
+        bounds, why = price.fork(log)
+        self.assertIsNotNone(bounds, why)
+        self.assertLessEqual(bounds[0], bounds[1])
+        self.assertLessEqual(log["forecast"]["named"], log["date"])
+
+    def test_read_measures_owner_minutes_and_adds_up(self):
+        rows = [{"n": 1, "verdict": "принять", "rounds": [{"passed": "Пройдено: 3 из 3"}]}, {"n": 2, "verdict": "вернуть"}]
+        with open(self.results, "w") as handle:
+            handle.write("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows))
+        with open(os.path.join(self.dir, "audit-t01.md"), "w") as handle:
+            handle.write("ИТОГ: чисто\n")
+        ticks = iter([0, 90, 1000, 1030])
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            for _ in range(2):
+                self.assertEqual(v1.read(1, ask=lambda prompt: "", clock=lambda: next(ticks)), 0)
+        self.assertIn("ИТОГ: чисто", out.getvalue())
+        with open(self.results) as handle:
+            saved = [json.loads(line) for line in handle]
+        self.assertEqual(saved[0]["owner_minutes"], 2.0)  # 1.5 + 0.5
+        self.assertNotIn("owner_minutes", saved[1])
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(v1.read(9, ask=lambda prompt: ""), 1)
+
+
 if __name__ == "__main__":
     unittest.main()

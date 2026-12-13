@@ -77,6 +77,13 @@ class NightTest(unittest.TestCase):
     def branch_file(self, log, path):
         return self.git(self.repo, "show", f"{log['branch']}:{path}")
 
+    def test_route_template_keeps_law_5(self):
+        """Как в В1: у последнего шага учебного маршрута — «аудит+приёмка» (закон 5)."""
+        sys.path.insert(0, os.path.join(ROOT, "scripts"))
+        import rules  # noqa: E402
+        route = night.ROUTE.format(id="x", words="правка", tests=night.TESTS)
+        self.assertEqual([p for p in rules.check_drift(self.repo, route) if "закон 5" in p], [])
+
     def test_queue_reads_items_and_continuations(self):
         items = night.read_queue(os.path.join(self.repo, night.QUEUE))
         self.assertEqual([(i["done"], i["text"]) for i in items],
