@@ -77,6 +77,25 @@ class MutantsTest(unittest.TestCase):
         self.assertEqual(result["убито"], 8)
 
 
+class StaleBytecodeTest(unittest.TestCase):
+    def test_same_size_rewrite_in_same_second_is_not_run_from_old_bytecode(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            test = ("import unittest\nimport mod\n\nclass T(unittest.TestCase):\n"
+                    "    def test_x(self):\n        self.assertEqual(mod.X, 1)\n")
+            with open(os.path.join(tmp, "test_mod.py"), "w") as handle:
+                handle.write(test)
+            path = os.path.join(tmp, "mod.py")
+            with open(path, "w") as handle:
+                handle.write("X = 1\n")
+            os.utime(path, (1_700_000_000, 1_700_000_000))
+            self.assertTrue(measure_mutants.run_tests(tmp, ["test_mod"], 60))
+            with open(path, "w") as handle:
+                handle.write("X = 2\n")
+            os.utime(path, (1_700_000_000, 1_700_000_000))
+            self.assertFalse(measure_mutants.run_tests(tmp, ["test_mod"], 60))
+            self.assertFalse(os.path.exists(os.path.join(tmp, "__pycache__")))
+
+
 class CostDedupTest(unittest.TestCase):
     def test_copies_counted_twice_until_cutoff(self):
         with tempfile.TemporaryDirectory() as tmp:

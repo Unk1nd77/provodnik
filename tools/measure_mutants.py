@@ -110,7 +110,10 @@ def export(rev, into, root=ROOT):
 def run_tests(copy, modules, timeout):
     """True — тесты зелёные."""
     try:
-        done = subprocess.run([sys.executable, "-m", "unittest", "-q", *modules], cwd=copy,
+        # без байт-кода: pyc сверяет только время (до секунды) и размер, и мутант того же размера, записанный
+        # в ту же секунду, запускал бы прежний байт-код — выжившие мутанты зависели бы от скорости машины
+        env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
+        done = subprocess.run([sys.executable, "-B", "-m", "unittest", "-q", *modules], cwd=copy, env=env,
                               capture_output=True, timeout=timeout)
     except subprocess.TimeoutExpired:
         return False
