@@ -43,6 +43,9 @@ sys.exit(int(os.environ.get("STUB_CODE", "0")))
 TASK = "Проверь шаг: файл a.py, масштаб — один человек, хорошо, когда тесты зелёные."
 
 
+CARD = "\n**Покрывает:** pkg:x\n**Проверено:** 2026-12-13\n**Убираем:** ничего\n\n## Что смотрел\n\n| Вариант | Итог | Источник |\n|---|---|---|\n| a | да | https://a.example/1 |\n| b | нет | https://b.example/2 |\n\n## Чужие грабли\n\n| На чём | Что мы | Источник |\n|---|---|---|\n| x | y | https://a.example/1 |\n"  # годная карточка: sign.py негодную не подписывает
+
+
 class Stand(unittest.TestCase):
     """Проект с ROUTE.md, свой HOME, заглушка claude в PATH."""
 
@@ -246,8 +249,8 @@ class SignTests(Stand):
 
     # --- разведчик: карточка, не итог
     def test_scout_card_is_numbered_and_signed(self):
-        self.review("**Работа:** Выбор базы\n**Вердикт:** брать готовое", role="scout")
-        out = self.review("Работа: Очередь задач\nВердикт: своё", role="scout")
+        self.review("**Работа:** Выбор базы\n**Вердикт:** взять готовое" + CARD, role="scout")
+        out = self.review("Работа: Очередь задач\nВердикт: писать своё" + CARD, role="scout")
         self.assertEqual(out.returncode, 0, out.stdout)
         cards = self.reports("decisions")
         self.assertEqual(cards, ["route/decisions/001-выбор-базы.md", "route/decisions/002-очередь-задач.md"])
@@ -255,7 +258,7 @@ class SignTests(Stand):
 
     def test_scout_notes_before_card_go_after_it(self):
         """Опыт 2 (13.12): разведчик начинал с «ВНИМАНИЕ про ROUTE.md» — карточка уходит первой, замечания за ней."""
-        out = self.review("ВНИМАНИЕ: в ROUTE.md нет масштаба.\n\n# Решение\n**Работа:** Сервер\n**Вердикт:** брать",
+        out = self.review("ВНИМАНИЕ: в ROUTE.md нет масштаба.\n\n# Решение\n**Работа:** Сервер\n**Вердикт:** взять готовое" + CARD,
                           role="scout")
         self.assertEqual(out.returncode, 0, out.stdout)
         with open(os.path.join(self.p, self.reports("decisions")[0])) as handle:
@@ -263,13 +266,20 @@ class SignTests(Stand):
         self.assertTrue(text.startswith("# Решение"), text)
         self.assertIn("## Замечания\n\nВНИМАНИЕ", text)
 
+    def test_unfit_card_is_reordered_once_then_refused(self):
+        """Опыт 3 (13.12): подписанная карточка была негодна (ссылки без https://)."""
+        out = self.review("**Работа:** Выбор базы\n**Вердикт:** взять готовое\nисточник hex.pm/x", role="scout")
+        self.assertEqual(out.returncode, 1)
+        self.assertIn("повторяю заказ", out.stdout)
+        self.assertEqual(self.reports("decisions"), [])
+
     def test_scout_without_verdict_line_is_rejected(self):
         out = self.review("**Работа:** Выбор базы\nбрать готовое", role="scout")
         self.assertEqual(out.returncode, 1)
         self.assertEqual(self.reports("decisions"), [])
 
     def test_scout_does_not_record_a_step(self):
-        self.review("Работа: X\nВердикт: брать", "--step", "3", role="scout")
+        self.review("Работа: X\nВердикт: взять готовое" + CARD, "--step", "3", role="scout")
         self.assertFalse(os.path.exists(os.path.join(self.p, "route", "gates.json")))
 
     # --- подписанный отчёт принадлежит своему шагу и своему итогу

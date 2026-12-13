@@ -131,6 +131,13 @@ def craft_gate(project, rel, content):
         library = os.path.join(ROOT, "scripts", "library.py")
         NOTES.append(f"Проводник: {rel} — {craft.gap_text(tech, project)} Сначала поищи готовое: "
                      f"python3 {library} find {tech} (и --kind link). Без строки отступления хук конца хода вернёт шаг.")
+    if craft.tech_of(rel) and not os.path.exists(os.path.join(project, rel)):
+        import holdout  # noqa: E402
+        route = read(os.path.join(project, "ROUTE.md")) or ""
+        if "Оживлен" not in route and not holdout.count(project):
+            deny(f"{rel} — код до скрытых сценариев. Сначала "
+                 f"python3 {os.path.join(ROOT, 'scripts', 'holdout.py')} write {project} --words <файл со словами "
+                 "человека> (сценарист — отдельный процесс), потом код (build.md, опыт 3).")
     missing = craft.missing_for_file(project, rel, content)
     if not missing:
         return

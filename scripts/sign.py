@@ -154,6 +154,15 @@ def run(project, role, opt):
             reply = reply[start.start():].rstrip() + "\n\n## Замечания\n\n" + reply[:start.start()].strip()
         if not re.search(r"(?mi)^\*{0,2}Вердикт", reply):
             raise ValueError("разведчик не вернул карточку (нет строки «Вердикт»): " + reply[-300:])
+        import decisions  # noqa: E402
+        flaws = decisions.problems(decisions.parse_card(reply))
+        if flaws and not opt.get("_again"):  # опыт 3: подписанная карточка была негодна (ссылки без https://)
+            print("разведчик: карточка негодна (" + "; ".join(flaws) + ") — повторяю заказ один раз")
+            again = dict(opt, _again=True, task=task + "\n\nПрошлая карточка негодна: " + "; ".join(flaws)
+                         + ". Исправь это; источники — полными адресами https://…")
+            return run(project, role, again)
+        if flaws:
+            raise ValueError("карточка разведчика негодна и после повтора: " + "; ".join(flaws))
         job = re.search(r"(?mi)^\*{0,2}Работа:?\*{0,2}:?\s*(.+)$", reply)
         rel, verdict = next_card(project, job.group(1) if job else role), "card"
     else:
