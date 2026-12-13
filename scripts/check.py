@@ -92,6 +92,9 @@ def scan(paths):
 
 
 def main():
+    if {"--help", "-h"} & set(sys.argv[1:]):  # справка по просьбе — не ошибка
+        print(__doc__)
+        return 0
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     if not args:
         print(__doc__)
