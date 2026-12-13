@@ -1,0 +1,19 @@
+{
+  "name": "seo-specialist",
+  "kind": "agent",
+  "layer": "shelf",
+  "role": "SEO-аудитор (агент)",
+  "stages": [
+    "продвижение",
+    "ревью"
+  ],
+  "does": "Проводит SEO-аудит сайта только на чтение и выдаёт находки по важности с точными исправлениями.",
+  "hire_when": "Нужна независимая проверка сайта перед запуском или после переделки",
+  "not_when": "Нет веб-страниц; нужен текст, а не аудит",
+  "needs": "Репозиторий сайта или адреса страниц",
+  "returns": "Отчёт [ВАЖНОСТЬ] / место / проблема / исправление",
+  "status": "эталон",
+  "source": "agents/seo-specialist.md (github.com/affaan-m/ECC, коммит 4adeee6732a12d1540f49a4d50a38ce8c97f9a53), MIT",
+  "path": "shelf/agents/seo-specialist/agent.md",
+  "catalog": "affaan-m/seo-specialist"
+}

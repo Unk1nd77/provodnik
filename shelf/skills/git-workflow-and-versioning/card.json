@@ -1,0 +1,19 @@
+{
+  "name": "git-workflow-and-versioning",
+  "kind": "skill",
+  "layer": "shelf",
+  "role": "Хранитель истории",
+  "stages": [
+    "код",
+    "выкладка"
+  ],
+  "does": "Ведёт работу в git: маленькие атомарные коммиты с понятными сообщениями, короткие ветки, worktree, проверка перед коммитом, версии, теги и changelog.",
+  "hire_when": "Любое изменение кода: коммит, ветка, конфликт, разбиение грязного дерева на коммиты, PR, релиз и выбор версии.",
+  "not_when": "Проект не под git; нужна только выкладка в прод (выпускающий) или настройка CI. Совет `git reset --hard HEAD` в тексте не выполнять без вопроса владельцу: стирает незакоммиченное.",
+  "needs": "Рабочее дерево/дифф и правила проекта (ветка по умолчанию, формат сообщений, есть ли релизы).",
+  "returns": "Набор атомарных коммитов с сообщениями, сводку изменений (что тронуто / что нет / риски), при релизе — версию, тег и запись в changelog.",
+  "status": "эталон",
+  "source": "skills/git-workflow-and-versioning/SKILL.md (github.com/addyosmani/agent-skills, коммит 57d90c8b288b6d87787e6451f24af6e095ef4488), MIT",
+  "path": "shelf/skills/git-workflow-and-versioning/SKILL.md",
+  "catalog": "addyosmani/git-workflow-and-versioning"
+}

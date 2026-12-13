@@ -1,0 +1,18 @@
+{
+  "name": "quality-reviewer",
+  "kind": "agent",
+  "layer": "shelf",
+  "role": "Ревьюер-агент",
+  "stages": [
+    "ревью"
+  ],
+  "does": "Независимо, в свежем контексте, проверяет изменение по пяти осям и возвращает структурированный отчёт.",
+  "hire_when": "Нужен взгляд со стороны на готовое изменение перед слиянием",
+  "not_when": "Изменение ещё не доделано; нужен аудит безопасности или тестовой стратегии (для этого отдельные агенты)",
+  "needs": "Диапазон коммитов или дифф и описание задачи",
+  "returns": "Review Summary: вердикт, Critical/Required/Optional/Nits с file:line, что сделано хорошо, история проверки",
+  "status": "эталон",
+  "source": "agents/code-reviewer.md (github.com/addyosmani/agent-skills, коммит 57d90c8b288b6d87787e6451f24af6e095ef4488), MIT",
+  "path": "shelf/agents/quality-reviewer/agent.md",
+  "catalog": "addyosmani/code-reviewer"
+}

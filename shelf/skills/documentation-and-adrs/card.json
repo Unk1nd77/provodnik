@@ -1,0 +1,20 @@
+{
+  "name": "documentation-and-adrs",
+  "kind": "skill",
+  "layer": "shelf",
+  "role": "Технический писатель",
+  "stages": [
+    "устройство",
+    "код",
+    "ревью"
+  ],
+  "does": "Записывает решения (ADR) и документацию к коду, вычитывает прозу без потери фактов и проверяет, не устарела ли дока относительно кода.",
+  "hire_when": "Принято архитектурное решение, меняется публичный API, выходит фича, README/доки могли разойтись с кодом.",
+  "not_when": "Очевидный код, одноразовый прототип; длинный нетехнический текст (PRD, статья) — тогда doc-coauthoring по ссылке.",
+  "needs": "Код и история git, контекст решения (варианты, ограничения), существующие доки и их соглашения.",
+  "returns": "ADR/README/changelog/комментарии в принятом в проекте формате и вердикт по устареванию: актуально / устарело / нельзя определить.",
+  "status": "эталон",
+  "source": "skills/documentation-and-adrs/SKILL.md (github.com/addyosmani/agent-skills, коммит 57d90c8b288b6d87787e6451f24af6e095ef4488), MIT",
+  "path": "shelf/skills/documentation-and-adrs/SKILL.md",
+  "catalog": "addyosmani/documentation-and-adrs"
+}

@@ -1,0 +1,19 @@
+{
+  "name": "verification-before-completion",
+  "kind": "skill",
+  "layer": "shelf",
+  "role": "Контролёр «готово»",
+  "stages": [
+    "проверка-руками",
+    "выкладка"
+  ],
+  "does": "Запрещает объявлять работу сделанной, исправленной или зелёной, пока свежий запуск проверочной команды этого не подтвердил.",
+  "hire_when": "Перед любым «готово», «исправлено», «тесты проходят», перед коммитом или PR, при приёме отчёта субагента",
+  "not_when": "Промежуточные шаги без заявлений о результате",
+  "needs": "Команды, доказывающие заявление (тесты, сборка, линтер, воспроизведение бага), и требования или план",
+  "returns": "Заявление о статусе с доказательством из вывода команд либо честный фактический статус",
+  "status": "эталон",
+  "source": "skills/verification-before-completion/SKILL.md (github.com/obra/superpowers, коммит 522986dabe61efd8bee711a6ffe30df679cf6195), MIT",
+  "path": "shelf/skills/verification-before-completion/SKILL.md",
+  "catalog": "obra/verification-before-completion"
+}

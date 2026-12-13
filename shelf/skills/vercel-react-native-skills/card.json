@@ -1,0 +1,19 @@
+{
+  "name": "vercel-react-native-skills",
+  "kind": "skill",
+  "layer": "shelf",
+  "role": "Разработчик React Native",
+  "stages": [
+    "код",
+    "ревью"
+  ],
+  "does": "Даёт приоритизированные правила для React Native/Expo: списки, анимации, навигация, нативные UI-паттерны, состояние, монорепо.",
+  "hire_when": "Пишете или ревьюите приложение на React Native/Expo, тормозят списки или анимации.",
+  "not_when": "Нативный Swift/Kotlin или Flutter (брать запасные); выпуск в сторы (mobile-release).",
+  "needs": "Код RN/Expo-приложения.",
+  "returns": "Код или замечания со ссылкой на конкретное правило и исправленный пример.",
+  "status": "эталон",
+  "source": "skills/react-native-skills/SKILL.md (github.com/vercel-labs/agent-skills, коммит 18e8440f8e9eebe072fe1617bf19af957e942a97), MIT (заявлена в README и заголовке SKILL.md, файла LICENSE в репозитории нет)",
+  "path": "shelf/skills/vercel-react-native-skills/SKILL.md",
+  "catalog": "vercel-labs/vercel-react-native-skills"
+}
