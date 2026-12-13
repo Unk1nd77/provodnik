@@ -17,7 +17,7 @@
 «экосистема:имя», как в etalon/stack.json: npm:react, pypi:django, cargo:serde, hex:phoenix,
 go:github.com/gin-gonic/gin, eol:python (продукт endoflife.date), gh:owner/repo (есть только в awesome-списке).
 
-Карточка: id, name, kind, ecosystem, lang, description, domains (разделы awesome-списков и метки
+Карточка: id, name, kind, kind_by (откуда вид: endoflife.date или догадка по описанию), ecosystem, lang, description, domains (разделы awesome-списков и метки
 endoflife.date), latest {version, date; у Go с мажором /vN ещё module — путь для import), support (циклы выпуска и конец поддержки по endoflife.date),
 license, repo, downloads {count, period}, sources (откуда взято), collected (дата сборки), checked.
 
@@ -71,6 +71,11 @@ KIND_WORDS = (
     ("database", r"\b(?:embedded |key[- ]value |time[- ]series |graph |document |vector )?database\b(?! (?:driver|client|adapter|access|migration|librar))"),
     ("tool", r"\bcommand[- ]line\b|\bcli\b|\btool\b|\blinter\b|\bformatter\b|\bbundler\b|\btask runner\b"),
 )
+# Разделы awesome-списков с готовыми программами, играми, примерами и чтением — не технологии:
+# карточку gh: такая запись не заводит (пакету из реестра раздел всё равно добавляется).
+NOT_TECH = (r"application|\bapps?\b|\bgames?\b|emulator|example|funny|showcase|text editor|productivity|"
+            r"tutorial|\bbooks?\b|course|blog|podcast|video|article|resource|community|newsletter|conference|"
+            r"\bpeople\b|learning|websites?\b|who uses|projects using|operating system|editor plugin|\bide\b")
 # purl из identifiers endoflife.date → экосистема карточки.
 PURL_ECO = {"npm": "npm", "pypi": "pypi", "cargo": "cargo", "hex": "hex", "golang": "go"}
 
@@ -89,12 +94,33 @@ def day(value):
     return m.group(1) if m else None
 
 
-def kind_of(text, default="library"):
-    text = " " + (text or "").lower() + " "
+def kind_of(name, text, default="library"):
+    """Вид пакета — догадка по словам (в карточке kind_by: «догадка по описанию»): framework и database —
+    по имени и описанию, tool — только по описанию («cli» в имени бывает и у библиотеки), типы
+    TypeScript (@types/…) — всегда library."""
+    if (name or "").startswith("@types/"):
+        return default
+    both = " " + ((name or "") + " " + (text or "")).lower() + " "
+    only_text = " " + (text or "").lower() + " "
     for kind, pattern in KIND_WORDS:
-        if re.search(pattern, text):
+        if re.search(pattern, only_text if kind == "tool" else both):
             return kind
     return default
+
+
+def prerelease(version):
+    """Предвыпуск: 1.0.0-rc.1, 6.0.0-next.3, v0.0.0-2023…-hash (псевдоверсия Go), 2.0b1, 3.0rc2, 1.2.dev3."""
+    v = str(version or "")
+    return bool(re.match(r"^v?\d+(\.\d+)*-", v) or re.search(r"\d(a|b|rc|alpha|beta|\.?dev|\.?pre)\d*$", v))
+
+
+def flag_prerelease(latest):
+    """Реестр отдал как последнюю предвыпуск — так и сказать в карточке: prerelease: true."""
+    if latest and prerelease(latest.get("version")):
+        latest["prerelease"] = True
+    elif latest:
+        latest.pop("prerelease", None)
+    return latest
 
 
 def repo_key(url):
@@ -133,7 +159,7 @@ def new_card(id_, name, kind, ecosystem, lang, description, sources, **extra):
     c = {"id": id_, "name": name, "kind": kind, "ecosystem": ecosystem, "lang": lang,
          "description": short(description), "domains": [], "latest": None, "support": None,
          "license": None, "repo": None, "downloads": None, "sources": [s for s in sources if s],
-         "collected": None, "checked": None}
+         "collected": None, "checked": None, "kind_by": "догадка по описанию"}
     c.update(extra)
     return c
 
@@ -168,7 +194,7 @@ def eol_cards(products):
         about = "%s — %s по endoflife.date: циклы выпуска и конец поддержки" % (title, head.get("category") or "продукт")
         c = new_card("eol:" + slug, title, EOL_KIND.get(head.get("category"), "app"),
                      "endoflife", None, about + ("; " + ", ".join(tags) if tags else ""), ["https://endoflife.date/" + slug, head.get("releasePolicyLink")],
-                     domains=sorted(set(tags)), latest=latest,
+                     domains=sorted(set(tags)), latest=latest, kind_by="endoflife.date",
                      support={"product": "eol:" + slug, "cycles": cycles}, packages=sorted(set(packages)))
         lang = [t.split("-")[0] for t in tags if t.endswith("-runtime")]
         c["lang"] = lang[0] if lang else None
@@ -186,7 +212,7 @@ def hex_cards(packages):
         lang = "gleam" if "gleam" in tools or re.search(r"\bgleam", p["name"] + " " + (meta.get("description") or ""), re.I) else "erlang" if set(tools) & {"rebar3", "rebar", "erlang.mk"} and "mix" not in tools else "elixir"
         links = meta.get("links") or {}
         repo = next((v for k, v in links.items() if repo_key(v).startswith(("github.com", "gitlab.com", "codeberg.org"))), None)
-        c = new_card("hex:" + p["name"], p["name"], kind_of(p["name"] + " " + (meta.get("description") or "")), "hex",
+        c = new_card("hex:" + p["name"], p["name"], kind_of(p["name"], meta.get("description")), "hex",
                      lang, meta.get("description"), [p.get("html_url") or "https://hex.pm/packages/" + p["name"], repo],
                      latest={"version": version, "date": released} if version else None,
                      license=", ".join(meta.get("licenses") or []) or None, repo=repo,
@@ -209,7 +235,7 @@ def crate_cards(crates):
     for k in crates:
         version = k.get("max_stable_version") or k.get("default_version") or k.get("max_version")
         repo = k.get("repository")
-        c = new_card("cargo:" + k["name"], k["name"], kind_of(k["name"] + " " + (k.get("description") or "")), "cargo",
+        c = new_card("cargo:" + k["name"], k["name"], kind_of(k["name"], k.get("description")), "cargo",
                      "rust", k.get("description"), ["https://crates.io/crates/" + k["name"], repo],
                      latest={"version": version, "date": crate_released(k, version)} if version else None,
                      repo=repo, downloads={"count": k.get("recent_downloads"), "period": "90 дней"})
@@ -231,10 +257,7 @@ def pypi_cards(projects):
         repo = next((v for v in urls.values() if repo_key(v).startswith(("github.com", "gitlab.com", "codeberg.org"))), None)
         license_ = info.get("license_expression") or (info.get("license") or "")
         license_ = license_ if license_ and len(license_) <= 60 and "\n" not in license_ else None
-        classifiers = " ".join(info.get("classifiers") or [])
-        kind = kind_of(info["name"] + " " + (info.get("summary") or ""))
-        if kind == "library" and "Environment :: Console" in classifiers and "Framework ::" not in classifiers:
-            kind = "tool"
+        kind = kind_of(info["name"], info.get("summary"))  # Environment :: Console есть и у библиотек
         name = info["name"]
         out.append(new_card("pypi:" + pypi_id(name), name, kind, "pypi", "python", info.get("summary"),
                             ["https://pypi.org/project/%s/" % name, repo],
@@ -255,7 +278,7 @@ def npm_cards(objects, min_weekly=0):
         links = p.get("links") or {}
         repo = links.get("repository")
         lang = "typescript" if "typescript" in [k.lower() for k in p.get("keywords") or []] else "javascript"
-        out.append(new_card("npm:" + p["name"], p["name"], kind_of(p["name"] + " " + (p.get("description") or "")),
+        out.append(new_card("npm:" + p["name"], p["name"], kind_of(p["name"], p.get("description")),
                             "npm", lang, p.get("description"), [links.get("npm") or "https://www.npmjs.com/package/" + p["name"], repo],
                             latest={"version": p.get("version"), "date": day(p.get("date"))},
                             license=p.get("license") if isinstance(p.get("license"), str) else None, repo=repo,
@@ -333,7 +356,7 @@ def go_cards(list_url, entries, latest):
             continue
         seen.add(module)
         info = latest.get(module) or {}
-        c = new_card("go:" + module, name, kind_of(name + " " + description + " " + section), "go", "go",
+        c = new_card("go:" + module, name, kind_of(name, description + " " + section), "go", "go",
                      description, ["https://pkg.go.dev/" + module, url, list_url],
                      domains=[section], repo=url,
                      latest=go_version(info))
@@ -366,9 +389,9 @@ def link(cards, lists):
             if target is None and not key:
                 continue
             if target is None:
-                if not key.startswith(("github.com/", "gitlab.com/", "codeberg.org/")):
+                if not key.startswith(("github.com/", "gitlab.com/", "codeberg.org/")) or re.search(NOT_TECH, section, re.I):
                     continue
-                target = new_card("gh:" + key.split("/", 1)[1], name, kind_of(name + " " + description + " " + section),
+                target = new_card("gh:" + key.split("/", 1)[1], name, kind_of(name, description + " " + section),
                                   "github", item["lang"], description, [url], repo=url)
                 by_repo[key] = target
                 extra.append(target)
@@ -757,7 +780,10 @@ def cards_from(config, raws):
             cards += go_cards(source["url"], raw["entries"], raw.get("latest") or {})
         elif kind == "awesome":
             lists.append({"url": source["url"], "lang": source["lang"], "entries": raw["entries"]})
-    return link(unique(cards), lists)
+    cards = link(unique(cards), lists)
+    for c in cards:
+        flag_prerelease(c["latest"])
+    return cards
 
 
 def build(only=None, offline=False):
@@ -833,7 +859,7 @@ def refresh_card(c):
     if not latest or not latest.get("version"):
         raise RegistryError("в ответе нет версии")
     before = c.get("latest")
-    c["latest"], c["collected"] = latest, today()
+    c["latest"], c["collected"] = flag_prerelease(latest), today()
     if support is not None:
         c["support"] = support
     return before, latest
