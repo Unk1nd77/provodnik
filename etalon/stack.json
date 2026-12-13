@@ -48,7 +48,7 @@
     "npm:lucia",
     "pypi:passlib"
    ],
-   "why": "Auth.js с сентября 2025 под опекой Better Auth, README next-auth советует новым проектам Better Auth; Lucia снята в марте 2025 и стала учебником; учебник FastAPI перешёл с passlib на pwdlib[argon2], passlib не работает на Python 3.13+.",
+   "why": "Auth.js с сентября 2025 под опекой Better Auth, README next-auth советует новым проектам Better Auth; Lucia снята в марте 2025 и стала учебником; учебник FastAPI перешёл с passlib на pwdlib[argon2], исходный passlib 1.7.4 не работает на Python 3.13+ (с ноября 2026 имя passlib на PyPI занял поддерживаемый форк 1.9.x — см. password-hash-python).",
    "not_when": "Нужен корпоративный SSO/SAML с аудитом или нельзя держать пароли у себя — тогда управляемый IdP (Keycloak, Auth0, Clerk)",
    "checked": "2026-12-12",
    "sources": [
@@ -56,7 +56,8 @@
     "https://better-auth.com/blog/authjs-joins-better-auth",
     "https://github.com/pilcrowonpaper/lucia",
     "https://pypi.org/project/pwdlib/",
-    "https://fastapi.tiangolo.com/tutorial/security/oauth2-jwt/"
+    "https://fastapi.tiangolo.com/tutorial/security/oauth2-jwt/",
+    "https://pypi.org/pypi/passlib/json"
    ]
   },
   {
@@ -96,14 +97,15 @@
     "gem:sidekiq + Redis",
     "npm:bull"
    ],
-   "why": "Очередь в той же Postgres убирает лишний сервис и позволяет ставить задачу в той же транзакции (River это прямо заявляет); Solid Queue включён по умолчанию в новых приложениях Rails 8. Redis-очереди оставляют для большой нагрузки.",
-   "not_when": "Тысячи задач в секунду или Postgres уже перегружен — тогда Redis-очередь (BullMQ, Celery) или брокер",
-   "checked": "2026-12-12",
+   "why": "Очередь в той же базе убирает лишний сервис и позволяет ставить задачу в той же транзакции (River: «transactional job queue backed by Postgres or SQLite»); Solid Queue включён по умолчанию в новых приложениях Rails 8. Redis-очереди оставляют для большой нагрузки.",
+   "not_when": "Тысячи задач в секунду или Postgres уже перегружен — тогда Redis-очередь (BullMQ, Celery) или брокер; асинхронный Python на малом масштабе — частный случай, см. task-queue-async-python-small",
+   "checked": "2026-12-13",
    "sources": [
-    "https://pypi.org/project/procrastinate/",
-    "https://github.com/riverqueue/river",
-    "https://github.com/rails/solid_queue",
-    "https://docs.bullmq.io/"
+    "https://pypi.org/pypi/procrastinate/json",
+    "https://raw.githubusercontent.com/riverqueue/river/master/README.md",
+    "https://raw.githubusercontent.com/rails/solid_queue/main/README.md",
+    "https://registry.npmjs.org/bullmq",
+    "https://rubygems.org/api/v1/versions/solid_queue/latest.json"
    ]
   },
   {
@@ -177,7 +179,7 @@
    "id": "cpp",
    "job": "Писать на C++ и собирать проект с зависимостями",
    "now": [
-    "C++23 (C++26 — по мере поддержки компилятором, напр. GCC 16)",
+    "C++23 (C++26 — только экспериментально: GCC 16 -std=c++26, Clang -std=c++2c частично)",
     "pypi:cmake 4.5.1 (CMake 4.5)",
     "vcpkg в manifest-режиме или pypi:conan 2.35.0"
    ],
@@ -186,16 +188,18 @@
     "CMake 3.x со старым cmake_minimum_required",
     "Conan 1.x"
    ],
-   "why": "C++23 поддерживают основные компиляторы; техработа над C++26 закончена в марте 2026, GCC 16 даёт рефлексию и контракты экспериментально; CMake 4 убрал совместимость с версиями до 3.5; vcpkg рекомендует manifest-режим; ConanCenter с ноября 2024 обновляет рецепты только для Conan 2. не проверено: публикация C++26 в ISO и поддержка C++26 в Clang/MSVC.",
+   "why": "C++23 почти полностью поддержан (GCC: «most of the changes», Clang: Partial, у MSVC нет extended floating-point и portable assumptions); C++26 в GCC 16 «highly experimental», рефлексия (-freflection) и контракты (-fcontracts, по черновику N5003) экспериментальны, в Clang рефлексии и контрактов нет, у MSVC таблицы языка C++26 нет; CMake 4 убрал совместимость с версиями до 3.5; vcpkg рекомендует manifest-режим. не проверено: публикация C++26 в ISO (iso.org и open-std.org недоступны).",
    "not_when": "Встраиваемые тулчейны вендоров без C++23 — держаться их стандарта; проект уже на Bazel/Meson — не переводить на CMake ради моды.",
-   "checked": "2026-12-12",
+   "checked": "2026-12-13",
    "sources": [
-    "https://en.cppreference.com/w/cpp/compiler_support.html",
-    "https://cmake.org/cmake/help/v4.0/release/4.0.html",
-    "https://learn.microsoft.com/vcpkg/concepts/manifest-mode",
-    "https://blog.conan.io/2024/09/30/Conan-Center-will-stop-receiving-updates-for-Conan-1.html",
-    "https://herbsutter.com/2026/03/",
-    "https://gcc.gnu.org/gcc-16/changes.html"
+    "https://github.com/gcc-mirror/gcc/blob/releases/gcc-16.1.0/gcc/doc/invoke.texi",
+    "https://github.com/gcc-mirror/gcc/blob/releases/gcc-16.1.0/gcc/doc/standards.texi",
+    "https://github.com/llvm/llvm-project/blob/main/clang/www/cxx_status.html",
+    "https://learn.microsoft.com/en-us/cpp/overview/visual-cpp-language-conformance?view=msvc-170",
+    "https://cmake.org/cmake/help/latest/release/4.5.html",
+    "https://cmake.org/cmake/help/latest/release/4.0.html",
+    "https://learn.microsoft.com/en-us/vcpkg/concepts/manifest-mode",
+    "https://pypi.org/pypi/conan/json"
    ]
   },
   {
@@ -339,18 +343,17 @@
    "id": "git",
    "job": "Вести историю изменений кода и работать с ветками",
    "now": [
-    "Git 2.56.1"
+    "Git 2.56.1 (2026-10-26)"
    ],
    "was": [
     "Git 2.4x"
    ],
-   "why": "2.56.1 — последний стабильный тег в официальном репозитории git/git (образ alpine/git тоже v2.56.1). не проверено: git-scm.com недоступен из сессии — дата выпуска не сверена.",
+   "why": "2.56.1 — последний выпуск по git-scm.com, выпуск безопасности (исправление CVE-2026-111760 перенесено и в ветки 2.50–2.55); старые 2.4x без этих исправлений.",
    "not_when": "Огромные бинарные ассеты — дополнять Git LFS",
-   "checked": "2026-12-12",
+   "checked": "2026-12-13",
    "sources": [
-    "https://git-scm.com/downloads",
-    "https://github.com/git/git/tags",
-    "https://hub.docker.com/r/alpine/git"
+    "https://git-scm.com/",
+    "https://raw.githubusercontent.com/git/git/master/Documentation/RelNotes/2.56.1.adoc"
    ]
   },
   {
@@ -446,7 +449,7 @@
    "id": "java",
    "job": "Писать серверные приложения на Java",
    "now": [
-    "Java 25 LTS (Eclipse Temurin 25)",
+    "Java 25 LTS",
     "maven:org.springframework.boot:spring-boot 4.2.0",
     "Gradle 9.9.4"
    ],
@@ -454,15 +457,16 @@
     "Java 17/21 LTS",
     "Spring Boot 3.x"
    ],
-   "why": "Java 25 — текущий LTS (Temurin: поддержка минимум до сентября 2033); Java 27 (15.09.2026) не LTS, живёт до следующего релиза; Spring Boot 4.2 требует Java 17+ и проверен до Java 26. не проверено: GA-пост Spring Boot 4.2.0 на spring.io (версия и дата 2026-11-19 — из Maven Central).",
+   "why": "Java 25 — текущий LTS (Oracle: Premier до 09.2030, Extended до 09.2033); Java 27 (09.2026) не LTS и живёт до 03.2027, следующий LTS — Java 29 в 09.2027; Spring Boot 4.2.0 вышел 19.11.2026, требует Java 17+ и совместим до Java 27 включительно, поддерживает Gradle 8.14+ и 9.x, Maven 3.6.3+. не проверено: сроки поддержки именно сборки Eclipse Temurin (adoptium.net недоступен).",
    "not_when": "Нужны фичи Java 27 и готовность обновляться каждые полгода; команда стандартизована на Maven — брать Maven, Gradle не обязателен.",
-   "checked": "2026-12-12",
+   "checked": "2026-12-13",
    "sources": [
-    "https://adoptium.net/support",
-    "https://docs.spring.io/spring-boot/4.2/system-requirements.html",
-    "https://repo1.maven.org/maven2/org/springframework/boot/spring-boot/maven-metadata.xml",
-    "https://docs.gradle.org/9.9.4/release-notes.html",
-    "https://www.oracle.com/java/technologies/javase/27-relnote-issues.html"
+    "https://spring.io/blog/2026/11/19/spring-boot-4-2-0-available-now",
+    "https://spring.io/projects/spring-boot",
+    "https://github.com/spring-projects/spring-boot/tree/v4.2.0",
+    "https://www.oracle.com/java/technologies/java-se-support-roadmap.html",
+    "https://services.gradle.org/versions/current",
+    "https://docs.gradle.org/9.9.4/release-notes.html"
    ]
   },
   {
@@ -494,17 +498,18 @@
    "id": "jwt-python",
    "job": "Подписывать и проверять токены входа в Python-сервисе",
    "now": [
-    "pypi:pyjwt"
+    "pypi:pyjwt 2.15.1"
    ],
    "was": [
     "pypi:python-jose"
    ],
-   "why": "python-jose подолгу не закрывает уязвимости; учебник FastAPI перешёл на PyJWT",
+   "why": "python-jose: после 2024 лишь 3.4.0 и 3.5.0 (май 2025), уязвимость CVE-2026-85394 «through 3.5.0» без исправленной версии; учебник FastAPI ставит PyJWT (uv add pyjwt), pyjwt 2.15.1 от 2026-09-28 без известных уязвимостей",
    "not_when": "Нужны JWE/JWK целиком — тогда смотреть joserfc/authlib (не проверено)",
-   "checked": "2026-11-13",
+   "checked": "2026-12-13",
    "sources": [
-    "https://fastapi.tiangolo.com/tutorial/security/oauth2-jwt/",
-    "https://www.github.com/mealie-recipes/mealie/pull/3521"
+    "https://raw.githubusercontent.com/fastapi/fastapi/master/docs/en/docs/tutorial/security/oauth2-jwt.md",
+    "https://pypi.org/pypi/pyjwt/json",
+    "https://pypi.org/pypi/python-jose/json"
    ]
   },
   {
@@ -562,50 +567,55 @@
     "Модели Claude 4.x"
    ],
    "why": "Agent SDK даёт готовый цикл агента Claude Code: встроенные инструменты, права, сессии, хуки, субагенты, MCP; клиентский SDK — когда нужен прямой контроль над запросами; обзор моделей советует начинать с Claude Opus 5.5.",
-   "not_when": "Задача — один вызов модели без инструментов (классификация, извлечение) — достаточно клиентского SDK и claude-haiku-5-5; хостинг агента целиком у Anthropic — Managed Agents",
-   "checked": "2026-12-12",
+   "not_when": "Задача — один вызов модели без инструментов (классификация, извлечение) — достаточно клиентского SDK и claude-haiku-5-5; хостинг агента целиком у Anthropic — Managed Agents; цикл на Python, не привязанный к одному поставщику моделей, со схемой ответа и повторами — см. llm-agent-loop-python",
+   "checked": "2026-12-13",
    "sources": [
     "https://platform.claude.com/docs/en/about-claude/models/overview",
     "https://code.claude.com/docs/en/agent-sdk/overview",
-    "https://pypi.org/project/anthropic/",
-    "https://www.npmjs.com/package/@anthropic-ai/claude-agent-sdk"
+    "https://pypi.org/pypi/anthropic/json",
+    "https://registry.npmjs.org/@anthropic-ai/sdk",
+    "https://pypi.org/pypi/claude-agent-sdk/json",
+    "https://registry.npmjs.org/@anthropic-ai/claude-agent-sdk"
    ]
   },
   {
    "id": "llm-agent-loop-python",
-   "job": "Цикл ИИ-агента в Python: вызовы модели с инструментами, лимиты ходов, проверка ответа по схеме с повтором",
+   "job": "Цикл ИИ-агента в Python, не привязанный к поставщику модели: вызовы модели с инструментами, лимиты ходов, проверка ответа по схеме с повтором",
    "now": [
-    "pypi:pydantic-ai-slim",
-    "pypi:pydantic-ai"
+    "pypi:pydantic-ai-slim 2.81.0 (только нужные провайдеры)",
+    "pypi:pydantic-ai 2.81.0"
    ],
    "was": [
     "свой цикл на httpx с ручным разбором JSON"
    ],
-   "why": "Готовый цикл даёт лимиты запросов и вызовов инструментов, повторы и трассировку без своего кода",
-   "not_when": "Один вызов модели без инструментов — хватит response_format json_schema у провайдера. Сравнение с другими готовыми циклами (LangGraph и прочие) не проводилось",
-   "checked": "2026-11-13",
+   "why": "Готовый цикл даёт лимиты (UsageLimits: токены, запросы, вызовы инструментов, стоимость), повтор через ModelRetry при неверном ответе и трассировку без своего кода",
+   "not_when": "Агент только на Claude и нужны готовые инструменты Claude Code или хостинг у Anthropic — см. llm-agent. Один вызов модели без инструментов — хватит структурного вывода у провайдера. Сравнение с другими готовыми циклами (LangGraph и прочие) не проводилось",
+   "checked": "2026-12-13",
    "sources": [
-    "https://pydantic.dev/docs/ai/core-concepts/agent/",
-    "https://pydantic.dev/docs/ai/core-concepts/output/",
-    "https://openrouter.ai/docs/features/structured-outputs"
+    "https://github.com/pydantic/pydantic-ai/blob/a710693104df41d7b9ba1459b243667735b9641b/docs/agent.md",
+    "https://github.com/pydantic/pydantic-ai/blob/a710693104df41d7b9ba1459b243667735b9641b/docs/output.md",
+    "https://pypi.org/pypi/pydantic-ai/json",
+    "https://pypi.org/pypi/pydantic-ai-slim/json"
    ]
   },
   {
    "id": "llm-tracing-small",
    "job": "Видеть, что делал ИИ-агент: запросы, ответы, вызовы инструментов, токены — на малом проекте",
    "now": [
-    "pypi:logfire",
+    "pypi:logfire 6.2.0",
     "OpenTelemetry"
    ],
    "was": [
     "логи в stdout"
    ],
-   "why": "Бесплатный облачный тариф покрывает малый проект; свой сервер Langfuse требует Postgres, ClickHouse, Redis и S3",
-   "not_when": "Данные нельзя отдавать наружу — тогда свой сервер Langfuse. Бесплатный тариф облачного Langfuse не проверен",
-   "checked": "2026-11-13",
+   "why": "Бесплатный тариф Logfire Personal — 10 млн логов, спанов и метрик в месяц без доплат; сверх предела ограничиваются просмотры, потом перестают сохраняться новые данные. Облачный Langfuse Hobby бесплатен: 50 тыс. единиц в месяц, данные видны 30 дней, 2 пользователя, без карты. Свой сервер Langfuse требует Postgres, ClickHouse, Redis/Valkey и S3",
+   "not_when": "Данные нельзя отдавать наружу — тогда свой сервер Langfuse",
+   "checked": "2026-12-13",
    "sources": [
-    "https://pydantic.dev/pricing",
-    "https://langfuse.com/self-hosting"
+    "https://github.com/pydantic/logfire/blob/d71a024fd0e97071cf52cec5252b62dee5a8c33f/docs/logfire-costs.md",
+    "https://github.com/langfuse/langfuse-docs/blob/a9a8e7bfc851a85757a4623b83b098feea5e810b/components-mdx/architecture-description-v3.mdx",
+    "https://github.com/langfuse/langfuse-docs/blob/a9a8e7bfc851a85757a4623b83b098feea5e810b/components/home/pricing/PricingTable.tsx",
+    "https://pypi.org/pypi/logfire/json"
    ]
   },
   {
@@ -718,18 +728,20 @@
    "id": "password-hash-python",
    "job": "Хранить пароли пользователей в Python-сервисе",
    "now": [
-    "pypi:pwdlib",
-    "pypi:bcrypt"
+    "pypi:pwdlib 0.4.2 с Argon2",
+    "pypi:bcrypt 5.1.0"
    ],
    "was": [
-    "pypi:passlib"
+    "pypi:passlib 1.7.4"
    ],
-   "why": "passlib без выпусков с октября 2020; учебник FastAPI рекомендует pwdlib с Argon2, passlib — только для старых хешей",
-   "not_when": "bcrypt напрямую уже стоит и работает — менять не обязательно",
-   "checked": "2026-11-13",
+   "why": "Учебник FastAPI рекомендует pwdlib[argon2], passlib — только для чтения старых хешей. Оригинальный passlib заброшен после 1.7.4 (2020), но имя на PyPI занял форк notypecheck/passlib (бывший libpass): 1.9.5 и 1.9.6 вышли в ноябре–декабре 2026",
+   "not_when": "bcrypt напрямую уже стоит и работает — менять не обязательно; нужно проверять десятки старых схем (Django, /etc/shadow) — passlib 1.9.x из форка",
+   "checked": "2026-12-13",
    "sources": [
-    "https://fastapi.tiangolo.com/tutorial/security/oauth2-jwt/",
-    "https://pypi.org/project/passlib/"
+    "https://raw.githubusercontent.com/fastapi/fastapi/master/docs/en/docs/tutorial/security/oauth2-jwt.md",
+    "https://pypi.org/pypi/passlib/json",
+    "https://raw.githubusercontent.com/notypecheck/passlib/main/README.md",
+    "https://pypi.org/pypi/pwdlib/json"
    ]
   },
   {
@@ -758,7 +770,7 @@
    "id": "php",
    "job": "Писать веб-приложения на PHP: фреймворк, зависимости, статический анализ",
    "now": [
-    "PHP 8.6",
+    "PHP 8.6.0",
     "packagist:laravel/framework v13.46.0 или packagist:symfony/http-kernel v8.2.1",
     "packagist:composer/composer 2.11.4",
     "packagist:phpstan/phpstan 2.4.0"
@@ -767,22 +779,24 @@
     "PHP 8.2 и старше",
     "Laravel 12 / Symfony 7"
    ],
-   "why": "PHP 8.6.0 вышел 19.11.2026 (частичное применение функций, класс Duration, clamp()); Laravel 13 требует PHP 8.3+ и поддерживает 8.3–8.5; PHPStan 2 — стандартный статанализ. не проверено: точный последний патч 8.6.x и поддержка 8.6 в Laravel 13 (php.net был недоступен).",
-   "not_when": "Хостинг или расширения ещё не готовы к 8.6 — брать PHP 8.5 (8.5.13), он официально поддержан Laravel 13.",
-   "checked": "2026-12-12",
+   "why": "PHP 8.6.0 вышел 19.11.2026 (частичное применение функций, новый класс Duration, Polling API, clamp()); Laravel 13 требует PHP ^8.3 и в своём CI тестируется на 8.3–8.5 и 8.6; Symfony 8 требует PHP ≥8.4.1; PHPStan 2 — стандартный статанализ. не проверено: официальная запись о поддержке 8.6 в документации Laravel (laravel.com недоступен из сессии).",
+   "not_when": "Хостинг или расширения ещё не готовы к 8.6 — брать PHP 8.5 (8.5.13); для Symfony 8 ниже 8.4.1 нельзя.",
+   "checked": "2026-12-13",
    "sources": [
+    "https://www.php.net/",
     "https://www.php.net/releases/8.6/",
-    "https://laravel.com/docs/13.x/releases",
-    "https://packagist.org/packages/laravel/framework",
-    "https://phpstan.org/",
-    "https://www.helpnetsecurity.com/2026/11/19/php-8-6-released/"
+    "https://repo.packagist.org/p2/laravel/framework.json",
+    "https://raw.githubusercontent.com/laravel/framework/13.x/.github/workflows/tests.yml",
+    "https://repo.packagist.org/p2/symfony/http-kernel.json",
+    "https://repo.packagist.org/p2/composer/composer.json",
+    "https://repo.packagist.org/p2/phpstan/phpstan.json"
    ]
   },
   {
    "id": "postgres",
    "job": "Хранить данные приложения в реляционной базе с SQL и транзакциями",
    "now": [
-    "PostgreSQL 19.0 (вышел 2026-11-19; образ postgres:19.0 на Docker Hub)",
+    "PostgreSQL 19.0 (вышел 2026-11-19)",
     "pypi:psycopg 3.3.10",
     "pypi:asyncpg 0.32.0"
    ],
@@ -790,14 +804,15 @@
     "PostgreSQL 16–18",
     "pypi:psycopg2-binary"
    ],
-   "why": "PostgreSQL 19 — текущий мажорный выпуск (REPACK онлайн, WAIT FOR LSN, последовательности в логической репликации); psycopg 3 — то, что проект Psycopg советует для нового кода (asyncio, типизация, pipeline), psycopg2 только сопровождается. не проверено: страница postgresql.org недоступна напрямую — дата 2026-11-19 по поиску и тегу REL_19_0 в репозитории postgres.",
-   "not_when": "Встроенное однопользовательское хранилище в приложении или CLI — тогда SQLite; хостинг ещё не даёт 19 — брать 18.x",
-   "checked": "2026-12-12",
+   "why": "PostgreSQL 19 — текущий мажорный выпуск (REPACK CONCURRENTLY без остановки работы, WAIT FOR LSN для чтения своих записей на репликах, логическая репликация последовательностей); psycopg 3 — то, что сами авторы psycopg2 советуют для нового кода (новые возможности развиваются только в 3).",
+   "not_when": "Встроенное однопользовательское хранилище в приложении или CLI — тогда SQLite; хостинг ещё не даёт 19 — брать 18.x (18.7)",
+   "checked": "2026-12-13",
    "sources": [
+    "https://www.postgresql.org/",
     "https://www.postgresql.org/about/news/postgresql-19-released-3449/",
-    "https://www.psycopg.org/features/",
-    "https://pypi.org/project/psycopg/",
-    "https://hub.docker.com/_/postgres"
+    "https://pypi.org/pypi/psycopg/json",
+    "https://pypi.org/pypi/asyncpg/json",
+    "https://raw.githubusercontent.com/psycopg/psycopg2/master/README.rst"
    ]
   },
   {
@@ -898,41 +913,43 @@
    "id": "recipe-html-parse",
    "job": "Достать рецепт (состав, шаги) из HTML страницы кулинарного сайта",
    "now": [
-    "pypi:recipe-scrapers"
+    "pypi:recipe-scrapers 15.14.0"
    ],
    "was": [
     "свои регулярные выражения по HTML"
    ],
-   "why": "Сотни сайтов и разбор schema.org из коробки; регулярки по CSS-классам ломаются при смене вёрстки",
-   "not_when": "Сайта нет в списке и режим для незнакомых сайтов на нём не сработал — проверить пробой на сохранённой странице",
-   "checked": "2026-11-13",
+   "why": "Готовые разборщики под множество сайтов плюс общий разбор schema.org (JSON-LD, Microdata, RDFa) и OpenGraph; сеть не трогает — HTML отдаёшь сам через scrape_html. Регулярки по CSS-классам ломаются при смене вёрстки: последний коммит 2026-12-07 как раз чинит новую вёрстку Dotdash",
+   "not_when": "Сайта нет в списке и разметки schema.org на нём нет — проверить пробой на сохранённой странице; нужен Python ниже 3.11.5",
+   "checked": "2026-12-13",
    "sources": [
-    "https://github.com/hhursev/recipe-scrapers",
-    "https://docs.recipe-scrapers.com/getting-started/supported-sites/"
+    "https://raw.githubusercontent.com/hhursev/recipe-scrapers/main/README.rst",
+    "https://pypi.org/pypi/recipe-scrapers/json"
    ]
   },
   {
    "id": "redis",
    "job": "Держать кэш, очереди и счётчики в памяти с быстрым доступом по ключу",
    "now": [
-    "Redis 8.12.2 (образ redis на Docker Hub, AGPLv3/RSAL/SSPL)",
-    "Valkey 9.2.2 (BSD, форк под Linux Foundation)",
+    "Redis 8.12.2 (2026-12-08, выпуск безопасности; RSALv2/SSPLv1/AGPLv3 на выбор)",
+    "Valkey 9.2.2 (2026-12-09, BSD-3, форк Redis 7.2)",
     "pypi:redis 8.2.0",
     "npm:redis 6.4.0"
    ],
    "was": [
-    "Redis 7.x (RSALv2/SSPLv1 с 7.4)",
+    "Redis 7.4–7.x (только RSALv2/SSPLv1)",
     "Redis ≤7.2 (BSD)"
    ],
-   "why": "В 2024 Redis ушёл с BSD на RSAL/SSPL, из-за этого появился форк Valkey (BSD); с Redis 8 добавлена OSI-лицензия AGPLv3. Valkey совместим по протоколу, поэтому клиенты redis-py/node-redis работают с обоими. не проверено: версия Redis 8.12.2 — только по Docker Hub, без страницы релиза.",
+   "why": "С 7.4 Redis ушёл с BSD на RSAL/SSPL, из-за этого появился форк Valkey (BSD-3); с Redis 8 к ним добавлена OSI-лицензия AGPLv3. Valkey совместим по протоколу, поэтому клиенты redis-py/node-redis работают с обоими. не проверено: что Valkey ведётся под Linux Foundation (valkey.io недоступен из сессии).",
    "not_when": "Нужна долговременная надёжная запись или сложные запросы — тогда PostgreSQL; лицензия AGPL неприемлема — Valkey",
-   "checked": "2026-12-12",
+   "checked": "2026-12-13",
    "sources": [
-    "https://redis.io/blog/agplv3/",
-    "https://hub.docker.com/_/redis",
-    "https://hub.docker.com/r/valkey/valkey",
-    "https://pypi.org/project/redis/",
-    "https://www.theregister.com/2025/05/01/redis_returns_to_open_source/"
+    "https://raw.githubusercontent.com/redis/redis/8.12.2/00-RELEASENOTES",
+    "https://raw.githubusercontent.com/redis/redis/unstable/LICENSE.txt",
+    "https://redis.io/legal/licenses/",
+    "https://raw.githubusercontent.com/valkey-io/valkey/9.2.2/00-RELEASENOTES",
+    "https://raw.githubusercontent.com/valkey-io/valkey/unstable/COPYING",
+    "https://pypi.org/pypi/redis/json",
+    "https://registry.npmjs.org/redis"
    ]
   },
   {
@@ -993,14 +1010,14 @@
     "SQLite в режиме rollback journal",
     "таблицы без STRICT (гибкая типизация)"
    ],
-   "why": "WAL даёт параллельное чтение во время записи, STRICT-таблицы проверяют типы столбцов; 3.55.0 — свежий выпуск с лимитом на CTE против враждебного SQL. не проверено: sqlite.org недоступен из сессии — версия по тегу version-3.55.0 в зеркале github.com/sqlite/sqlite и по новостям.",
+   "why": "WAL даёт параллельное чтение во время записи, STRICT-таблицы проверяют типы столбцов; 3.55.0 — свежий выпуск с лимитом SQLITE_LIMIT_CTES против враждебного SQL.",
    "not_when": "Много одновременных писателей или доступ к базе с нескольких машин по сети — тогда PostgreSQL",
-   "checked": "2026-12-12",
+   "checked": "2026-12-13",
    "sources": [
+    "https://www.sqlite.org/index.html",
     "https://www.sqlite.org/releaselog/3_55_0.html",
     "https://www.sqlite.org/wal.html",
-    "https://www.sqlite.org/stricttables.html",
-    "https://linuxiac.com/sqlite-3-55-debuts-as-first-release-with-ai-assisted-development/"
+    "https://www.sqlite.org/stricttables.html"
    ]
   },
   {
@@ -1008,21 +1025,22 @@
    "job": "Сделать статический сайт: лендинг, блог, документацию",
    "now": [
     "npm:astro 7.5.1",
-    "Hugo 0.172.1",
+    "Hugo 0.172.2",
     "npm:@11ty/eleventy 3.1.8"
    ],
    "was": [
     "npm:gatsby",
     "Jekyll"
    ],
-   "why": "Gatsby почти не развивается (последний релиз 5.16.1 в феврале 2026, проекты массово переезжают на Astro); Astro по умолчанию отдаёт HTML без JS, Hugo — один бинарник и самая быстрая сборка. Не проверено: версия Hugo взята из поля hugoVersion пакета npm:hugo-bin, страница релизов GitHub недоступна; статус Jekyll не проверялся.",
+   "why": "Gatsby почти не развивается (последний релиз 5.16.1 — 10.02.2026); Astro по умолчанию отдаёт HTML без JS, Hugo — один бинарник и самая быстрая сборка; Hugo 0.172.2 — тег от 12.12.2026 в репозитории gohugoio/hugo, совпадает с hugoVersion в npm:hugo-bin. не проверено: статус Jekyll; страница релизов GitHub недоступна, версия взята из git-тегов.",
    "not_when": "Много личных кабинетов и серверной логики — это уже веб-приложение (Next, Django и т. п.)",
-   "checked": "2026-12-12",
+   "checked": "2026-12-13",
    "sources": [
-    "https://www.npmjs.com/package/astro",
-    "https://github.com/gohugoio/hugo/releases",
-    "https://www.npmjs.com/package/gatsby",
-    "https://www.netlify.com/blog/gatsby-cloud-evolution/"
+    "https://registry.npmjs.org/astro",
+    "https://github.com/gohugoio/hugo/releases/tag/v0.172.2",
+    "https://registry.npmjs.org/hugo-bin",
+    "https://registry.npmjs.org/@11ty/eleventy",
+    "https://registry.npmjs.org/gatsby"
    ]
   },
   {
@@ -1037,14 +1055,16 @@
    "was": [
     "ключи anon и service_role (JWT)"
    ],
-   "why": "Supabase заменяет legacy-ключи: anon → publishable (клиенты), service_role → secret (сервер); старые ключи больше нельзя ротировать, их отключение запланировано. не проверено: точная дата отключения anon/service_role — источники расходятся (конец 2026 / начало 2027).",
+   "why": "Supabase заменяет legacy-ключи: anon → publishable (клиенты), service_role → secret (сервер); по документации от ноября 2026 anon и service_role выводятся из употребления «в начале 2027» (в GitHub-обсуждении 2025 года было «конец 2026, TBC»); проекты, созданные или восстановленные с 01.11.2025, legacy-ключей не получают; до отключения старые ключи работают рядом с новыми. не проверено: точная дата отключения — официально назван только «early 2027».",
    "not_when": "Нужен полный контроль над Postgres и сетью или жёсткие требования размещения данных — свой PostgreSQL",
-   "checked": "2026-12-12",
+   "checked": "2026-12-13",
    "sources": [
-    "https://supabase.com/docs/guides/getting-started/migrating-to-new-api-keys",
     "https://supabase.com/docs/guides/api/api-keys",
-    "https://www.npmjs.com/package/@supabase/supabase-js",
-    "https://www.npmjs.com/package/supabase"
+    "https://supabase.com/docs/guides/getting-started/migrating-to-new-api-keys",
+    "https://github.com/orgs/supabase/discussions/29260",
+    "https://registry.npmjs.org/@supabase/supabase-js",
+    "https://registry.npmjs.org/supabase",
+    "https://pypi.org/pypi/supabase/json"
    ]
   },
   {
@@ -1094,18 +1114,19 @@
    "id": "task-queue-async-python-small",
    "job": "Фоновые задачи в асинхронном Python-сервисе на малом масштабе, когда уже есть Postgres",
    "now": [
-    "pypi:procrastinate"
+    "pypi:procrastinate 3.12.0"
    ],
    "was": [
-    "pypi:arq"
+    "pypi:arq 0.28.0"
    ],
-   "why": "arq с октября 2025 только на поддержке; Procrastinate хранит очередь в уже имеющемся Postgres, отдельный брокер не нужен. Celery жив, но не асинхронный и требует брокер",
-   "not_when": "Postgres нет, либо нужен большой парк воркеров; Celery уже стоит и не мешает — не трогать",
-   "checked": "2026-11-13",
+   "why": "README arq: «In maintenance only mode» (issue #510), последний выпуск 0.28.0 от 2026-04-16. Procrastinate держит очередь в уже имеющемся Postgres 15+, работает из async и sync кода, отдельный брокер не нужен. Celery 5.7.0 жив, но требует брокер",
+   "not_when": "Postgres нет или нужен большой парк воркеров; Celery уже стоит и не мешает — не трогать; не Python или нужен выбор без привязки к языку — см. background-jobs",
+   "checked": "2026-12-13",
    "sources": [
-    "https://encore.dev/articles/celery-alternatives",
-    "https://github.com/python-arq/arq/issues/510",
-    "https://procrastinate.readthedocs.io/en/stable/"
+    "https://raw.githubusercontent.com/python-arq/arq/main/README.md",
+    "https://raw.githubusercontent.com/procrastinate-org/procrastinate/main/README.md",
+    "https://pypi.org/pypi/procrastinate/json",
+    "https://pypi.org/pypi/arq/json"
    ]
   },
   {
@@ -1114,21 +1135,22 @@
    "now": [
     "pypi:aiogram 3.34.0",
     "npm:grammy 1.48.0",
-    "Telegram Bot API 10.5 (поддержка заявлена в aiogram 3.34.0)",
+    "Telegram Bot API 10.5 (22.11.2026)",
     "Long polling для разработки и малого бота, вебхук за HTTPS в проде"
    ],
    "was": [
     "npm:telegraf",
     "pypi:python-telegram-bot (синхронные версии до 20)"
    ],
-   "why": "aiogram 3 и grammY асинхронные, типизированные и быстро догоняют Bot API; telegraf не выпускался с 2024-02-29. Не проверено: точный номер текущего Bot API на core.telegram.org (хост недоступен; 10.5 — по странице aiogram на PyPI) и описание grammY на grammy.dev.",
+   "why": "Bot API 10.5 вышел 22.11.2026, и в тот же день aiogram 3.34.0 и grammY 1.48.0 заявили его поддержку — оба асинхронные, типизированные и быстро догоняют Bot API; telegraf не выпускался с 29.02.2024.",
    "not_when": "Нужен вход от имени пользователя, а не бота (MTProto-клиент: Telethon/Pyrogram) или бот уже на python-telegram-bot 22 и всё устраивает",
-   "checked": "2026-12-12",
+   "checked": "2026-12-13",
    "sources": [
+    "https://core.telegram.org/bots/api-changelog",
     "https://core.telegram.org/bots/api",
-    "https://pypi.org/project/aiogram/",
-    "https://www.npmjs.com/package/grammy",
-    "https://grammy.dev/"
+    "https://pypi.org/pypi/aiogram/json",
+    "https://registry.npmjs.org/grammy",
+    "https://registry.npmjs.org/telegraf"
    ]
   },
   {
