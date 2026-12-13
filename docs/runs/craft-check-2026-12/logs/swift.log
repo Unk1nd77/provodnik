@@ -1,0 +1,497 @@
+# Журнал прогона записи «swift» — 2026-12-13 12:03 UTC
+# Машина: Linux 6.18.44-fc-v1607 x86_64 (облачная сессия, Linux). $S = /tmp/claude-0/s/235517658719/scratchpad
+# Инструменты: Swift version 6.4.3 (swift-6.4.3-RELEASE) — образ Docker swift:latest
+# Образцы: docs/runs/craft-check-2026-12/samples/swift/<образец>
+
+======== образец: good
+$ swift build -Xswiftc -warnings-as-errors
+Building for debugging...
+[Pre-planning 1 / 96]
+[Planning deferred tasks]
+[34 / 54] Logging
+[45 / 54] Logging
+[47 / 55] ShopCore
+[52 / 59] Logging
+[60 / 60] Shop-product
+Build complete! (6.31 secs)
+Fetching https://github.com/apple/swift-log from cache
+Fetched https://github.com/apple/swift-log from cache (0.18s)
+Creating working copy for https://github.com/apple/swift-log
+Working copy of https://github.com/apple/swift-log resolved at 1.18.0
+→ код 0
+
+$ swift test
+Test Suite 'All tests' started at 2026-12-13 12:03:59.422
+Test Suite 'Debug-linux-x86_64.xctest' started at 2026-12-13 12:03:59.491
+Test Suite 'Debug-linux-x86_64.xctest' passed at 2026-12-13 12:03:59.491
+	 Executed 0 tests, with 0 failures (0 unexpected) in 0.0 (0.0) seconds
+Test Suite 'All tests' passed at 2026-12-13 12:03:59.491
+	 Executed 0 tests, with 0 failures (0 unexpected) in 0.0 (0.0) seconds
+◇ Test run started.
+↳ Testing Library Version: 6.4.3 (ba0861fb203553c)
+↳ Target Platform: x86_64-unknown-linux-gnu
+◇ Test addsTax() started.
+◇ Test rejectsNegativeRate() started.
+✔ Test addsTax() passed after 0.001 seconds.
+✔ Test rejectsNegativeRate() passed after 0.001 seconds.
+✔ Test run with 2 tests in 0 suites passed after 0.001 seconds.
+Building for debugging...
+[Computing dependencies]
+[Planning deferred tasks]
+[13 / 33] ShopCore
+[23 / 42] Shop-product
+[27 / 42] ShopCoreTests-product
+[31 / 42] ShopCoreTests-product
+[35 / 43] ShopCoreTests-product
+[37 / 45] ShopCoreTests-test-runner
+[39 / 46] ShopCoreTests-test-runner
+[43 / 46] ShopCoreTests-test-runner
+[47 / 47] ShopCoreTests-test-runner
+Build complete! (4.32 secs)
+→ код 0
+
+$ test -n "$(swift test list)"
+Building for debugging...
+[Provisioning 1 / 7]
+Build complete! (0.47 secs)
+→ код 0
+
+$ swift format lint --strict --recursive Sources Tests
+
+→ код 0
+
+======== образец: template
+$ swift build -Xswiftc -warnings-as-errors
+Building for debugging...
+[Planning deferred tasks]
+[19 / 22] Shop-product
+[23 / 23] Shop-product
+Build complete! (2.44 secs)
+→ код 0
+
+$ swift test
+Test Suite 'All tests' started at 2026-12-13 12:04:08.891
+Test Suite 'Debug-linux-x86_64.xctest' started at 2026-12-13 12:04:08.892
+Test Suite 'Debug-linux-x86_64.xctest' passed at 2026-12-13 12:04:08.892
+	 Executed 0 tests, with 0 failures (0 unexpected) in 0.0 (0.0) seconds
+Test Suite 'All tests' passed at 2026-12-13 12:04:08.892
+	 Executed 0 tests, with 0 failures (0 unexpected) in 0.0 (0.0) seconds
+◇ Test run started.
+↳ Testing Library Version: 6.4.3 (ba0861fb203553c)
+↳ Target Platform: x86_64-unknown-linux-gnu
+◇ Test example() started.
+✔ Test example() passed after 0.001 seconds.
+✔ Test run with 1 test in 0 suites passed after 0.001 seconds.
+Building for debugging...
+[Pre-planning 1 / 124]
+[33 / 53] ShopTests-product
+[38 / 53] Shop-product
+[38 / 53] ShopTests-product
+[38 / 54] ShopTests-product
+[46 / 54] ShopTests-product
+[50 / 57] ShopTests-test-runner
+[54 / 57] ShopTests-test-runner
+[58 / 58] ShopTests-test-runner
+Build complete! (3.41 secs)
+→ код 0
+
+$ test -n "$(swift test list)"
+Building for debugging...
+Build complete! (0.42 secs)
+→ код 0
+
+$ swift format lint --strict --recursive Sources Tests
+Sources/Shop/Shop.swift:6:1: error: [Indentation] unindent by 2 spaces
+Sources/Shop/Shop.swift:7:1: error: [Indentation] unindent by 4 spaces
+Sources/Shop/Shop.swift:8:1: error: [Indentation] unindent by 2 spaces
+Tests/ShopTests/ShopTests.swift:5:1: error: [Indentation] unindent by 2 spaces
+Tests/ShopTests/ShopTests.swift:6:1: error: [Indentation] unindent by 2 spaces
+Tests/ShopTests/ShopTests.swift:7:1: error: [Indentation] unindent by 2 spaces
+→ код 1
+
+======== образец: bad-warn
+$ swift build -Xswiftc -warnings-as-errors
+Building for debugging...
+[Pre-planning 1 / 96]
+[1 / 45]
+[34 / 54] Logging
+[35 / 54] ShopCore
+Fetching https://github.com/apple/swift-log from cache
+Fetched https://github.com/apple/swift-log from cache (0.00s)
+Creating working copy for https://github.com/apple/swift-log
+Working copy of https://github.com/apple/swift-log resolved at 1.18.0
+error: SwiftCompile normal x86_64 $S/s/swift/bad-warn/Sources/ShopCore/Price.swift failed with a nonzero exit code. Command line:     cd $S/s/swift
+    builtin-SwiftPerFileCompile Price.swift
+$S/s/swift/bad-warn/Sources/ShopCore/Price.swift:7:9: error: initialization of immutable value 'unused' was never used; consider replacing with assignment to '_' or removing it [#]8;;https://docs.swift.org/compiler/documentation/diagnostics/no-usage\NoUsage]8;;\]
+ 5 | public func withTax(_ net: Int, ratePercent: Int) throws(PriceError) -> Int {
+ 6 |     guard ratePercent >= 0 else { throw .negativeRate }
+ 7 |     let unused = 1
+   |         `- error: initialization of immutable value 'unused' was never used; consider replacing with assignment to '_' or removing it [#]8;;https://docs.swift.org/compiler/documentation/diagnostics/no-usage\NoUsage]8;;\]
+ 8 |     return net + net * ratePercent / 100
+ 9 | }
+
+[#NoUsage]: <https://docs.swift.org/compiler/documentation/diagnostics/no-usage>
+Failed frontend command:
+/usr/bin/swift-frontend -frontend -c -primary-file $S/s/swift/bad-warn/Sources/ShopCore/Price.swift -emit-dependencies-path $S/s/swift/bad-warn/.build/out/Intermediates.noindex/Shop.build/Debug-linux-x86_64/ShopCore-t.build/Objects-normal/x86_64/Price.d -emit-const-values-path $S/s/swift/bad-warn/.build/out/Intermediates.noindex/Shop.build/Debug-linux-x86_64/ShopCore-t.build/Objects-normal/x86_64/Price.swiftconstvalues -emit-reference-dependencies-path $S/s/swift/bad-warn/.build/out/Intermediates.noindex/Shop.build/Debug-linux-x86_64/ShopCore-t.build/Objects-normal/x86_64/Price.swiftdeps -serialize-diagnostics-path $S/s/swift/bad-warn/.build/out/Intermediates.noindex/Shop.build/Debug-linux-x86_64/ShopCore-t.build/Objects-normal/x86_64/Price.dia -target x86_64-unknown-linux-gnu -disable-objc-interop -I $S/s/swift/bad-warn/.build/out/Products/Debug-linux-x86_64 -module-cache-path $S/s/swift/bad-warn/.build/out/ModuleCache.noindex -color-diagnostics -Xcc -fcolor-diagnostics -enable-testing -g -debug-info-format\=dwarf -dwarf-version\=4 -warnings-as-errors -warnings-as-errors -warnings-as-errors -warnings-as-errors -swift-version 6 -Onone -D SWIFT_PACKAGE -D DEBUG -D SWIFT_MODULE_RESOURCE_BUNDLE_UNAVAILABLE -D Xcode -serialize-debugging-options -enable-experimental-feature DebugDescriptionMacro -empty-abi-descriptor -external-plugin-path /usr/lib/swift/host/plugins/testing\#/usr/bin/swift-plugin-server -validate-clang-modules-once -clang-build-session-file $S/s/swift/bad-warn/.build/out/ModuleCache.noindex/Session.modulevalidation -Xcc -working-directory -Xcc $S/s/swift -enable-anonymous-context-mangled-names -file-compilation-dir $S/s/swift -Xcc -fno-omit-frame-pointer -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -Xcc -fmodules-prune-interval\=86400 -Xcc -fmodules-prune-after\=345600 -Xcc -I$S/s/swift/bad-warn/.build/out/Products/Debug-linux-x86_64/include -Xcc -I$S/s/swift/bad-warn/.build/out/Intermediates.noindex/Shop.build/Debug-linux-x86_64/ShopCore-t.build/DerivedSources-normal/x86_64 -Xcc -I$S/s/swift/bad-warn/.build/out/Intermediates.noindex/Shop.build/Debug-linux-x86_64/ShopCore-t.build/DerivedSources/x86_64 -Xcc -I$S/s/swift/bad-warn/.build/out/Intermediates.noindex/Shop.build/Debug-linux-x86_64/ShopCore-t.build/DerivedSources -Xcc -DSWIFT_PACKAGE -Xcc -DDEBUG\=1 -no-auto-bridging-header-chaining -module-name ShopCore -package-name bad_warn -const-gather-protocols-file $S/s/swift/bad-warn/.build/out/Intermediates.noindex/Shop.build/Debug-linux-x86_64/ShopCore-t.build/Objects-normal/x86_64/ShopCore_const_extract_protocols.json -in-process-plugin-server-path /usr/lib/swift/host/libSwiftInProcPluginServer.so -plugin-path /usr/lib/swift/host/plugins -plugin-path /usr/local/lib/swift/host/plugins -parse-as-library -o $S/s/swift/bad-warn/.build/out/Intermediates.noindex/Shop.build/Debug-linux-x86_64/ShopCore-t.build/Objects-normal/x86_64/Price.o -index-unit-output-path /Shop.build/Debug-linux-x86_64/ShopCore-t.build/Objects-normal/x86_64/Price.o -index-store-path $S/s/swift/bad-warn/.build/out -index-system-modules
+error: Build failed
+→ код 1
+
+$ swift test
+Building for debugging...
+[Pre-planning 1 / 154]
+[Planning deferred tasks]
+[16 / 46] Logging
+error: SwiftCompile normal x86_64 $S/s/swift/bad-warn/Sources/ShopCore/Price.swift failed with a nonzero exit code. Command line:     cd $S/s/swift
+    builtin-SwiftPerFileCompile Price.swift
+$S/s/swift/bad-warn/Sources/ShopCore/Price.swift:7:9: error: initialization of immutable value 'unused' was never used; consider replacing with assignment to '_' or removing it [#]8;;https://docs.swift.org/compiler/documentation/diagnostics/no-usage\NoUsage]8;;\]
+ 5 | public func withTax(_ net: Int, ratePercent: Int) throws(PriceError) -> Int {
+ 6 |     guard ratePercent >= 0 else { throw .negativeRate }
+ 7 |     let unused = 1
+   |         `- error: initialization of immutable value 'unused' was never used; consider replacing with assignment to '_' or removing it [#]8;;https://docs.swift.org/compiler/documentation/diagnostics/no-usage\NoUsage]8;;\]
+ 8 |     return net + net * ratePercent / 100
+ 9 | }
+
+[#NoUsage]: <https://docs.swift.org/compiler/documentation/diagnostics/no-usage>
+Failed frontend command:
+/usr/bin/swift-frontend -frontend -c -primary-file $S/s/swift/bad-warn/Sources/ShopCore/Price.swift -emit-dependencies-path $S/s/swift/bad-warn/.build/out/Intermediates.noindex/Shop.build/Debug-linux-x86_64/ShopCore-t.build/Objects-normal/x86_64/Price.d -emit-const-values-path $S/s/swift/bad-warn/.build/out/Intermediates.noindex/Shop.build/Debug-linux-x86_64/ShopCore-t.build/Objects-normal/x86_64/Price.swiftconstvalues -emit-reference-dependencies-path $S/s/swift/bad-warn/.build/out/Intermediates.noindex/Shop.build/Debug-linux-x86_64/ShopCore-t.build/Objects-normal/x86_64/Price.swiftdeps -serialize-diagnostics-path $S/s/swift/bad-warn/.build/out/Intermediates.noindex/Shop.build/Debug-linux-x86_64/ShopCore-t.build/Objects-normal/x86_64/Price.dia -target x86_64-unknown-linux-gnu -disable-objc-interop -I $S/s/swift/bad-warn/.build/out/Products/Debug-linux-x86_64 -module-cache-path $S/s/swift/bad-warn/.build/out/ModuleCache.noindex -color-diagnostics -Xcc -fcolor-diagnostics -enable-testing -g -debug-info-format\=dwarf -dwarf-version\=4 -warnings-as-errors -warnings-as-errors -swift-version 6 -Onone -D SWIFT_PACKAGE -D DEBUG -D SWIFT_MODULE_RESOURCE_BUNDLE_UNAVAILABLE -D Xcode -serialize-debugging-options -enable-experimental-feature DebugDescriptionMacro -empty-abi-descriptor -external-plugin-path /usr/lib/swift/host/plugins/testing\#/usr/bin/swift-plugin-server -validate-clang-modules-once -clang-build-session-file $S/s/swift/bad-warn/.build/out/ModuleCache.noindex/Session.modulevalidation -Xcc -working-directory -Xcc $S/s/swift -enable-anonymous-context-mangled-names -file-compilation-dir $S/s/swift -Xcc -fno-omit-frame-pointer -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -Xcc -fmodules-prune-interval\=86400 -Xcc -fmodules-prune-after\=345600 -Xcc -I$S/s/swift/bad-warn/.build/out/Products/Debug-linux-x86_64/include -Xcc -I$S/s/swift/bad-warn/.build/out/Intermediates.noindex/Shop.build/Debug-linux-x86_64/ShopCore-t.build/DerivedSources-normal/x86_64 -Xcc -I$S/s/swift/bad-warn/.build/out/Intermediates.noindex/Shop.build/Debug-linux-x86_64/ShopCore-t.build/DerivedSources/x86_64 -Xcc -I$S/s/swift/bad-warn/.build/out/Intermediates.noindex/Shop.build/Debug-linux-x86_64/ShopCore-t.build/DerivedSources -Xcc -DSWIFT_PACKAGE -Xcc -DDEBUG\=1 -no-auto-bridging-header-chaining -module-name ShopCore -package-name bad_warn -const-gather-protocols-file $S/s/swift/bad-warn/.build/out/Intermediates.noindex/Shop.build/Debug-linux-x86_64/ShopCore-t.build/Objects-normal/x86_64/ShopCore_const_extract_protocols.json -in-process-plugin-server-path /usr/lib/swift/host/libSwiftInProcPluginServer.so -plugin-path /usr/lib/swift/host/plugins -plugin-path /usr/local/lib/swift/host/plugins -parse-as-library -o $S/s/swift/bad-warn/.build/out/Intermediates.noindex/Shop.build/Debug-linux-x86_64/ShopCore-t.build/Objects-normal/x86_64/Price.o -index-unit-output-path /Shop.build/Debug-linux-x86_64/ShopCore-t.build/Objects-normal/x86_64/Price.o -index-store-path $S/s/swift/bad-warn/.build/out -index-system-modules
+error: Build failed
+error: fatalError
+→ код 1
+
+$ test -n "$(swift test list)"
+Building for debugging...
+[Using on-disk description]
+error: SwiftCompile normal x86_64 $S/s/swift/bad-warn/Sources/ShopCore/Price.swift failed with a nonzero exit code. Command line:     cd $S/s/swift
+    builtin-SwiftPerFileCompile Price.swift
+$S/s/swift/bad-warn/Sources/ShopCore/Price.swift:7:9: error: initialization of immutable value 'unused' was never used; consider replacing with assignment to '_' or removing it [#]8;;https://docs.swift.org/compiler/documentation/diagnostics/no-usage\NoUsage]8;;\]
+ 5 | public func withTax(_ net: Int, ratePercent: Int) throws(PriceError) -> Int {
+ 6 |     guard ratePercent >= 0 else { throw .negativeRate }
+ 7 |     let unused = 1
+   |         `- error: initialization of immutable value 'unused' was never used; consider replacing with assignment to '_' or removing it [#]8;;https://docs.swift.org/compiler/documentation/diagnostics/no-usage\NoUsage]8;;\]
+ 8 |     return net + net * ratePercent / 100
+ 9 | }
+
+[#NoUsage]: <https://docs.swift.org/compiler/documentation/diagnostics/no-usage>
+Failed frontend command:
+/usr/bin/swift-frontend -frontend -c -primary-file $S/s/swift/bad-warn/Sources/ShopCore/Price.swift -emit-dependencies-path $S/s/swift/bad-warn/.build/out/Intermediates.noindex/Shop.build/Debug-linux-x86_64/ShopCore-t.build/Objects-normal/x86_64/Price.d -emit-const-values-path $S/s/swift/bad-warn/.build/out/Intermediates.noindex/Shop.build/Debug-linux-x86_64/ShopCore-t.build/Objects-normal/x86_64/Price.swiftconstvalues -emit-reference-dependencies-path $S/s/swift/bad-warn/.build/out/Intermediates.noindex/Shop.build/Debug-linux-x86_64/ShopCore-t.build/Objects-normal/x86_64/Price.swiftdeps -serialize-diagnostics-path $S/s/swift/bad-warn/.build/out/Intermediates.noindex/Shop.build/Debug-linux-x86_64/ShopCore-t.build/Objects-normal/x86_64/Price.dia -target x86_64-unknown-linux-gnu -disable-objc-interop -I $S/s/swift/bad-warn/.build/out/Products/Debug-linux-x86_64 -module-cache-path $S/s/swift/bad-warn/.build/out/ModuleCache.noindex -color-diagnostics -Xcc -fcolor-diagnostics -enable-testing -g -debug-info-format\=dwarf -dwarf-version\=4 -warnings-as-errors -warnings-as-errors -swift-version 6 -Onone -D SWIFT_PACKAGE -D DEBUG -D SWIFT_MODULE_RESOURCE_BUNDLE_UNAVAILABLE -D Xcode -serialize-debugging-options -enable-experimental-feature DebugDescriptionMacro -empty-abi-descriptor -external-plugin-path /usr/lib/swift/host/plugins/testing\#/usr/bin/swift-plugin-server -validate-clang-modules-once -clang-build-session-file $S/s/swift/bad-warn/.build/out/ModuleCache.noindex/Session.modulevalidation -Xcc -working-directory -Xcc $S/s/swift -enable-anonymous-context-mangled-names -file-compilation-dir $S/s/swift -Xcc -fno-omit-frame-pointer -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -Xcc -fmodules-prune-interval\=86400 -Xcc -fmodules-prune-after\=345600 -Xcc -I$S/s/swift/bad-warn/.build/out/Products/Debug-linux-x86_64/include -Xcc -I$S/s/swift/bad-warn/.build/out/Intermediates.noindex/Shop.build/Debug-linux-x86_64/ShopCore-t.build/DerivedSources-normal/x86_64 -Xcc -I$S/s/swift/bad-warn/.build/out/Intermediates.noindex/Shop.build/Debug-linux-x86_64/ShopCore-t.build/DerivedSources/x86_64 -Xcc -I$S/s/swift/bad-warn/.build/out/Intermediates.noindex/Shop.build/Debug-linux-x86_64/ShopCore-t.build/DerivedSources -Xcc -DSWIFT_PACKAGE -Xcc -DDEBUG\=1 -no-auto-bridging-header-chaining -module-name ShopCore -package-name bad_warn -const-gather-protocols-file $S/s/swift/bad-warn/.build/out/Intermediates.noindex/Shop.build/Debug-linux-x86_64/ShopCore-t.build/Objects-normal/x86_64/ShopCore_const_extract_protocols.json -in-process-plugin-server-path /usr/lib/swift/host/libSwiftInProcPluginServer.so -plugin-path /usr/lib/swift/host/plugins -plugin-path /usr/local/lib/swift/host/plugins -parse-as-library -o $S/s/swift/bad-warn/.build/out/Intermediates.noindex/Shop.build/Debug-linux-x86_64/ShopCore-t.build/Objects-normal/x86_64/Price.o -index-unit-output-path /Shop.build/Debug-linux-x86_64/ShopCore-t.build/Objects-normal/x86_64/Price.o -index-store-path $S/s/swift/bad-warn/.build/out -index-system-modules
+error: Build failed
+error: fatalError
+→ код 1
+
+$ swift format lint --strict --recursive Sources Tests
+
+→ код 0
+
+======== образец: bad-warnloose
+$ swift build -Xswiftc -warnings-as-errors
+Building for debugging...
+[Pre-planning 1 / 96]
+[34 / 54] ShopCore
+[34 / 54] Logging
+Fetching https://github.com/apple/swift-log from cache
+Fetched https://github.com/apple/swift-log from cache (0.41s)
+Computing version for https://github.com/apple/swift-log
+Computed https://github.com/apple/swift-log at 1.18.0 (0.63s)
+Creating working copy for https://github.com/apple/swift-log
+Working copy of https://github.com/apple/swift-log resolved at 1.18.0
+error: SwiftCompile normal x86_64 $S/s/swift/bad-warnloose/Sources/ShopCore/Price.swift failed with a nonzero exit code. Command line:     cd $S/s/swift
+    builtin-SwiftPerFileCompile Price.swift
+$S/s/swift/bad-warnloose/Sources/ShopCore/Price.swift:7:9: error: initialization of immutable value 'unused' was never used; consider replacing with assignment to '_' or removing it [#]8;;https://docs.swift.org/compiler/documentation/diagnostics/no-usage\NoUsage]8;;\]
+ 5 | public func withTax(_ net: Int, ratePercent: Int) throws(PriceError) -> Int {
+ 6 |     guard ratePercent >= 0 else { throw .negativeRate }
+ 7 |     let unused = 1
+   |         `- error: initialization of immutable value 'unused' was never used; consider replacing with assignment to '_' or removing it [#]8;;https://docs.swift.org/compiler/documentation/diagnostics/no-usage\NoUsage]8;;\]
+ 8 |     return net + net * ratePercent / 100
+ 9 | }
+
+[#NoUsage]: <https://docs.swift.org/compiler/documentation/diagnostics/no-usage>
+Failed frontend command:
+/usr/bin/swift-frontend -frontend -c -primary-file $S/s/swift/bad-warnloose/Sources/ShopCore/Price.swift -emit-dependencies-path $S/s/swift/bad-warnloose/.build/out/Intermediates.noindex/Shop.build/Debug-linux-x86_64/ShopCore-t.build/Objects-normal/x86_64/Price.d -emit-const-values-path $S/s/swift/bad-warnloose/.build/out/Intermediates.noindex/Shop.build/Debug-linux-x86_64/ShopCore-t.build/Objects-normal/x86_64/Price.swiftconstvalues -emit-reference-dependencies-path $S/s/swift/bad-warnloose/.build/out/Intermediates.noindex/Shop.build/Debug-linux-x86_64/ShopCore-t.build/Objects-normal/x86_64/Price.swiftdeps -serialize-diagnostics-path $S/s/swift/bad-warnloose/.build/out/Intermediates.noindex/Shop.build/Debug-linux-x86_64/ShopCore-t.build/Objects-normal/x86_64/Price.dia -target x86_64-unknown-linux-gnu -disable-objc-interop -I $S/s/swift/bad-warnloose/.build/out/Products/Debug-linux-x86_64 -module-cache-path $S/s/swift/bad-warnloose/.build/out/ModuleCache.noindex -color-diagnostics -Xcc -fcolor-diagnostics -enable-testing -g -debug-info-format\=dwarf -dwarf-version\=4 -warnings-as-errors -warnings-as-errors -swift-version 6 -Onone -D SWIFT_PACKAGE -D DEBUG -D SWIFT_MODULE_RESOURCE_BUNDLE_UNAVAILABLE -D Xcode -serialize-debugging-options -enable-experimental-feature DebugDescriptionMacro -empty-abi-descriptor -external-plugin-path /usr/lib/swift/host/plugins/testing\#/usr/bin/swift-plugin-server -validate-clang-modules-once -clang-build-session-file $S/s/swift/bad-warnloose/.build/out/ModuleCache.noindex/Session.modulevalidation -Xcc -working-directory -Xcc $S/s/swift -enable-anonymous-context-mangled-names -file-compilation-dir $S/s/swift -Xcc -fno-omit-frame-pointer -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -Xcc -fmodules-prune-interval\=86400 -Xcc -fmodules-prune-after\=345600 -Xcc -I$S/s/swift/bad-warnloose/.build/out/Products/Debug-linux-x86_64/include -Xcc -I$S/s/swift/bad-warnloose/.build/out/Intermediates.noindex/Shop.build/Debug-linux-x86_64/ShopCore-t.build/DerivedSources-normal/x86_64 -Xcc -I$S/s/swift/bad-warnloose/.build/out/Intermediates.noindex/Shop.build/Debug-linux-x86_64/ShopCore-t.build/DerivedSources/x86_64 -Xcc -I$S/s/swift/bad-warnloose/.build/out/Intermediates.noindex/Shop.build/Debug-linux-x86_64/ShopCore-t.build/DerivedSources -Xcc -DSWIFT_PACKAGE -Xcc -DDEBUG\=1 -no-auto-bridging-header-chaining -module-name ShopCore -package-name bad_warnloose -const-gather-protocols-file $S/s/swift/bad-warnloose/.build/out/Intermediates.noindex/Shop.build/Debug-linux-x86_64/ShopCore-t.build/Objects-normal/x86_64/ShopCore_const_extract_protocols.json -in-process-plugin-server-path /usr/lib/swift/host/libSwiftInProcPluginServer.so -plugin-path /usr/lib/swift/host/plugins -plugin-path /usr/local/lib/swift/host/plugins -parse-as-library -o $S/s/swift/bad-warnloose/.build/out/Intermediates.noindex/Shop.build/Debug-linux-x86_64/ShopCore-t.build/Objects-normal/x86_64/Price.o -index-unit-output-path /Shop.build/Debug-linux-x86_64/ShopCore-t.build/Objects-normal/x86_64/Price.o -index-store-path $S/s/swift/bad-warnloose/.build/out -index-system-modules
+error: Build failed
+→ код 1
+
+$ swift test
+Test Suite 'All tests' started at 2026-12-13 12:04:26.021
+Test Suite 'Debug-linux-x86_64.xctest' started at 2026-12-13 12:04:26.022
+Test Suite 'Debug-linux-x86_64.xctest' passed at 2026-12-13 12:04:26.022
+	 Executed 0 tests, with 0 failures (0 unexpected) in 0.0 (0.0) seconds
+Test Suite 'All tests' passed at 2026-12-13 12:04:26.022
+	 Executed 0 tests, with 0 failures (0 unexpected) in 0.0 (0.0) seconds
+◇ Test run started.
+↳ Testing Library Version: 6.4.3 (ba0861fb203553c)
+↳ Target Platform: x86_64-unknown-linux-gnu
+◇ Test addsTax() started.
+◇ Test rejectsNegativeRate() started.
+✔ Test addsTax() passed after 0.001 seconds.
+✔ Test rejectsNegativeRate() passed after 0.001 seconds.
+✔ Test run with 2 tests in 0 suites passed after 0.001 seconds.
+Building for debugging...
+[Constructing description]
+[Planning deferred tasks]
+[16 / 51] Logging
+$S/s/swift/bad-warnloose/Sources/ShopCore/Price.swift:7:9: warning: initialization of immutable value 'unused' was never used; consider replacing with assignment to '_' or removing it [#]8;;https://docs.swift.org/compiler/documentation/diagnostics/no-usage\NoUsage]8;;\]
+ 5 | public func withTax(_ net: Int, ratePercent: Int) throws(PriceError) -> Int {
+ 6 |     guard ratePercent >= 0 else { throw .negativeRate }
+ 7 |     let unused = 1
+   |         `- warning: initialization of immutable value 'unused' was never used; consider replacing with assignment to '_' or removing it [#]8;;https://docs.swift.org/compiler/documentation/diagnostics/no-usage\NoUsage]8;;\]
+ 8 |     return net + net * ratePercent / 100
+ 9 | }
+
+[#NoUsage]: <https://docs.swift.org/compiler/documentation/diagnostics/no-usage>
+[18 / 52] ShopCore
+[30 / 52] Logging
+[34 / 56] ShopCoreTests-product
+[41 / 60] Shop-product
+[49 / 61] Shop-product
+[51 / 62] ShopCoreTests-product
+[54 / 62] ShopCoreTests-product
+[58 / 65] ShopCoreTests-test-runner
+[62 / 65] ShopCoreTests-test-runner
+[66 / 66] ShopCoreTests-test-runner
+Build complete! (3.48 secs)
+→ код 0
+
+$ test -n "$(swift test list)"
+Building for debugging...
+[Using on-disk description]
+Build complete! (0.41 secs)
+→ код 0
+
+$ swift format lint --strict --recursive Sources Tests
+
+→ код 0
+
+======== образец: bad-test
+$ swift build -Xswiftc -warnings-as-errors
+Building for debugging...
+[Pre-planning 1 / 96]
+[13 / 45] ShopCore
+[34 / 54] Logging
+[45 / 54] Logging-product
+[47 / 55] ShopCore
+[56 / 59] Logging
+[60 / 60] Shop-product
+Build complete! (3.25 secs)
+Fetching https://github.com/apple/swift-log from cache
+Fetched https://github.com/apple/swift-log from cache (0.00s)
+Creating working copy for https://github.com/apple/swift-log
+Working copy of https://github.com/apple/swift-log resolved at 1.18.0
+→ код 0
+
+$ swift test
+Test Suite 'All tests' started at 2026-12-13 12:04:35.777
+Test Suite 'Debug-linux-x86_64.xctest' started at 2026-12-13 12:04:35.778
+Test Suite 'Debug-linux-x86_64.xctest' passed at 2026-12-13 12:04:35.778
+	 Executed 0 tests, with 0 failures (0 unexpected) in 0.0 (0.0) seconds
+Test Suite 'All tests' passed at 2026-12-13 12:04:35.778
+	 Executed 0 tests, with 0 failures (0 unexpected) in 0.0 (0.0) seconds
+◇ Test run started.
+↳ Testing Library Version: 6.4.3 (ba0861fb203553c)
+↳ Target Platform: x86_64-unknown-linux-gnu
+◇ Test rejectsNegativeRate() started.
+◇ Test addsTax() started.
+✘ Test addsTax() recorded an issue at PriceTests.swift:6:5: Expectation failed: try withTax(1000, ratePercent: 20) == 1300
+↳ try withTax(1000, ratePercent: 20) == 1300 → <not evaluated>
+✘ Test addsTax() failed after 0.001 seconds with 1 issue.
+✔ Test rejectsNegativeRate() passed after 0.001 seconds.
+✘ Test run with 2 tests in 0 suites failed after 0.001 seconds with 1 issue.
+Note: Some test targets reported failures:
+  - ShopCoreTests (Swift Testing)
+Building for debugging...
+[Provisioning 3 / 7]
+[Pre-planning 1 / 154]
+[Creating build graph]
+[12 / 33] ShopCore
+[21 / 41] Shop-product
+[25 / 42]
+[27 / 42] ShopCoreTests-product
+[31 / 42] ShopCoreTests-product
+[35 / 43] ShopCoreTests-product
+[39 / 46] ShopCoreTests-test-runner
+[43 / 46] ShopCoreTests-test-runner
+[47 / 47] ShopCoreTests-test-runner
+Build complete! (3.33 secs)
+→ код 1
+
+$ test -n "$(swift test list)"
+Building for debugging...
+[Provisioning 1 / 7]
+Build complete! (0.47 secs)
+→ код 0
+
+$ swift format lint --strict --recursive Sources Tests
+
+→ код 0
+
+======== образец: bad-fmt
+$ swift build -Xswiftc -warnings-as-errors
+Building for debugging...
+[Constructing description]
+[Planning deferred tasks]
+[34 / 54] Logging
+[35 / 54] ShopCore
+[45 / 54] Logging
+[47 / 55] ShopCore
+[53 / 58] Shop-product
+[60 / 60] Shop-product
+Build complete! (3.81 secs)
+Fetching https://github.com/apple/swift-log from cache
+Fetched https://github.com/apple/swift-log from cache (0.01s)
+Creating working copy for https://github.com/apple/swift-log
+Working copy of https://github.com/apple/swift-log resolved at 1.18.0
+→ код 0
+
+$ swift test
+Test Suite 'All tests' started at 2026-12-13 12:04:46.822
+Test Suite 'Debug-linux-x86_64.xctest' started at 2026-12-13 12:04:46.823
+Test Suite 'Debug-linux-x86_64.xctest' passed at 2026-12-13 12:04:46.823
+	 Executed 0 tests, with 0 failures (0 unexpected) in 0.0 (0.0) seconds
+Test Suite 'All tests' passed at 2026-12-13 12:04:46.823
+	 Executed 0 tests, with 0 failures (0 unexpected) in 0.0 (0.0) seconds
+◇ Test run started.
+↳ Testing Library Version: 6.4.3 (ba0861fb203553c)
+↳ Target Platform: x86_64-unknown-linux-gnu
+◇ Test rejectsNegativeRate() started.
+◇ Test addsTax() started.
+✔ Test addsTax() passed after 0.001 seconds.
+✔ Test rejectsNegativeRate() passed after 0.001 seconds.
+✔ Test run with 2 tests in 0 suites passed after 0.001 seconds.
+Building for debugging...
+[Provisioning 4 / 7]
+[Planning 22 / 154]
+[Planning deferred tasks]
+[12 / 33] ShopCore
+[24 / 42] Shop-product
+[27 / 42] ShopCoreTests-product
+[31 / 42] ShopCoreTests-product
+[35 / 43] ShopCoreTests-product
+[39 / 46] ShopCoreTests-test-runner
+[43 / 46] ShopCoreTests-test-runner
+[47 / 47] ShopCoreTests-test-runner
+Build complete! (3.38 secs)
+→ код 0
+
+$ test -n "$(swift test list)"
+Building for debugging...
+[Using on-disk description]
+Build complete! (0.45 secs)
+→ код 0
+
+$ swift format lint --strict --recursive Sources Tests
+Sources/ShopCore/Price.swift:7:1: error: [Indentation] indent by 2 spaces
+→ код 1
+
+======== образец: empty-notests
+$ swift build -Xswiftc -warnings-as-errors
+Building for debugging...
+[Constructing description]
+[Planning deferred tasks]
+[34 / 54] Logging
+[35 / 54] ShopCore
+[36 / 54] ShopCore
+[48 / 55] Logging-product
+[52 / 58] Shop-product
+[56 / 59] Logging
+[60 / 60] Shop-product
+Build complete! (3.49 secs)
+Fetching https://github.com/apple/swift-log from cache
+Fetched https://github.com/apple/swift-log from cache (0.23s)
+Computing version for https://github.com/apple/swift-log
+Computed https://github.com/apple/swift-log at 1.18.0 (0.26s)
+Creating working copy for https://github.com/apple/swift-log
+Working copy of https://github.com/apple/swift-log resolved at 1.18.0
+→ код 0
+
+$ swift test
+Building for debugging...
+[Pre-planning 1 / 96]
+[Planning deferred tasks]
+[3 / 9] ShopCore
+[12 / 15] Shop-product
+[14 / 14] Shop-product
+Build complete! (0.87 secs)
+error: no tests found; create a target in the 'Tests' directory
+→ код 1
+
+$ test -n "$(swift test list)"
+Building for debugging...
+Build complete! (0.42 secs)
+error: no tests found; create a target in the 'Tests' directory
+→ код 1
+
+$ swift format lint --strict --recursive Sources Tests
+
+→ код 0
+
+======== образец: empty-emptytests
+$ swift build -Xswiftc -warnings-as-errors
+Building for debugging...
+[Pre-planning 1 / 96]
+[34 / 54] Logging
+[35 / 54] ShopCore
+[45 / 54] Logging-product
+[47 / 55] ShopCore
+[52 / 58] Shop-product
+[56 / 59] Shop-product
+[56 / 59] Logging
+[60 / 60] Shop-product
+Build complete! (3.32 secs)
+Fetching https://github.com/apple/swift-log from cache
+Fetched https://github.com/apple/swift-log from cache (0.00s)
+Creating working copy for https://github.com/apple/swift-log
+Working copy of https://github.com/apple/swift-log resolved at 1.18.0
+→ код 0
+
+$ swift test
+Test Suite 'All tests' started at 2026-12-13 12:05:04.558
+Test Suite 'Debug-linux-x86_64.xctest' started at 2026-12-13 12:05:04.559
+Test Suite 'Debug-linux-x86_64.xctest' passed at 2026-12-13 12:05:04.559
+	 Executed 0 tests, with 0 failures (0 unexpected) in 0.0 (0.0) seconds
+Test Suite 'All tests' passed at 2026-12-13 12:05:04.559
+	 Executed 0 tests, with 0 failures (0 unexpected) in 0.0 (0.0) seconds
+◇ Test run started.
+↳ Testing Library Version: 6.4.3 (ba0861fb203553c)
+↳ Target Platform: x86_64-unknown-linux-gnu
+✔ Test run with 0 tests in 0 suites passed after 0.001 seconds.
+Building for debugging...
+[Constructing description]
+[Planning deferred tasks]
+[12 / 33] ShopCore
+[25 / 42] ShopCore
+[27 / 42] ShopCoreTests-product
+[31 / 42] ShopCoreTests-product
+[34 / 43] ShopCoreTests-product
+[37 / 44] ShopCoreTests-test-runner
+[39 / 46] ShopCoreTests-test-runner
+[43 / 46] ShopCoreTests-test-runner
+[47 / 47] ShopCoreTests-test-runner
+Build complete! (3.14 secs)
+→ код 0
+
+$ test -n "$(swift test list)"
+Building for debugging...
+[Using on-disk description]
+Build complete! (0.45 secs)
+→ код 1
+
+$ swift format lint --strict --recursive Sources Tests
+
+→ код 0
+
+======== образец: empty-dir
+$ swift build -Xswiftc -warnings-as-errors
+error: Could not find Package.swift in this directory or any of its parent directories.
+→ код 1
+
+$ swift test
+error: Could not find Package.swift in this directory or any of its parent directories.
+→ код 1
+
+$ test -n "$(swift test list)"
+error: Could not find Package.swift in this directory or any of its parent directories.
+→ код 1
+
+$ swift format lint --strict --recursive Sources Tests
+
+→ код 0
+

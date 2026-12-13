@@ -1,0 +1,261 @@
+# Журнал прогона записи «csharp-dotnet» — 2026-12-13 11:59 UTC
+# Машина: Linux 6.18.44-fc-v1607 x86_64 (облачная сессия, Linux). $S = /tmp/claude-0/s/235517658719/scratchpad
+# Инструменты: .NET SDK 10.0.116
+# Образцы: docs/runs/craft-check-2026-12/samples/dotnet/<образец>
+
+======== образец: good
+$ dotnet build -p:TreatWarningsAsErrors=true
+  Determining projects to restore...
+  Restored $S/s/dotnet/good/src/Shop.Core/Shop.Core.csproj (in 399 ms).
+  Restored $S/s/dotnet/good/tests/Shop.Core.Tests/Shop.Core.Tests.csproj (in 3.06 sec).
+  Shop.Core -> $S/s/dotnet/good/src/Shop.Core/bin/Debug/net10.0/Shop.Core.dll
+  Shop.Core.Tests -> $S/s/dotnet/good/tests/Shop.Core.Tests/bin/Debug/net10.0/Shop.Core.Tests.dll
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:12.68
+→ код 0
+
+$ dotnet test --no-build -- RunConfiguration.TreatNoTestsAsError=true
+Test run for $S/s/dotnet/good/tests/Shop.Core.Tests/bin/Debug/net10.0/Shop.Core.Tests.dll (.NETCoreApp,Version=v10.0)
+VSTest version 18.0.2 (x64)
+
+Starting test execution, please wait...
+A total of 1 test files matched the specified pattern.
+
+Passed!  - Failed:     0, Passed:     2, Skipped:     0, Total:     2, Duration: 21 ms - Shop.Core.Tests.dll (net10.0)
+VSTEST_ARTIFACTS_DIRECTORY environment variable was not found, falling back to a user-private temporary directory. This is most likely caused by an outdated Microsoft.NET.Test.Sdk package reference in the test project.
+→ код 0
+
+$ dotnet format --verify-no-changes
+
+→ код 0
+
+$ grep -rqsE --include=*.csproj "Microsoft.NET.Test.Sdk|MSTest.Sdk|IsTestProject" .
+
+→ код 0
+
+======== образец: bad-warn
+$ dotnet build -p:TreatWarningsAsErrors=true
+  Determining projects to restore...
+  Restored $S/s/dotnet/bad-warn/src/Shop.Core/Shop.Core.csproj (in 145 ms).
+  Restored $S/s/dotnet/bad-warn/tests/Shop.Core.Tests/Shop.Core.Tests.csproj (in 308 ms).
+$S/s/dotnet/bad-warn/src/Shop.Core/Price.cs(12,13): error CS0219: The variable 'unused' is assigned but its value is never used [$S/s/dotnet/bad-warn/src/Shop.Core/Shop.Core.csproj]
+
+Build FAILED.
+
+$S/s/dotnet/bad-warn/src/Shop.Core/Price.cs(12,13): error CS0219: The variable 'unused' is assigned but its value is never used [$S/s/dotnet/bad-warn/src/Shop.Core/Shop.Core.csproj]
+    0 Warning(s)
+    1 Error(s)
+
+Time Elapsed 00:00:01.50
+→ код 1
+
+$ dotnet test --no-build -- RunConfiguration.TreatNoTestsAsError=true
+Test run for $S/s/dotnet/bad-warn/tests/Shop.Core.Tests/bin/Debug/net10.0/Shop.Core.Tests.dll (.NETCoreApp,Version=v10.0)
+VSTest version 18.0.2 (x64)
+
+The argument $S/s/dotnet/bad-warn/tests/Shop.Core.Tests/bin/Debug/net10.0/Shop.Core.Tests.dll is invalid. Please use the /help option to check the list of valid arguments.
+→ код 1
+
+$ dotnet format --verify-no-changes
+
+→ код 0
+
+$ grep -rqsE --include=*.csproj "Microsoft.NET.Test.Sdk|MSTest.Sdk|IsTestProject" .
+
+→ код 0
+
+======== образец: bad-null
+$ dotnet build -p:TreatWarningsAsErrors=true
+  Determining projects to restore...
+  Restored $S/s/dotnet/bad-null/src/Shop.Core/Shop.Core.csproj (in 145 ms).
+  Restored $S/s/dotnet/bad-null/tests/Shop.Core.Tests/Shop.Core.Tests.csproj (in 251 ms).
+$S/s/dotnet/bad-null/src/Shop.Core/Price.cs(18,41): error CS8602: Dereference of a possibly null reference. [$S/s/dotnet/bad-null/src/Shop.Core/Shop.Core.csproj]
+
+Build FAILED.
+
+$S/s/dotnet/bad-null/src/Shop.Core/Price.cs(18,41): error CS8602: Dereference of a possibly null reference. [$S/s/dotnet/bad-null/src/Shop.Core/Shop.Core.csproj]
+    0 Warning(s)
+    1 Error(s)
+
+Time Elapsed 00:00:01.28
+→ код 1
+
+$ dotnet test --no-build -- RunConfiguration.TreatNoTestsAsError=true
+Test run for $S/s/dotnet/bad-null/tests/Shop.Core.Tests/bin/Debug/net10.0/Shop.Core.Tests.dll (.NETCoreApp,Version=v10.0)
+VSTest version 18.0.2 (x64)
+
+The argument $S/s/dotnet/bad-null/tests/Shop.Core.Tests/bin/Debug/net10.0/Shop.Core.Tests.dll is invalid. Please use the /help option to check the list of valid arguments.
+→ код 1
+
+$ dotnet format --verify-no-changes
+
+→ код 0
+
+$ grep -rqsE --include=*.csproj "Microsoft.NET.Test.Sdk|MSTest.Sdk|IsTestProject" .
+
+→ код 0
+
+======== образец: bad-test
+$ dotnet build -p:TreatWarningsAsErrors=true
+  Determining projects to restore...
+  Restored $S/s/dotnet/bad-test/src/Shop.Core/Shop.Core.csproj (in 149 ms).
+  Restored $S/s/dotnet/bad-test/tests/Shop.Core.Tests/Shop.Core.Tests.csproj (in 281 ms).
+  Shop.Core -> $S/s/dotnet/bad-test/src/Shop.Core/bin/Debug/net10.0/Shop.Core.dll
+  Shop.Core.Tests -> $S/s/dotnet/bad-test/tests/Shop.Core.Tests/bin/Debug/net10.0/Shop.Core.Tests.dll
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:01.48
+→ код 0
+
+$ dotnet test --no-build -- RunConfiguration.TreatNoTestsAsError=true
+Test run for $S/s/dotnet/bad-test/tests/Shop.Core.Tests/bin/Debug/net10.0/Shop.Core.Tests.dll (.NETCoreApp,Version=v10.0)
+VSTest version 18.0.2 (x64)
+
+Starting test execution, please wait...
+A total of 1 test files matched the specified pattern.
+  Failed Shop.Core.Tests.PriceTests.AddsTax [7 ms]
+  Error Message:
+   Assert.Equal() Failure: Values differ
+Expected: 13.00
+Actual:   12.0
+  Stack Trace:
+     at Shop.Core.Tests.PriceTests.AddsTax() in $S/s/dotnet/bad-test/tests/Shop.Core.Tests/PriceTests.cs:line 6
+   at System.Reflection.MethodBaseInvoker.InterpretedInvoke_Method(Object obj, IntPtr* args)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+
+Failed!  - Failed:     1, Passed:     1, Skipped:     0, Total:     2, Duration: 32 ms - Shop.Core.Tests.dll (net10.0)
+VSTEST_ARTIFACTS_DIRECTORY environment variable was not found, falling back to a user-private temporary directory. This is most likely caused by an outdated Microsoft.NET.Test.Sdk package reference in the test project.
+[xUnit.net 00:00:00.23]     Shop.Core.Tests.PriceTests.AddsTax [FAIL]
+→ код 1
+
+$ dotnet format --verify-no-changes
+
+→ код 0
+
+$ grep -rqsE --include=*.csproj "Microsoft.NET.Test.Sdk|MSTest.Sdk|IsTestProject" .
+
+→ код 0
+
+======== образец: bad-fmt
+$ dotnet build -p:TreatWarningsAsErrors=true
+  Determining projects to restore...
+  Restored $S/s/dotnet/bad-fmt/src/Shop.Core/Shop.Core.csproj (in 99 ms).
+  Restored $S/s/dotnet/bad-fmt/tests/Shop.Core.Tests/Shop.Core.Tests.csproj (in 228 ms).
+  Shop.Core -> $S/s/dotnet/bad-fmt/src/Shop.Core/bin/Debug/net10.0/Shop.Core.dll
+  Shop.Core.Tests -> $S/s/dotnet/bad-fmt/tests/Shop.Core.Tests/bin/Debug/net10.0/Shop.Core.Tests.dll
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:01.43
+→ код 0
+
+$ dotnet test --no-build -- RunConfiguration.TreatNoTestsAsError=true
+Test run for $S/s/dotnet/bad-fmt/tests/Shop.Core.Tests/bin/Debug/net10.0/Shop.Core.Tests.dll (.NETCoreApp,Version=v10.0)
+VSTest version 18.0.2 (x64)
+
+Starting test execution, please wait...
+A total of 1 test files matched the specified pattern.
+
+Passed!  - Failed:     0, Passed:     2, Skipped:     0, Total:     2, Duration: 25 ms - Shop.Core.Tests.dll (net10.0)
+VSTEST_ARTIFACTS_DIRECTORY environment variable was not found, falling back to a user-private temporary directory. This is most likely caused by an outdated Microsoft.NET.Test.Sdk package reference in the test project.
+→ код 0
+
+$ dotnet format --verify-no-changes
+$S/s/dotnet/bad-fmt/src/Shop.Core/Price.cs(12,3): error WHITESPACE: Fix whitespace formatting. Insert '\s\s\s\s\s\s'. [$S/s/dotnet/bad-fmt/src/Shop.Core/Shop.Core.csproj]
+$S/s/dotnet/bad-fmt/src/Shop.Core/Price.cs(12,10): error WHITESPACE: Fix whitespace formatting. Delete 2 characters. [$S/s/dotnet/bad-fmt/src/Shop.Core/Shop.Core.csproj]
+→ код 2
+
+$ grep -rqsE --include=*.csproj "Microsoft.NET.Test.Sdk|MSTest.Sdk|IsTestProject" .
+
+→ код 0
+
+======== образец: empty-dir
+$ dotnet build -p:TreatWarningsAsErrors=true
+MSBUILD : error MSB1003: Specify a project or solution file. The current working directory does not contain a project or solution file.
+→ код 1
+
+$ dotnet test --no-build -- RunConfiguration.TreatNoTestsAsError=true
+MSBUILD : error MSB1003: Specify a project or solution file. The current working directory does not contain a project or solution file.
+→ код 1
+
+$ dotnet format --verify-no-changes
+Unhandled exception: System.IO.FileNotFoundException: Could not find a MSBuild project file or solution file in '$S/s/dotnet/empty-dir/'. Specify which to use with the <workspace> argument.
+   at Microsoft.CodeAnalysis.Tools.Workspaces.MSBuildWorkspaceFinder.FindWorkspace(String searchDirectory, String workspacePath)
+   at Microsoft.CodeAnalysis.Tools.Workspaces.MSBuildWorkspaceFinder.FindWorkspace(String searchDirectory, String workspacePath)
+   at Microsoft.CodeAnalysis.Tools.FormatCommandCommon.ParseWorkspaceOptions(ParseResult parseResult, FormatOptions formatOptions)
+   at Microsoft.CodeAnalysis.Tools.Commands.RootFormatCommand.FormatCommandDefaultHandler.InvokeAsync(ParseResult parseResult, CancellationToken cancellationToken)
+   at System.CommandLine.Invocation.InvocationPipeline.InvokeAsync(ParseResult parseResult, CancellationToken cancellationToken)
+→ код 1
+
+$ grep -rqsE --include=*.csproj "Microsoft.NET.Test.Sdk|MSTest.Sdk|IsTestProject" .
+
+→ код 1
+
+======== образец: empty-notests
+$ dotnet build -p:TreatWarningsAsErrors=true
+  Determining projects to restore...
+  Restored $S/s/dotnet/empty-notests/src/Shop.Core/Shop.Core.csproj (in 98 ms).
+  Restored $S/s/dotnet/empty-notests/tests/Shop.Core.Tests/Shop.Core.Tests.csproj (in 226 ms).
+  Shop.Core -> $S/s/dotnet/empty-notests/src/Shop.Core/bin/Debug/net10.0/Shop.Core.dll
+  Shop.Core.Tests -> $S/s/dotnet/empty-notests/tests/Shop.Core.Tests/bin/Debug/net10.0/Shop.Core.Tests.dll
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:01.26
+→ код 0
+
+$ dotnet test --no-build -- RunConfiguration.TreatNoTestsAsError=true
+Test run for $S/s/dotnet/empty-notests/tests/Shop.Core.Tests/bin/Debug/net10.0/Shop.Core.Tests.dll (.NETCoreApp,Version=v10.0)
+VSTest version 18.0.2 (x64)
+
+Starting test execution, please wait...
+A total of 1 test files matched the specified pattern.
+No test is available in $S/s/dotnet/empty-notests/tests/Shop.Core.Tests/bin/Debug/net10.0/Shop.Core.Tests.dll. Make sure that test discoverer & executors are registered and platform & framework version settings are appropriate and try again.
+
+VSTEST_ARTIFACTS_DIRECTORY environment variable was not found, falling back to a user-private temporary directory. This is most likely caused by an outdated Microsoft.NET.Test.Sdk package reference in the test project.
+→ код 1
+
+$ dotnet format --verify-no-changes
+
+→ код 0
+
+$ grep -rqsE --include=*.csproj "Microsoft.NET.Test.Sdk|MSTest.Sdk|IsTestProject" .
+
+→ код 0
+
+======== образец: empty-noproj
+$ dotnet build -p:TreatWarningsAsErrors=true
+  Determining projects to restore...
+  Restored $S/s/dotnet/empty-noproj/src/Shop.Core/Shop.Core.csproj (in 72 ms).
+  Shop.Core -> $S/s/dotnet/empty-noproj/src/Shop.Core/bin/Debug/net10.0/Shop.Core.dll
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:01.19
+→ код 0
+
+$ dotnet test --no-build -- RunConfiguration.TreatNoTestsAsError=true
+
+→ код 0
+
+$ dotnet format --verify-no-changes
+
+→ код 0
+
+$ grep -rqsE --include=*.csproj "Microsoft.NET.Test.Sdk|MSTest.Sdk|IsTestProject" .
+
+→ код 1
+

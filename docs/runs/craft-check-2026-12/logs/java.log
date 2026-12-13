@@ -1,0 +1,460 @@
+# Журнал прогона записи «java» — 2026-12-13 12:01 UTC
+# Машина: Linux 6.18.44-fc-v1607 x86_64 (облачная сессия, Linux). $S = /tmp/claude-0/s/235517658719/scratchpad
+# Инструменты: Gradle 9.9.4 (обёртка), Maven 3.9.11 (обёртка), JDK 25.0.5 (JAVA_HOME для Maven), toolchain 25
+# Образцы: docs/runs/craft-check-2026-12/samples/java/<образец>
+
+======== образец: good
+$ test -x ./gradlew -o -x ./mvnw
+
+→ код 0
+
+$ if [ -x ./gradlew ]; then ./gradlew build; else ./mvnw -B verify -DfailIfNoTests=true; fi
+Starting a Gradle Daemon, 2 incompatible and 1 stopped Daemons could not be reused, use --status for details
+Calculating task graph as no cached configuration is available for tasks: build
+> Task :app:processResources NO-SOURCE
+> Task :app:processTestResources NO-SOURCE
+> Task :app:compileJava
+> Task :app:classes
+> Task :app:jar
+> Task :app:compileTestJava
+> Task :app:testClasses
+> Task :app:startScripts
+> Task :app:distTar
+> Task :app:distZip
+> Task :app:assemble
+
+> Task :app:test
+
+> Task :app:check
+> Task :app:build
+
+BUILD SUCCESSFUL in 18s
+7 actionable tasks: 7 executed
+Configuration cache entry stored.
+→ код 0
+
+$ find . -path '*/src/test/java/*' -name '*.java' | grep -q .
+
+→ код 0
+
+======== образец: bad-test
+$ test -x ./gradlew -o -x ./mvnw
+
+→ код 0
+
+$ if [ -x ./gradlew ]; then ./gradlew build; else ./mvnw -B verify -DfailIfNoTests=true; fi
+Calculating task graph as no cached configuration is available for tasks: build
+> Task :app:processTestResources NO-SOURCE
+> Task :app:processResources NO-SOURCE
+> Task :app:compileJava
+> Task :app:classes
+> Task :app:jar
+> Task :app:startScripts
+> Task :app:distTar
+> Task :app:compileTestJava
+> Task :app:testClasses
+> Task :app:distZip
+> Task :app:assemble
+
+> Task :app:test FAILED
+
+AppTest > appHasAGreeting() FAILED
+    org.opentest4j.AssertionFailedError at AppTest.java:12
+7 actionable tasks: 7 executed
+Configuration cache entry stored.
+
+1 test completed, 1 failed
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':app:test'.
+> There were failing tests. See the report at: file://$S/s/java/bad-test/app/build/reports/tests/test/index.html
+
+* Try:
+> Run with --scan to get full insights from a Build Scan (powered by Develocity).
+
+BUILD FAILED in 1s
+→ код 1
+
+$ find . -path '*/src/test/java/*' -name '*.java' | grep -q .
+
+→ код 0
+
+======== образец: bad-compile
+$ test -x ./gradlew -o -x ./mvnw
+
+→ код 0
+
+$ if [ -x ./gradlew ]; then ./gradlew build; else ./mvnw -B verify -DfailIfNoTests=true; fi
+Calculating task graph as no cached configuration is available for tasks: build
+> Task :app:processResources NO-SOURCE
+> Task :app:processTestResources NO-SOURCE
+
+> Task :app:compileJava FAILED
+
+[Incubating] Problems report is available at: file://$S/s/java/bad-compile/build/reports/problems/problems-report.html
+1 actionable task: 1 executed
+Configuration cache entry stored.
+$S/s/java/bad-compile/app/src/main/java/shop/App.java:8: error: incompatible types: int cannot be converted to String
+        return 42;
+               ^
+1 error
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':app:compileJava' (registered by plugin class 'org.gradle.api.plugins.JavaBasePlugin').
+> Compilation failed; see the compiler output below.
+  $S/s/java/bad-compile/app/src/main/java/shop/App.java:8: error: incompatible types: int cannot be converted to String
+          return 42;
+                 ^
+  1 error
+
+* Try:
+> Check your code and dependencies to fix the compilation error(s)
+> Run with --scan to get full insights from a Build Scan (powered by Develocity).
+
+BUILD FAILED in 864ms
+→ код 1
+
+$ find . -path '*/src/test/java/*' -name '*.java' | grep -q .
+
+→ код 0
+
+======== образец: empty-notests
+$ test -x ./gradlew -o -x ./mvnw
+
+→ код 0
+
+$ if [ -x ./gradlew ]; then ./gradlew build; else ./mvnw -B verify -DfailIfNoTests=true; fi
+Calculating task graph as no cached configuration is available for tasks: build
+> Task :app:processResources NO-SOURCE
+> Task :app:processTestResources NO-SOURCE
+> Task :app:compileJava
+> Task :app:classes
+> Task :app:compileTestJava NO-SOURCE
+> Task :app:testClasses UP-TO-DATE
+> Task :app:jar
+> Task :app:test NO-SOURCE
+> Task :app:check UP-TO-DATE
+> Task :app:startScripts
+> Task :app:distTar
+> Task :app:distZip
+> Task :app:assemble
+> Task :app:build
+
+BUILD SUCCESSFUL in 973ms
+5 actionable tasks: 5 executed
+Configuration cache entry stored.
+→ код 0
+
+$ find . -path '*/src/test/java/*' -name '*.java' | grep -q .
+
+→ код 1
+
+======== образец: empty-emptytests
+$ test -x ./gradlew -o -x ./mvnw
+
+→ код 0
+
+$ if [ -x ./gradlew ]; then ./gradlew build; else ./mvnw -B verify -DfailIfNoTests=true; fi
+Calculating task graph as no cached configuration is available for tasks: build
+> Task :app:processResources NO-SOURCE
+> Task :app:processTestResources NO-SOURCE
+> Task :app:compileJava
+> Task :app:classes
+> Task :app:jar
+> Task :app:startScripts
+> Task :app:distTar
+> Task :app:compileTestJava
+> Task :app:testClasses
+> Task :app:distZip
+> Task :app:assemble
+
+> Task :app:test FAILED
+7 actionable tasks: 7 executed
+Configuration cache entry stored.
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':app:test'.
+> There are test sources present and no filters are applied, but the test task did not discover any tests to execute. This is likely due to a misconfiguration. Please check your test configuration. If this is not a misconfiguration, this error can be disabled by setting the 'failOnNoDiscoveredTests' property to false.
+
+* Try:
+> Run with --scan to get full insights from a Build Scan (powered by Develocity).
+
+BUILD FAILED in 1s
+→ код 1
+
+$ find . -path '*/src/test/java/*' -name '*.java' | grep -q .
+
+→ код 0
+
+======== образец: good-maven
+$ test -x ./gradlew -o -x ./mvnw
+
+→ код 0
+
+$ if [ -x ./gradlew ]; then ./gradlew build; else ./mvnw -B verify -DfailIfNoTests=true; fi
+[INFO] Scanning for projects...
+[INFO] 
+[INFO] --------------------------< shop:good-maven >---------------------------
+[INFO] Building good-maven 1.0
+[INFO]   from pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] 
+[INFO] --- resources:3.3.1:resources (default-resources) @ good-maven ---
+[INFO] skip non existing resourceDirectory $S/s/java/good-maven/src/main/resources
+[INFO] 
+[INFO] --- compiler:3.13.0:compile (default-compile) @ good-maven ---
+[INFO] Recompiling the module because of changed source code.
+[INFO] Compiling 1 source file with javac [debug release 25] to target/classes
+[INFO] 
+[INFO] --- resources:3.3.1:testResources (default-testResources) @ good-maven ---
+[INFO] skip non existing resourceDirectory $S/s/java/good-maven/src/test/resources
+[INFO] 
+[INFO] --- compiler:3.13.0:testCompile (default-testCompile) @ good-maven ---
+[INFO] Recompiling the module because of changed dependency.
+[INFO] Compiling 1 source file with javac [debug release 25] to target/test-classes
+[INFO] 
+[INFO] --- surefire:3.3.0:test (default-test) @ good-maven ---
+[INFO] Using auto detected provider org.apache.maven.surefire.junitplatform.JUnitPlatformProvider
+[INFO] 
+[INFO] -------------------------------------------------------
+[INFO]  T E S T S
+[INFO] -------------------------------------------------------
+[INFO] Running shop.AppTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.038 s -- in shop.AppTest
+[INFO] 
+[INFO] Results:
+[INFO] 
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0
+[INFO] 
+[INFO] 
+[INFO] --- jar:3.4.2:jar (default-jar) @ good-maven ---
+[INFO] Building jar: $S/s/java/good-maven/target/good-maven-1.0.jar
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD SUCCESS
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  3.295 s
+[INFO] Finished at: 2026-12-13T12:01:43Z
+[INFO] ------------------------------------------------------------------------
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::staticFieldBase has been called by com.google.inject.internal.aop.HiddenClassDefiner (file:/root/.m2/wrapper/dists/apache-maven-3.9.11/a2d47e15/lib/guice-5.1.0-classes.jar)
+WARNING: Please consider reporting this to the maintainers of class com.google.inject.internal.aop.HiddenClassDefiner
+WARNING: sun.misc.Unsafe::staticFieldBase will be removed in a future release
+→ код 0
+
+$ find . -path '*/src/test/java/*' -name '*.java' | grep -q .
+
+→ код 0
+
+======== образец: bad-maven
+$ test -x ./gradlew -o -x ./mvnw
+
+→ код 0
+
+$ if [ -x ./gradlew ]; then ./gradlew build; else ./mvnw -B verify -DfailIfNoTests=true; fi
+[INFO] Scanning for projects...
+[INFO] 
+[INFO] --------------------------< shop:good-maven >---------------------------
+[INFO] Building good-maven 1.0
+[INFO]   from pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] 
+[INFO] --- resources:3.3.1:resources (default-resources) @ good-maven ---
+[INFO] skip non existing resourceDirectory $S/s/java/bad-maven/src/main/resources
+[INFO] 
+[INFO] --- compiler:3.13.0:compile (default-compile) @ good-maven ---
+[INFO] Recompiling the module because of changed source code.
+[INFO] Compiling 1 source file with javac [debug release 25] to target/classes
+[INFO] 
+[INFO] --- resources:3.3.1:testResources (default-testResources) @ good-maven ---
+[INFO] skip non existing resourceDirectory $S/s/java/bad-maven/src/test/resources
+[INFO] 
+[INFO] --- compiler:3.13.0:testCompile (default-testCompile) @ good-maven ---
+[INFO] Recompiling the module because of changed dependency.
+[INFO] Compiling 1 source file with javac [debug release 25] to target/test-classes
+[INFO] 
+[INFO] --- surefire:3.3.0:test (default-test) @ good-maven ---
+[INFO] Using auto detected provider org.apache.maven.surefire.junitplatform.JUnitPlatformProvider
+[INFO] 
+[INFO] -------------------------------------------------------
+[INFO]  T E S T S
+[INFO] -------------------------------------------------------
+[INFO] Running shop.AppTest
+[ERROR] Tests run: 1, Failures: 1, Errors: 0, Skipped: 0, Time elapsed: 0.065 s <<< FAILURE! -- in shop.AppTest
+[ERROR] shop.AppTest.shouldAnswerWithTrue -- Time elapsed: 0.036 s <<< FAILURE!
+org.opentest4j.AssertionFailedError: expected: <true> but was: <false>
+	at org.junit.jupiter.api.AssertionFailureBuilder.build(AssertionFailureBuilder.java:151)
+	at org.junit.jupiter.api.AssertionFailureBuilder.buildAndThrow(AssertionFailureBuilder.java:132)
+	at org.junit.jupiter.api.AssertTrue.failNotTrue(AssertTrue.java:63)
+	at org.junit.jupiter.api.AssertTrue.assertTrue(AssertTrue.java:36)
+	at org.junit.jupiter.api.AssertTrue.assertTrue(AssertTrue.java:31)
+	at org.junit.jupiter.api.Assertions.assertTrue(Assertions.java:183)
+	at shop.AppTest.shouldAnswerWithTrue(AppTest.java:17)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:565)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1604)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1604)
+
+[INFO] 
+[INFO] Results:
+[INFO] 
+[ERROR] Failures: 
+[ERROR]   AppTest.shouldAnswerWithTrue:17 expected: <true> but was: <false>
+[INFO] 
+[ERROR] Tests run: 1, Failures: 1, Errors: 0, Skipped: 0
+[INFO] 
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD FAILURE
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  1.450 s
+[INFO] Finished at: 2026-12-13T12:01:46Z
+[INFO] ------------------------------------------------------------------------
+[ERROR] Failed to execute goal org.apache.maven.plugins:maven-surefire-plugin:3.3.0:test (default-test) on project good-maven: There are test failures.
+[ERROR] 
+[ERROR] Please refer to $S/s/java/bad-maven/target/surefire-reports for the individual test results.
+[ERROR] Please refer to dump files (if any exist) [date].dump, [date]-jvmRun[N].dump and [date].dumpstream.
+[ERROR] -> [Help 1]
+[ERROR] 
+[ERROR] To see the full stack trace of the errors, re-run Maven with the -e switch.
+[ERROR] Re-run Maven using the -X switch to enable full debug logging.
+[ERROR] 
+[ERROR] For more information about the errors and possible solutions, please read the following articles:
+[ERROR] [Help 1] http://cwiki.apache.org/confluence/display/MAVEN/MojoFailureException
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::staticFieldBase has been called by com.google.inject.internal.aop.HiddenClassDefiner (file:/root/.m2/wrapper/dists/apache-maven-3.9.11/a2d47e15/lib/guice-5.1.0-classes.jar)
+WARNING: Please consider reporting this to the maintainers of class com.google.inject.internal.aop.HiddenClassDefiner
+WARNING: sun.misc.Unsafe::staticFieldBase will be removed in a future release
+→ код 1
+
+$ find . -path '*/src/test/java/*' -name '*.java' | grep -q .
+
+→ код 0
+
+======== образец: empty-maven
+$ test -x ./gradlew -o -x ./mvnw
+
+→ код 0
+
+$ if [ -x ./gradlew ]; then ./gradlew build; else ./mvnw -B verify -DfailIfNoTests=true; fi
+[INFO] Scanning for projects...
+[INFO] 
+[INFO] --------------------------< shop:good-maven >---------------------------
+[INFO] Building good-maven 1.0
+[INFO]   from pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] 
+[INFO] --- resources:3.3.1:resources (default-resources) @ good-maven ---
+[INFO] skip non existing resourceDirectory $S/s/java/empty-maven/src/main/resources
+[INFO] 
+[INFO] --- compiler:3.13.0:compile (default-compile) @ good-maven ---
+[INFO] Recompiling the module because of changed source code.
+[INFO] Compiling 1 source file with javac [debug release 25] to target/classes
+[INFO] 
+[INFO] --- resources:3.3.1:testResources (default-testResources) @ good-maven ---
+[INFO] skip non existing resourceDirectory $S/s/java/empty-maven/src/test/resources
+[INFO] 
+[INFO] --- compiler:3.13.0:testCompile (default-testCompile) @ good-maven ---
+[INFO] No sources to compile
+[INFO] 
+[INFO] --- surefire:3.3.0:test (default-test) @ good-maven ---
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD FAILURE
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  0.923 s
+[INFO] Finished at: 2026-12-13T12:01:48Z
+[INFO] ------------------------------------------------------------------------
+[ERROR] Failed to execute goal org.apache.maven.plugins:maven-surefire-plugin:3.3.0:test (default-test) on project good-maven: No tests to run! -> [Help 1]
+[ERROR] 
+[ERROR] To see the full stack trace of the errors, re-run Maven with the -e switch.
+[ERROR] Re-run Maven using the -X switch to enable full debug logging.
+[ERROR] 
+[ERROR] For more information about the errors and possible solutions, please read the following articles:
+[ERROR] [Help 1] http://cwiki.apache.org/confluence/display/MAVEN/MojoFailureException
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::staticFieldBase has been called by com.google.inject.internal.aop.HiddenClassDefiner (file:/root/.m2/wrapper/dists/apache-maven-3.9.11/a2d47e15/lib/guice-5.1.0-classes.jar)
+WARNING: Please consider reporting this to the maintainers of class com.google.inject.internal.aop.HiddenClassDefiner
+WARNING: sun.misc.Unsafe::staticFieldBase will be removed in a future release
+→ код 1
+
+$ find . -path '*/src/test/java/*' -name '*.java' | grep -q .
+
+→ код 1
+
+======== образец: empty-maven2
+$ test -x ./gradlew -o -x ./mvnw
+
+→ код 0
+
+$ if [ -x ./gradlew ]; then ./gradlew build; else ./mvnw -B verify -DfailIfNoTests=true; fi
+[INFO] Scanning for projects...
+[INFO] 
+[INFO] --------------------------< shop:good-maven >---------------------------
+[INFO] Building good-maven 1.0
+[INFO]   from pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] 
+[INFO] --- resources:3.3.1:resources (default-resources) @ good-maven ---
+[INFO] skip non existing resourceDirectory $S/s/java/empty-maven2/src/main/resources
+[INFO] 
+[INFO] --- compiler:3.13.0:compile (default-compile) @ good-maven ---
+[INFO] Recompiling the module because of changed source code.
+[INFO] Compiling 1 source file with javac [debug release 25] to target/classes
+[INFO] 
+[INFO] --- resources:3.3.1:testResources (default-testResources) @ good-maven ---
+[INFO] skip non existing resourceDirectory $S/s/java/empty-maven2/src/test/resources
+[INFO] 
+[INFO] --- compiler:3.13.0:testCompile (default-testCompile) @ good-maven ---
+[INFO] Recompiling the module because of changed dependency.
+[INFO] Compiling 1 source file with javac [debug release 25] to target/test-classes
+[INFO] 
+[INFO] --- surefire:3.3.0:test (default-test) @ good-maven ---
+[INFO] Using auto detected provider org.apache.maven.surefire.junitplatform.JUnitPlatformProvider
+[INFO] 
+[INFO] -------------------------------------------------------
+[INFO]  T E S T S
+[INFO] -------------------------------------------------------
+[INFO] 
+[INFO] Results:
+[INFO] 
+[INFO] Tests run: 0, Failures: 0, Errors: 0, Skipped: 0
+[INFO] 
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD FAILURE
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  1.216 s
+[INFO] Finished at: 2026-12-13T12:01:50Z
+[INFO] ------------------------------------------------------------------------
+[ERROR] Failed to execute goal org.apache.maven.plugins:maven-surefire-plugin:3.3.0:test (default-test) on project good-maven: No tests were executed!  (Set -DfailIfNoTests=false to ignore this error.) -> [Help 1]
+[ERROR] 
+[ERROR] To see the full stack trace of the errors, re-run Maven with the -e switch.
+[ERROR] Re-run Maven using the -X switch to enable full debug logging.
+[ERROR] 
+[ERROR] For more information about the errors and possible solutions, please read the following articles:
+[ERROR] [Help 1] http://cwiki.apache.org/confluence/display/MAVEN/MojoFailureException
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::staticFieldBase has been called by com.google.inject.internal.aop.HiddenClassDefiner (file:/root/.m2/wrapper/dists/apache-maven-3.9.11/a2d47e15/lib/guice-5.1.0-classes.jar)
+WARNING: Please consider reporting this to the maintainers of class com.google.inject.internal.aop.HiddenClassDefiner
+WARNING: sun.misc.Unsafe::staticFieldBase will be removed in a future release
+→ код 1
+
+$ find . -path '*/src/test/java/*' -name '*.java' | grep -q .
+
+→ код 0
+
+======== образец: empty-dir
+$ test -x ./gradlew -o -x ./mvnw
+
+→ код 1
+
+$ if [ -x ./gradlew ]; then ./gradlew build; else ./mvnw -B verify -DfailIfNoTests=true; fi
+/bin/sh: 1: ./mvnw: not found
+→ код 127
+
+$ find . -path '*/src/test/java/*' -name '*.java' | grep -q .
+
+→ код 1
+
