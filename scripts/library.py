@@ -214,10 +214,17 @@ def merge(cards):
 
 
 def index_links(readme, known_names):
-    """Записи каталога VoltAgent вида «- **[org/name](url)** - описание», которых нет среди файлов."""
-    out, section = [], ""
+    """Записи каталога VoltAgent вида «- **[org/name](url)** - описание», которых нет среди файлов.
+    Раздел (официальные или сообщество) задают только заголовки «### » вне свёрток <details>:
+    внутри свёртки компании бывают свои подзаголовки («### Core Skills», «### .NET Skills» у Microsoft),
+    они раздел не меняют — иначе все компании после Microsoft становились «link»."""
+    out, section, depth = [], "", 0
     for line in readme.splitlines():
-        if line.startswith("### "):
+        depth += line.count("<details") - line.count("</details>")
+        depth = max(depth, 0)
+        if line.startswith("## "):
+            section = ""
+        elif line.startswith("### ") and depth == 0:
             section = line[4:].strip()
         m = re.match(r"^- \*\*\[([^\]]+)\]\((https?://[^)]+)\)\*\*\s*[-–—:]\s*(.+)$", line)
         if not m:
