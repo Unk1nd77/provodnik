@@ -4,7 +4,7 @@ id: html-css
 применяется: ext=.html,.htm,.css
 покрывает:
 проверено: 2026-12-13
-статус: черновик — в прогоне не проверено
+статус: проверено в прогоне 2026-12-13 (веб-приложение TS/React/Tailwind) — docs/runs/craft/2026-12-13-B.md
 источники: https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/Accessibility/HTML https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/img https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/meta/name/viewport https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/CSS_layout/Responsive_Design https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Cascade/Specificity https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/Structuring_content/Debugging_HTML https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html https://www.w3.org/WAI/WCAG22/Understanding/focus-visible.html https://www.w3.org/WAI/WCAG22/Understanding/reflow.html
 проверки: ! grep -rInE "!important" --include=*.css --exclude=*.min.css --exclude-dir=node_modules --exclude-dir=.git --exclude-dir=dist --exclude-dir=build --exclude-dir=vendor . || ! grep -rIniE "user-scalable *= *(no|0)|maximum-scale *= *1(\.0+)?([^.0-9]|$)" --include=*.html --include=*.htm --exclude-dir=node_modules --exclude-dir=.git --exclude-dir=dist . || ! grep -rhoIE "<(img|html)(\s[^>]*)?>" --include=*.html --include=*.htm --exclude-dir=node_modules --exclude-dir=.git --exclude-dir=dist . | grep -vE "alt\]?=|lang=" || ! grep -rlI "<html" --include=*.html --include=*.htm --exclude-dir=node_modules --exclude-dir=.git --exclude-dir=dist . | xargs -r grep -LiE "<!doctype html>" | grep -q .
 ---
@@ -53,6 +53,8 @@ id: html-css
 - `loading="lazy"` у главной картинки первого экрана: ленивая загрузка — только для того, что вне экрана.
 - Нет `width`/`height` у картинки — страница прыгает.
 - Иконка-кнопка без имени: нужен текст или `aria-label`.
+- Шаблон (Vite и др.) даёт `lang="en"`, `<title>app</title>` и ссылку на свою иконку — поменять; проверки видят только наличие `lang`.
+- Проверки машиной смотрят `.html` и `.css`; в JSX и шаблонах компонентов (`alt`, `style=`, `label`) те же правила сверяет ревьюер и тесты по роли. В SPA валидатору давать отрисованную страницу, а не пустой `index.html`.
 
 ## Готово, когда
 

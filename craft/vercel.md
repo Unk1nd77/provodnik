@@ -5,7 +5,7 @@ id: vercel
 покрывает: npm:vercel, npm:@vercel/functions, npm:@vercel/config
 проверено: 2026-12-13
 статус: черновик — в прогоне не проверено
-источники: https://vercel.com/docs/functions/configuring-functions/region https://vercel.com/docs/functions/configuring-functions/duration https://vercel.com/docs/fluid-compute https://vercel.com/docs/deployment-protection https://vercel.com/docs/cli/env https://vercel.com/docs/functions/functions-api-reference/vercel-functions-package https://vercel.com/docs/project-configuration/vercel-ts https://vercel.com/docs/caching/cdn-cache https://vercel.com/docs/cli/logs 
+источники: https://vercel.com/docs/functions/configuring-functions/region https://vercel.com/docs/functions/configuring-functions/duration https://vercel.com/docs/fluid-compute https://vercel.com/docs/deployment-protection https://vercel.com/docs/cli/env https://vercel.com/docs/functions/functions-api-reference/vercel-functions-package https://vercel.com/docs/project-configuration/vercel-ts https://vercel.com/docs/caching/cdn-cache https://vercel.com/docs/cli/logs https://vercel.com/docs/limits 
 проверки: ! git ls-files | grep -E "(^|/)\.vercel/|(^|/)\.env(\.[a-z]+)?\.local$" || ! ( test -f vercel.json && test -f vercel.ts ) || node -e "const f=require('fs');f.existsSync('vercel.json')&&JSON.parse(f.readFileSync('vercel.json','utf8'))"
 ---
 # Основа: выкладка на Vercel
@@ -39,7 +39,7 @@ vercel.json    # только то, что не выводится само (и�
 - Превью — значения из Preview; ветке можно дать свои: `vercel env add NAME --environment preview --git-branch <ветка>` (CLI ≥ 64.6.0). Боевые ключи и БД превью не отдавать.
 - `vercel.ts`: `import { routes, type VercelConfig } from '@vercel/config/v1'`; `export const config: VercelConfig = {...}`.
 - Тайм-аут: код функции (в Next `export const maxDuration = 60`) → `vercel.json` → настройки проекта → умолчание Fluid. До 1800 с (Pro, бета) — только на функцию. Память в `vercel.json` не задаётся: Pro — настройки или `vercel project update --function-cpu`, Hobby — 2 ГБ.
-- Регионов: Hobby 1, Pro 5 (в таблице Fluid — «до 3», противоречие), Enterprise все; лишние — выкладка падает.
+- Регионов: Hobby 1, Pro 5, Enterprise все; лишние — выкладка падает до сборки. (Таблица на странице Fluid пишет у Pro «до 3» — устарела: страница лимитов `/docs/limits` ссылается на раздел лимитов страницы регионов, где 5.)
 - CDN-кэш ответа функции — только с `s-maxage` (`public, s-maxage=60, stale-while-revalidate=300`); один `max-age` не кэширует. Только для CDN Vercel — `Vercel-CDN-Cache-Control`. Проверять `x-vercel-cache` (MISS → HIT/STALE). Мимо кэша: `set-cookie`, `Authorization`, `Vary: Cookie`.
 - Домены — `vercel domains add <домен> <проект>`; DNS — `vercel domains verify`.
 - Логи — `vercel logs` (CLI ≥ 64: `--environment`, `--since`, `--query 'level:error'`).
