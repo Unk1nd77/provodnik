@@ -1,0 +1,211 @@
+#!/usr/bin/env python3
+"""Одна страница по всем проектам Проводника: что идёт, что ждёт слова, расход против бюджета, брак по классам.
+
+Запуск:  python3 tools/page.py [--out page.html] [--project <папка> …] [--json]
+
+Без --project — все проекты, которые знает Проводник (тот же список, что у `steps.py need`).
+Цифры берутся из тех же мест и теми же функциями, что у скриптов ядра:
+  - что идёт — ROUTE.md (rules.route_info, как status.py), шаги по статусам — таблица шагов;
+  - ждёт слова — rules.waiting (как steps.py need);
+  - бюджет — строка «Бюджет» в ROUTE.md: потолок N заходов и «Израсходовано N» (если записано);
+  - брак — defects.journal (приёмки из файла проверок route/ и история git после них);
+    класс задачи — колонка «Класс» таблицы шагов; нет колонки — «без класса».
+Страница — один файл HTML без сети, внешних скриптов и шрифтов. Ничего в проектах не меняет.
+"""
+import datetime
+import html
+import json
+import os
+import re
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "scripts"))
+import defects  # noqa: E402
+import rules  # noqa: E402
+
+NUMBER = r"(\d+(?:[.,]\d+)?)"
+NO_CLASS = "без класса"
+
+
+def number(text):
+    return float(text.replace(",", ".")) if text else None
+
+
+def budget_of(line):
+    """Потолок и израсходовано (в заходах) из строки «Бюджет»; не записано — None."""
+    line = line.replace("*", "")
+    ceiling = re.search(r"потолок\s*~?≈?\s*" + NUMBER, line, re.I)
+    spent = re.search(r"израсходовано:?\s*~?≈?\s*" + NUMBER, line, re.I)
+    return {"text": line, "ceiling": number(ceiling and ceiling.group(1)), "spent": number(spent and spent.group(1))}
+
+
+def classes(project):
+    """Класс задачи по номеру шага — из колонки «Класс» таблиц шагов ROUTE.md."""
+    out, head = {}, None
+    for row in rules.read(os.path.join(project, "ROUTE.md")).splitlines():
+        if not row.lstrip().startswith("|"):
+            head = None
+            continue
+        cells = [c.strip() for c in row.strip().strip("|").split("|")]
+        if "Статус" in cells and cells[0] in ("№", "#"):
+            head = {name: i for i, name in enumerate(cells)}
+            continue
+        if head is None or "Класс" not in head or set(cells[0]) <= set("-: ") or len(cells) < len(head):
+            continue
+        out[cells[0]] = cells[head["Класс"]] or NO_CLASS
+    return out
+
+
+def project_data(project):
+    info = rules.route_info(project)
+    if info is None:
+        return None
+    steps = rules.steps_table(project)
+    by_status = {}
+    for step in steps:
+        by_status[step["status"]] = by_status.get(step["status"], 0) + 1
+    try:
+        journal = defects.journal(project)
+        broken = None
+    except ValueError as error:  # файл проверок битый — сказать, а не показать нули
+        journal, broken = {"accepted": 0, "defects": 0, "unmarked": 0, "steps": []}, str(error)
+    kinds = classes(project)
+    per_class = {}
+    for item in journal["steps"]:
+        row = per_class.setdefault(kinds.get(item["step"], NO_CLASS),
+                                   {"accepted": 0, "defects": 0, "unmarked": 0})
+        row["accepted"] += 1
+        row["defects"] += item["status"] == "брак"
+        row["unmarked"] += item["status"] == "правка без отметки"
+    return {"path": project, "name": os.path.basename(project), "title": info["title"],
+            "mode": "Продукт" if info["product"] else "Задача",
+            "now": info["current"] or info["milestone"] or "", "steps": len(steps), "by_status": by_status,
+            "waiting": rules.waiting(project) or [],
+            "budget": budget_of(info["budget"] or ""),
+            "defects": {"accepted": journal["accepted"], "defects": journal["defects"],
+                        "unmarked": journal["unmarked"], "classes": per_class, "broken": broken}}
+
+
+def collect(projects=None):
+    known = sorted(os.path.realpath(os.path.expanduser(p)) for p in (projects or rules.projects()))
+    rows = [d for d in (project_data(p) for p in known) if d is not None]
+    return {"made": datetime.datetime.now().strftime("%Y-%m-%d %H:%M"), "projects": rows,
+            "waiting": sum(len(p["waiting"]) for p in rows)}
+
+
+def num(value):
+    if value is None:
+        return "—"
+    return str(int(value)) if float(value).is_integer() else f"{value:g}"
+
+
+def cell(key, value, extra=""):
+    return f'<td data-k="{key}"{extra}>{html.escape(str(value))}</td>'
+
+
+CSS = """
+body{font:15px/1.45 -apple-system,system-ui,sans-serif;margin:24px auto;max-width:1100px;padding:0 16px;color:#1b1b1b}
+h1{font-size:22px;margin:0 0 4px}h2{font-size:17px;margin:28px 0 8px}small,.muted{color:#666}
+table{border-collapse:collapse;width:100%;margin:6px 0 4px}th,td{text-align:left;padding:5px 8px;border-bottom:1px solid #e3e3e3;vertical-align:top}
+th{font-weight:600;color:#444;background:#f6f6f6}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.over{color:#b00020;font-weight:600}.wait{background:#fff6e0}ul{margin:4px 0;padding-left:20px}
+@media (prefers-color-scheme:dark){body{background:#151515;color:#e6e6e6}th{background:#222;color:#ccc}
+th,td{border-color:#333}.wait{background:#3a2f12}small,.muted{color:#999}}
+"""
+
+
+def render(data):
+    e = html.escape
+    out = ["<!DOCTYPE html>", '<html lang="ru"><head><meta charset="utf-8">',
+           '<meta name="viewport" content="width=device-width,initial-scale=1">',
+           "<title>Проводник — все проекты</title>", f"<style>{CSS}</style></head><body>",
+           "<h1>Проводник — все проекты</h1>",
+           f'<p class="muted">Собрано {e(data["made"])} из ROUTE.md, файлов проверок и git. '
+           f'Проектов: <b data-k="projects">{len(data["projects"])}</b>. '
+           f'Ждёт твоего слова: <b data-k="waiting-total">{data["waiting"]}</b>.</p>']
+
+    out.append("<h2>Ждёт твоего слова</h2>")
+    waiting = [p for p in data["projects"] if p["waiting"]]
+    if not waiting:
+        out.append("<p>Ничего не ждёт.</p>")
+    for p in waiting:
+        out.append(f'<div class="wait" data-project="{e(p["name"])}"><b>{e(p["name"])}</b> '
+                   f'<small>{e(p["path"])}</small> — <span data-k="waiting">{len(p["waiting"])}</span><ul>')
+        out += [f"<li>{e(item)}</li>" for item in p["waiting"]]
+        out.append("</ul></div>")
+
+    out.append("<h2>Что идёт и расход против бюджета</h2><table><tr><th>Проект</th><th>Режим</th><th>Сейчас</th>"
+               '<th class="n">Шагов</th><th class="n">Потолок, заходов</th><th class="n">Израсходовано</th>'
+               '<th class="n">Остаток</th><th>Строка бюджета</th></tr>')
+    for p in data["projects"]:
+        b = p["budget"]
+        left = None if b["ceiling"] is None or b["spent"] is None else b["ceiling"] - b["spent"]
+        over = ' class="n over"' if left is not None and left < 0 else ' class="n"'
+        out.append(f'<tr data-project="{e(p["name"])}"><td><b>{e(p["name"])}</b><br><small>{e(p["title"])}</small></td>'
+                   + cell("mode", p["mode"]) + cell("now", p["now"] or "открытых шагов нет")
+                   + cell("steps", p["steps"], ' class="n"') + cell("ceiling", num(b["ceiling"]), ' class="n"')
+                   + cell("spent", num(b["spent"]), ' class="n"') + cell("left", num(left), over)
+                   + f'<td><small>{e(b["text"] or "не записано")}</small></td></tr>')
+    out.append("</table>")
+
+    out.append("<h2>Брак по классам задач</h2><table><tr><th>Проект</th><th>Класс</th>"
+               '<th class="n">Принято</th><th class="n">Брак</th><th class="n">Правка без отметки</th>'
+               '<th class="n">Доля брака</th></tr>')
+    for p in data["projects"]:
+        d = p["defects"]
+        if d["broken"]:
+            out.append(f'<tr data-project="{e(p["name"])}"><td>{e(p["name"])}</td><td colspan="5" class="over">'
+                       f'{e(d["broken"])}</td></tr>')
+            continue
+        if not d["classes"]:
+            out.append(f'<tr data-project="{e(p["name"])}" data-class=""><td>{e(p["name"])}</td>'
+                       '<td class="muted" colspan="5">приёмок не записано</td></tr>')
+            continue
+        for name, c in sorted(d["classes"].items()):
+            share = f"{c['defects'] / c['accepted']:.0%}" + (
+                f"–{(c['defects'] + c['unmarked']) / c['accepted']:.0%}" if c["unmarked"] else "")
+            out.append(f'<tr data-project="{e(p["name"])}" data-class="{e(name)}"><td>{e(p["name"])}</td>'
+                       f"<td>{e(name)}</td>" + cell("accepted", c["accepted"], ' class="n"')
+                       + cell("defects", c["defects"], ' class="n"') + cell("unmarked", c["unmarked"], ' class="n"')
+                       + cell("share", share, ' class="n"') + "</tr>")
+    out.append("</table>")
+    out.append('<p class="muted">Доля брака — вилкой: от шагов с отметкой «Брак: шаг N» до них же плюс правки '
+               "без отметки. Класс задачи — колонка «Класс» в таблице шагов ROUTE.md.</p></body></html>")
+    return "\n".join(out) + "\n"
+
+
+def main(argv=None):
+    argv = list(sys.argv[1:] if argv is None else argv)
+    if {"--help", "-h"} & set(argv):
+        print(__doc__)
+        return 0
+    projects, out, i = [], None, 0
+    while i < len(argv):
+        if argv[i] in ("--project", "--out"):
+            if i + 1 >= len(argv):
+                print(__doc__)
+                return 1
+            if argv[i] == "--project":
+                projects.append(argv[i + 1])
+            else:
+                out = argv[i + 1]
+            i += 2
+        else:
+            i += 1
+    data = collect(projects or None)
+    if "--json" in argv:
+        print(json.dumps(data, ensure_ascii=False, indent=1))
+        return 0
+    page = render(data)
+    if out:
+        with open(out, "w") as handle:
+            handle.write(page)
+        print(f"Страница: {os.path.realpath(out)} — проектов {len(data['projects'])}, ждёт слова {data['waiting']}")
+    else:
+        sys.stdout.write(page)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
