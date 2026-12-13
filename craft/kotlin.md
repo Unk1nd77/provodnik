@@ -6,7 +6,7 @@ id: kotlin
 проверено: 2026-12-13
 статус: проверено в прогоне 2026-12-13 (Kotlin 2.5.0, Gradle 9.8.1, JDK 21, detekt 1.23.8) только на Linux в облаке, macOS не проверено — docs/runs/craft-check-2026-12.md
 источники: https://kotlinlang.org/docs/gradle-configure-project.html https://kotlinlang.org/docs/coding-conventions.html https://kotlinlang.org/docs/jvm-test-using-junit.html https://kotlinlang.org/docs/releases.html https://kotlinlang.org/docs/whatsnew25.html https://raw.githubusercontent.com/detekt/detekt/main/README.md https://plugins.gradle.org/plugin/io.gitlab.arturbosch.detekt https://github.com/affaan-m/ECC/tree/main/rules/kotlin
-проверки: test -x ./gradlew || ./gradlew build || find . \( -path '*/src/test/*' -o -path '*/src/*Test/*' \) \( -name '*.kt' -o -name '*.java' \) | grep -q .
+проверки: test -x ./gradlew || ./gradlew build || find . \( -path '*/src/test/*' -o -path '*/src/*Test/*' \) \( -name '*.kt' -o -name '*.java' \) | grep -q . || ! grep -rnE '!!|(^|[^[:alnum:]_])(lateinit|GlobalScope)([^[:alnum:]_]|$)' --include=*.kt --exclude-dir=test --exclude-dir=build .
 ---
 # Основа: проект на Kotlin (JVM, Gradle)
 
@@ -56,7 +56,8 @@ id: kotlin
 ## Частые ошибки
 
 - `jvmTarget` Kotlin и `targetCompatibility` Java расходятся — в Gradle 8+ это ошибка сборки; лечится toolchain, а не правкой режима проверки.
-- Забыт `useJUnitPlatform()` — тесты молча не запускаются.
+- Забыт `useJUnitPlatform()`: с `kotlin("test")` плагин Kotlin молча берёт JUnit 4 (`kotlin-test-junit`) — тесты идут, но не на JUnit Platform; с зависимостью на Jupiter Gradle 9 падает «did not discover any tests» (прогон 2 в облаке, 6aa347e).
+- Ждать, что сборка поймает `!!`, `lateinit`, `GlobalScope`: ни компилятор, ни ktlint их не запрещают — их ловит grep из заголовка (код вне `test/`).
 - Kotlin 2.5 включил проверку неиспользуемого результата: предупреждение — повод исправить, а не подавить.
 - Плагин detekt 2.0 сменил id (`dev.detekt`) и пакеты; примеры 1.x и 2.x не смешивать. detekt 1.23.8 под Gradle 9.8.1 пишет «Deprecated Gradle features… incompatible with Gradle 10» — сборку не роняет.
 - Пустой набор тестов: Gradle 9 роняет `test`, если тестовые классы есть, а тестов нет, но без `src/test` проходит — отсюда поиск тестов в проверках: `src/test/` (и `.java` в нём, как у Android) и `src/<цель>Test/` (`commonTest`, `jvmTest` у Multiplatform).

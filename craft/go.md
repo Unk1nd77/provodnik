@@ -6,7 +6,7 @@ id: go
 проверено: 2026-12-13
 статус: проверено в прогоне 2026-12-13 (Go 1.27.5) только на Linux в облаке, macOS не проверено — docs/runs/craft-check-2026-12.md
 источники: https://go.dev/doc/modules/layout https://go.dev/ref/mod https://go.dev/doc/modules/managing-dependencies https://pkg.go.dev/cmd/go https://pkg.go.dev/testing https://pkg.go.dev/log/slog https://github.com/affaan-m/ECC/tree/main/rules/golang
-проверки: test -z "$(gofmt -l .)" || go vet ./... || go test ./... || go mod tidy -diff || go list -f '{{if or .TestGoFiles .XTestGoFiles}}{{.ImportPath}}{{end}}' ./... | grep -q .
+проверки: test -z "$(gofmt -l .)" || go vet ./... || go test ./... || go mod tidy -diff || go list -f '{{if or .TestGoFiles .XTestGoFiles}}{{.ImportPath}}{{end}}' ./... | grep -q . || ! grep -rnE "http\.(Get|Head|Post|PostForm)\(|http\.DefaultClient" --include=*.go --exclude=*_test.go --exclude-dir=vendor . || ! git ls-files --error-unmatch go.work >/dev/null 2>&1
 ---
 # Основа: проект на Go
 
@@ -52,6 +52,7 @@ id: go
 
 ## Частые ошибки
 
+- Ждать, что vet или тесты поймают `http.Get` без тайм-аута, `go.work` в гите, `init()` и `_ = f()`: все четыре проверки чисты (прогон 2 в облаке, 6aa347e). Первые два ловит grep и `git ls-files` из заголовка, остальное — ревьюер.
 - Полагаться на то, что `go test` сам вызывает vet: он запускает только часть проверок. Нужен отдельный `go vet ./...`.
 - Смотреть код выхода `gofmt -l`: он 0 даже при неотформатированных файлах — проверять, что вывод пуст.
 - `go test ./...` без единого `_test.go` пишет `[no test files]` и выходит с кодом 0 — поэтому в проверках `go list … | grep -q .`: хоть один пакет с тестами.

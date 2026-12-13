@@ -6,7 +6,7 @@ id: java
 проверено: 2026-12-13
 статус: проверено в прогоне 2026-12-13 (Gradle 9.9.4 и Maven 3.9.11 (обёртки), JDK 25) только на Linux в облаке, macOS не проверено — docs/runs/craft-check-2026-12.md
 источники: https://docs.gradle.org/current/userguide/gradle_wrapper.html https://docs.gradle.org/current/userguide/toolchains.html https://docs.gradle.org/current/userguide/version_catalogs.html https://gradle.org/releases/ https://maven.apache.org/guides/introduction/introduction-to-the-standard-directory-layout.html https://github.com/junit-team/junit-framework/releases https://maven.apache.org/surefire/maven-surefire-plugin/test-mojo.html https://github.com/affaan-m/ECC/tree/main/rules/java
-проверки: test -x ./gradlew -o -x ./mvnw || if [ -x ./gradlew ]; then ./gradlew build; else ./mvnw -B verify -DfailIfNoTests=true; fi || find . -path '*/src/test/java/*' -name '*.java' | grep -q .
+проверки: test -x ./gradlew -o -x ./mvnw || if [ -x ./gradlew ]; then ./gradlew build; else ./mvnw -B verify -DfailIfNoTests=true; fi || find . -path '*/src/test/java/*' -name '*.java' | grep -q . || ! grep -rnE "^[[:space:]]*(java\.)?(source|target)Compatibility" --include=*.gradle.kts --include=*.gradle . || ! grep -rlPz --include=*.java --exclude-dir=build --exclude-dir=target "catch\s*\([^)]*\)\s*\{\s*\}|\.printStackTrace\(\)" . || ! { grep -rqE --include=*.java "org\.junit\.jupiter" . && grep -rqE --include=*.java "import (static )?org\.junit\.(Assert|Test|Before|After|Rule|Ignore)\b" . ; } || if [ -x ./gradlew ] && git rev-parse --git-dir >/dev/null 2>&1; then git ls-files --error-unmatch gradle/wrapper/gradle-wrapper.jar >/dev/null; fi
 ---
 # Основа: проект на Java
 
@@ -54,6 +54,8 @@ id: java
 ## Частые ошибки
 
 - Не закоммичен `gradle-wrapper.jar` — у соседа обёртка не запускается.
+- `sourceCompatibility`, пустой `catch`, `printStackTrace()`, смесь JUnit 4 и Jupiter сборку не роняют (прогон 2 в облаке, 6aa347e) — их ловит grep из заголовка. Предупреждения — ошибки: `-Xlint:all -Werror` в `JavaCompile`.
+- Нет JDK — foojay качает его с `api.foojay.io`; без сети ставить JDK пакетом.
 - Плагин автоустановки JDK (`org.gradle.toolchains.foojay-resolver-convention`) подключён в `build.gradle.kts`, а не в `settings.gradle.kts`.
 - После смены toolchain демон помнит старое — `./gradlew --stop`.
 - Сравнение строк и обёрток через `==`; `equals` без `hashCode`.
