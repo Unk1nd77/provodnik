@@ -13,5 +13,6 @@
   "returns": "Список мест с проглоченными ошибками и плохими запасными путями.",
   "status": "кандидат",
   "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
-  "path": "shelf/agents/silent-failure-hunter/agent.md"
+  "path": "shelf/agents/silent-failure-hunter/agent.md",
+  "catalog": "affaan-m/silent-failure-hunter"
 }

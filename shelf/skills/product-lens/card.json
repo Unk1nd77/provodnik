@@ -13,5 +13,6 @@
   "returns": "Вопросы и вердикт о пользе.",
   "status": "проверен в прогоне 2",
   "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
-  "path": "shelf/skills/product-lens/SKILL.md"
+  "path": "shelf/skills/product-lens/SKILL.md",
+  "catalog": "affaan-m/product-lens"
 }

@@ -13,5 +13,6 @@
   "returns": "Настроение, цвета, шрифты, правила.",
   "status": "проверен в прогоне 1",
   "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
-  "path": "shelf/skills/frontend-design-direction/SKILL.md"
+  "path": "shelf/skills/frontend-design-direction/SKILL.md",
+  "catalog": "affaan-m/frontend-design-direction"
 }

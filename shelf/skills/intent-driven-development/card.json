@@ -13,5 +13,6 @@
   "returns": "Критерии приёмки с проверками.",
   "status": "проверен в прогонах 1 и 2",
   "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
-  "path": "shelf/skills/intent-driven-development/SKILL.md"
+  "path": "shelf/skills/intent-driven-development/SKILL.md",
+  "catalog": "affaan-m/intent-driven-development"
 }

@@ -13,5 +13,6 @@
   "returns": "Набор значений и компонентов.",
   "status": "кандидат",
   "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
-  "path": "shelf/skills/design-system/SKILL.md"
+  "path": "shelf/skills/design-system/SKILL.md",
+  "catalog": "affaan-m/design-system"
 }

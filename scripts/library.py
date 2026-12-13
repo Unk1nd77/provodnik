@@ -6,6 +6,8 @@
   library.py show <id>             карточка целиком
   library.py stats                 сколько чего в каталоге
   library.py retag                 заново проставить этапы и технологии по словам, без сети
+  library.py mark                  проставить статусы «эталон» и «на складе» из library/etalon-skills.json
+                                   и карточек склада (поле catalog в shelf/*/*/card.json), без сети
 
 Каталог — это карточки, а не файлы. Агент ищет по роли (stage), технологии
 (tech) и словам задачи; файл скилла переносится на склад только при взятии,
@@ -17,6 +19,7 @@
 повторная сборка скачивает только новое.
 """
 import concurrent.futures
+import glob
 import hashlib
 import json
 import os
@@ -28,6 +31,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LIB = os.path.join(ROOT, "library")
 CATALOG = os.path.join(LIB, "catalog.jsonl")
 SOURCES = os.path.join(LIB, "sources.json")
+ETALONS = os.path.join(LIB, "etalon-skills.json")
+SHELF = os.path.join(ROOT, "shelf")
 CACHE = os.path.expanduser(os.environ.get("PROVODNIK_LIBRARY_CACHE", "~/.cache/provodnik/library"))
 HEAD_BYTES = 4096
 TIER_WEIGHT = {"official": 3, "curated": 2, "raw": 0, "link": 1}
@@ -282,6 +287,7 @@ def build():
         links = index_links(readme.decode("utf-8", errors="replace"), {c["name"].lower() for c in kept})
         index["links"] = len(links)
         kept += links
+    mark(kept, *marks())
     save(kept)
     with open(SOURCES, "w", encoding="utf-8") as handle:
         json.dump(config, handle, ensure_ascii=False, indent=2)
@@ -332,6 +338,33 @@ def retag(cards):
     return cards
 
 
+def mark(cards, etalon_ids, shelf_ids):
+    """Статус карточек: «эталон» — выбран эталоном темы, «на складе» — файл перенесён на склад,
+    остальные — «не проверен». Эталон важнее склада: эталон обычно и лежит на складе.
+    Возвращает id, которых нет в каталоге: опечатка в эталонах или карточке склада."""
+    etalon_ids, shelf_ids = set(etalon_ids), set(shelf_ids)
+    for c in cards:
+        c["status"] = ("эталон" if c["id"] in etalon_ids else
+                       "на складе" if c["id"] in shelf_ids else "не проверен")
+    return sorted((etalon_ids | shelf_ids) - {c["id"] for c in cards})
+
+
+def marks(etalons=ETALONS, shelf=SHELF):
+    """id эталонов (основной скилл и агент каждой темы) и id того, что лежит на складе."""
+    etalon_ids, shelf_ids = set(), set()
+    if os.path.exists(etalons):
+        with open(etalons, encoding="utf-8") as handle:
+            topics = json.load(handle).get("topics", {})
+        for topic in topics.values():
+            etalon_ids.update(i for i in (topic.get("etalon"), (topic.get("agent") or {}).get("id")) if i)
+    for path in sorted(glob.glob(os.path.join(shelf, "*", "*", "card.json"))):
+        with open(path, encoding="utf-8") as handle:
+            catalog_id = json.load(handle).get("catalog")
+        if catalog_id:
+            shelf_ids.add(catalog_id)
+    return etalon_ids, shelf_ids
+
+
 def save(cards, path=CATALOG):
     with open(path, "w", encoding="utf-8") as handle:
         for c in sorted(cards, key=lambda c: c["id"]):
@@ -369,6 +402,17 @@ def main(argv):
         return 0
     if command == "stats":
         print(stats(cards))
+        return 0
+    if command == "mark":
+        missing = mark(cards, *marks())
+        if missing:
+            print("нет в каталоге: " + ", ".join(missing))
+            return 1
+        save(cards)
+        count = {}
+        for c in cards:
+            count[c["status"]] = count.get(c["status"], 0) + 1
+        print("status: " + ", ".join("%s %d" % kv for kv in sorted(count.items(), key=lambda kv: -kv[1])))
         return 0
     if command == "show" and rest:
         hit = [c for c in cards if c["id"] == rest[0]]

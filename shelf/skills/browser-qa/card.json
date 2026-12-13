@@ -13,5 +13,6 @@
   "returns": "Что пройдено, что сломано.",
   "status": "кандидат",
   "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
-  "path": "shelf/skills/browser-qa/SKILL.md"
+  "path": "shelf/skills/browser-qa/SKILL.md",
+  "catalog": "affaan-m/browser-qa"
 }

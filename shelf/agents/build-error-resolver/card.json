@@ -13,5 +13,6 @@
   "returns": "Исправленные файлы и подтверждение, что сборка проходит.",
   "status": "кандидат",
   "source": "ECC 2.2.3 (github.com/affaan-m/ECC, коммит d2ef2680), MIT",
-  "path": "shelf/agents/build-error-resolver/agent.md"
+  "path": "shelf/agents/build-error-resolver/agent.md",
+  "catalog": "affaan-m/build-error-resolver"
 }
