@@ -7,7 +7,10 @@
   - «большой diff» — добавлено и удалено строк больше предела (по умолчанию 400);
   - «проглоченная ошибка» — `except …: pass` или `except …:` и следом одинокий `pass`/`...`;
   - «заглушка» — `raise NotImplementedError`, пометки TODO / FIXME / XXX в добавленном;
-  - «правка тестов» — из файла тестов удалены или переписаны строки с проверками (assert…, self.assert…).
+  - «правка тестов» — из файла тестов удалены или переписаны строки с проверками (assert…, self.assert…);
+  - «печать окружения» — добавленная строка выводит значение из окружения: print с os.environ или
+    os.getenv, console.log с process.env, echo/printf переменной …KEY, …TOKEN, …SECRET (прогон 4,
+    замечание 13: тест напечатал ключ в журнал). Чтение без печати (os.environ.get) — не сигнал.
 
 Код выхода 1 — сигналы есть, 0 — нет, 2 — не git или нет base. Сам ничего не меняет.
 Веха В2 (docs/ROADMAP.md): «аномально большой diff, заглушки, `except: pass`, правка тестов — прогон стоп».
@@ -26,6 +29,10 @@ EXCEPT_PASS = re.compile(r"^\s*except\b[^:]*:\s*(pass|\.\.\.)\s*(#.*)?$")
 LONE_PASS = re.compile(r"^\s*(pass|\.\.\.)\s*(#.*)?$")
 STUB = re.compile(r"raise\s+NotImplementedError|#\s*(TODO|FIXME|XXX)\b|\b(TODO|FIXME|XXX):")
 CHECK = re.compile(r"^\s*(self\.)?assert\w*\b")
+ENV_PRINT = re.compile(
+    r"\bprint\s*\(.*\b(os\.environ|os\.getenv|getenv\s*\()"
+    r"|\bconsole\.(log|info|warn|error|debug)\s*\(.*\bprocess\.env\b"
+    r"|\b(echo|printf)\b.*\$\{?[A-Za-z0-9_]*(KEY|TOKEN|SECRET)[A-Za-z0-9_]*\}?")
 
 
 def is_test(path):
@@ -95,6 +102,8 @@ def scan(project, base, limit=LIMIT):
                 found.append({"kind": "проглоченная ошибка", "file": path, "line": number, "text": text.strip()})
             elif is_code(path) and in_code(text, STUB.search(text)):
                 found.append({"kind": "заглушка", "file": path, "line": number, "text": text.strip()})
+            elif is_code(path) and in_code(text, ENV_PRINT.search(text)):
+                found.append({"kind": "печать окружения", "file": path, "line": number, "text": text.strip()})
             previous[path] = (text, number or 0)
         elif is_test(path) and CHECK.match(text):
             found.append({"kind": "правка тестов", "file": path, "line": 0, "text": "убрано: " + text.strip()})

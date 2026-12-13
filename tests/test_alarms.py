@@ -91,6 +91,28 @@ class AlarmsTest(unittest.TestCase):
         self.put("helper.py", "def g():\n    raise NotImplementedError\n")
         self.assertEqual(self.kinds(), ["заглушка"])
 
+    def test_printing_environment(self):
+        # прогон 4, замечание 13: тест напечатал ключ OpenRouter в журнал
+        for name, line in (("app.py", 'print(os.environ["OPENROUTER_API_KEY"])'),
+                           ("app.py", 'print(f"ключ: {os.getenv(\'API_KEY\')}")'),
+                           ("app.js", "console.log(process.env.API_KEY)"),
+                           ("run.sh", 'echo "$OPENROUTER_API_KEY"'),
+                           ("run.sh", "echo ${GH_TOKEN}"),
+                           ("run.sh", "printf '%s' $CLIENT_SECRET")):
+            with self.subTest(line=line):
+                self.put(name, line + "\n")
+                self.assertIn("печать окружения", self.kinds())
+                self.git("checkout", "--", ".")
+                self.git("clean", "-fdq")
+
+    def test_reading_environment_without_print_is_fine(self):
+        self.put("app.py", 'import os\nKEY = os.environ.get("API_KEY")\nTOKEN = os.getenv("TOKEN", "")\n'
+                           'print("ключ есть" if KEY else "ключа нет")\n'
+                           'HINT = "print(os.environ) не делать"\n')
+        self.put("run.sh", 'echo "готово"\nexport API_KEY\necho $HOME\n')
+        self.put("app.js", "const key = process.env.API_KEY;\nconsole.log('старт');\n")
+        self.assertEqual(self.kinds(), [])
+
     def test_cli_exit_codes(self):
         def run(*args):
             out = io.StringIO()
