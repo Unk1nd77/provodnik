@@ -4,9 +4,9 @@ id: docker
 применяется: files=Dockerfile,Dockerfile.*,*.Dockerfile,.dockerignore,compose.yaml,compose.yml,docker-compose.yml,docker-compose.yaml,Containerfile; code=(?ms)^FROM\s+\S+.*^RUN\s|(?ms)^FROM\s+\S+.*^CMD\s|(?ms)^FROM\s+\S+.*^ENTRYPOINT\s
 покрывает:
 проверено: 2026-12-13
-статус: черновик — в прогоне не проверено
+статус: проверено в прогоне 2026-12-13 (HTTP API на Python, SQLite, Docker, CI)
 источники: https://docs.docker.com/build/building/best-practices/ https://docs.docker.com/build/building/secrets/ https://docs.docker.com/reference/dockerfile/ https://docs.docker.com/reference/compose-file/version-and-name/ https://docs.docker.com/compose/intro/compose-application-model/ https://docs.docker.com/reference/compose-file/services/ https://docs.docker.com/reference/cli/docker/compose/config/
-проверки: ! grep -rInE "^FROM[[:space:]]+(--platform=[^[:space:]]+[[:space:]]+)?[^[:space:]]+:latest([[:space:]@]|$)" --include=Dockerfile --include=Dockerfile.* --include=*.Dockerfile --exclude-dir=node_modules --exclude-dir=.git . || test -z "$(grep -rLiE '^USER[[:space:]]+[^[:space:]]' --include=Dockerfile --include=Dockerfile.* --include=*.Dockerfile --exclude=*.dockerignore --exclude-dir=node_modules --exclude-dir=.git .)" || test ! -f Dockerfile -o -f .dockerignore || if command -v docker >/dev/null && test -n "$(ls compose.yaml compose.yml docker-compose.yaml docker-compose.yml 2>/dev/null)"; then docker compose config -q; fi
+проверки: ! grep -rInE "^FROM[[:space:]]+(--platform=[^[:space:]]+[[:space:]]+)?[^[:space:]]+:latest([[:space:]@]|$)" --include=Dockerfile --include=Dockerfile.* --include=*.Dockerfile --exclude-dir=node_modules --exclude-dir=.git . || test -z "$(grep -rLiE '^USER[[:space:]]+[^[:space:]]' --include=Dockerfile --include=Dockerfile.* --include=*.Dockerfile --exclude=*.dockerignore --exclude-dir=node_modules --exclude-dir=.git .)" || test -z "$(grep -rlE '^FROM' --include=Dockerfile --include=Dockerfile.* --include=*.Dockerfile --exclude=*.dockerignore --exclude-dir=node_modules --exclude-dir=.git . | xargs -r awk 'toupper($1)=="FROM"{i=2; if($2 ~ /^--/) i=3; if(tolower($(i+1))=="as") st[$(i+2)]=1; if($i !~ /[:@$]/ && $i != "scratch" && !($i in st)) print FILENAME": "$0}')" || test ! -f Dockerfile -o -f .dockerignore || if command -v docker >/dev/null && test -n "$(ls compose.yaml compose.yml docker-compose.yaml docker-compose.yml 2>/dev/null)"; then docker compose config -q; fi
 ---
 # Основа: образ Docker и compose
 
@@ -46,7 +46,8 @@ CMD ["node", "dist/server.js"]
 - `apt-get update && apt-get install -y --no-install-recommends …` — в одном `RUN`, в конце `rm -rf /var/lib/apt/lists/*`. Труба в `RUN` — с `set -o pipefail &&`.
 - `ADD` — для загрузки по URL (с `--checksum=sha256:…`) или распаковки архива; иначе `COPY`.
 - Секрет сборки: `RUN --mount=type=secret,id=npmrc,target=/root/.npmrc npm ci` + `docker build --secret id=npmrc,src=$HOME/.npmrc .` — в слоях не остаётся.
-- `HEALTHCHECK` — командой, которая есть в образе (в distroless нет `curl`); в compose — `healthcheck:` + `condition: service_healthy`.
+- Python + uv: в `build` — uv (`COPY --from=ghcr.io/astral-sh/uv:<версия> /uv /bin/` или `pip install uv==<версия>`), `ENV UV_PYTHON_DOWNLOADS=0`, `uv sync --locked --no-dev --no-install-project`, потом `COPY src` и `uv sync --locked --no-dev --no-editable`; в финал — `COPY --from=build /app/.venv`, `ENV PATH=/app/.venv/bin:$PATH`. Базовый образ обеих стадий один: `.venv` ссылается на его Python.
+- `HEALTHCHECK` — командой, которая есть в образе (в distroless и `-slim` нет `curl`: `python -c "import urllib.request…"`); в compose — `healthcheck:` + `condition: service_healthy`.
 
 ```yaml
 # compose.yaml
@@ -75,6 +76,7 @@ volumes: {db-data: {}}
 
 - `COPY . .` до установки зависимостей — кэш сбрасывается при каждой правке.
 - `USER` есть, а файлы от root — приложение не пишет в свою папку: `COPY --chown`.
+- Именованный том на папку, которой нет в образе, создаётся от root — приложение под `USER` не пишет (`unable to open database file`): `mkdir -p /app/data && chown app:app /app/data` в образе.
 - Порт базы опубликован наружу — публикуй только нужное, на `127.0.0.1`; в контейнере слушать `0.0.0.0`.
 
 ## Готово, когда
@@ -82,4 +84,4 @@ volumes: {db-data: {}}
 - `docker build .` проходит, в финальном образе нет компиляторов, `git` и dev-зависимостей, `docker run --rm <образ> id -u` ≠ 0;
 - `docker compose up` поднимает всё, сервисы `healthy`;
 - данные переживают `docker compose down` (без `-v`);
-- проверки из заголовка проходят.
+- проверки из заголовка проходят (в т.ч. нет `FROM` без тега).
