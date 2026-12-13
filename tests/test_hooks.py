@@ -406,6 +406,14 @@ class GateRouteFirstTests(Hooks):
         self.assertEqual(decision, "deny")
         self.assertIn("код до маршрута", reason)
 
+    def test_mention_of_the_skill_is_not_a_call(self):
+        """13.12: в тексте сессии было «загрузи скилл provodnik:provodnik» — ворота ложно закрыли код."""
+        with open(self.transcript, "w") as handle:
+            handle.write(json.dumps({"type": "user", "message": {"content": "загрузи скилл provodnik:provodnik, "
+                                     "skills/provodnik/SKILL.md"}}) + "\n")
+        self.assertEqual(self.hook_with("Write", {"file_path": os.path.join(self.p, "a" + self.ext), "content": "x"})[0],
+                         "allow")
+
     def test_without_provodnik_nothing_changes(self):
         self.assertEqual(self.hook_with("Write", {"file_path": os.path.join(self.p, "a" + self.ext), "content": "x"},
                                         transcript=False)[0], "allow")

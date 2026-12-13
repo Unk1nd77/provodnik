@@ -6,7 +6,7 @@ id: rag
 проверено: 2026-12-13
 статус: черновик — в прогоне не проверено
 источники: https://www.anthropic.com/engineering/contextual-retrieval https://platform.claude.com/docs/en/build-with-claude/embeddings https://github.com/pgvector/pgvector
-проверки:
+проверки: нет — текстом не проверить без ложных тревог; см. «Готово, когда» (ревьюер)
 ---
 # Рецепт: ответы по своим документам (RAG)
 

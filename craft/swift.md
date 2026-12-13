@@ -14,7 +14,7 @@ id: swift
 
 ## Коротко
 
-- Проект — пакет SwiftPM: `swift package init --type executable` (программа), `--type library` (по умолчанию), `--type tool` (утилита с разбором аргументов). Сборка `swift build`, запуск `swift run`, тесты `swift test`.
+- Проект — пакет SwiftPM: `swift package init --type executable` (программа), `--type library` (по умолчанию), `--type tool` (утилита с разбором аргументов). Сборка `swift build`, запуск `swift run`, тесты `swift test`. Шаблон `package init` пишет отступ 4 пробела, а swift-format по умолчанию ждёт 2: сразу после init — `.swift-format` с `"indentation": {"spaces": 4}` или `swift format --in-place --recursive Sources Tests`, иначе проверка упадёт на чистом проекте.
 - Первая строка `Package.swift` — `// swift-tools-version: 6.x`: от 6.0 включён режим языка Swift 6 со строгой проверкой гонок данных. Оставить 5.x — значит молча отключить её.
 - `Package.resolved` приложения и сервиса — в гит; в CI — `--force-resolved-versions`. `.build/` — не в гит. Новая зависимость — только с карточкой решения.
 - Тесты — **Swift Testing** (`import Testing`, `@Test`, `#expect`): входит в тулчейн Swift 6, зависимость не нужна.
@@ -27,7 +27,7 @@ id: swift
 <проект>/
   Package.swift              # swift-tools-version, цели, зависимости
   Package.resolved           # в гит для программ и сервисов
-  .swift-format              # настройки форматтера (JSON), по желанию
+  .swift-format              # настройки форматтера (JSON): отступ под шаблон проекта
   Sources/
     <Имя>/main.swift         # или @main: тонкий вход
     <Имя>Core/…              # логика — отдельной целью-библиотекой

@@ -6,7 +6,7 @@ id: file-upload
 проверено: 2026-12-12
 статус: черновик — в прогоне не проверено
 источники: https://github.com/OWASP/CheatSheetSeries/blob/master/cheatsheets/File_Upload_Cheat_Sheet.md https://github.com/awsdocs/amazon-s3-userguide/blob/main/doc_source/PresignedUrlUploadObject.md https://github.com/mdn/content/blob/main/files/en-us/web/html/reference/elements/input/file/index.md
-проверки:
+проверки: нет — текстом не проверить без ложных тревог; см. «Готово, когда» (ревьюер)
 ---
 # Рецепт: загрузка файлов
 

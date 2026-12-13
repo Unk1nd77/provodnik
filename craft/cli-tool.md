@@ -1,12 +1,12 @@
 ---
 id: cli-tool
 вид: рецепт
-применяется: deps=pypi:click,pypi:typer,npm:commander,npm:yargs,npm:clipanion,npm:citty,cargo:clap; code=argparse\.ArgumentParser|cobra\.Command|flag\.Parse\(\)|process\.argv\.slice\(2\)
+применяется: deps=pypi:click,pypi:typer,npm:commander,npm:yargs,npm:clipanion,npm:citty,cargo:clap; code=parser *= *argparse\.ArgumentParser\(|cobra\.Command\{|process\.argv\.slice\(2\)
 покрывает: pypi:click, pypi:typer, npm:commander, npm:yargs, cargo:clap
 проверено: 2026-12-12
 статус: черновик — в прогоне не проверено
 источники: https://github.com/cli-guidelines/cli-guidelines/blob/main/content/_index.md https://github.com/jcs/no_color/blob/master/index.md
-проверки:
+проверки: нет — текстом не проверить без ложных тревог; см. «Готово, когда» (ревьюер)
 ---
 # Рецепт: утилита командной строки
 

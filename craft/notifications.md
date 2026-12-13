@@ -6,7 +6,7 @@ id: notifications
 проверено: 2026-12-12
 статус: черновик — в прогоне не проверено
 источники: https://github.com/mdn/content/blob/main/files/en-us/web/api/push_api/index.md https://developer.android.com/develop/ui/compose/notifications https://developer.android.com/develop/ui/compose/notifications/notification-permission
-проверки:
+проверки: нет — текстом не проверить без ложных тревог; см. «Готово, когда» (ревьюер)
 ---
 # Рецепт: уведомления (пуш, в приложении, по каналам)
 

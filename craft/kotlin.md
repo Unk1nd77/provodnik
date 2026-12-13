@@ -16,10 +16,10 @@ id: kotlin
 
 - Сборка — Gradle с обёрткой и Kotlin DSL (`gradle init --type kotlin-application --dsl kotlin`), команды — через `./gradlew`. Обёртка — в гит.
 - Плагин — `kotlin("jvm")` (или `alias(libs.plugins.kotlin.jvm)` из каталога `gradle/libs.versions.toml`), версия — литералом. Версия JDK — `kotlin { jvmToolchain(21) }` или новее; компилятор Kotlin 2.5 требует JDK 17+.
-- Совместимость: Kotlin 2.5.0 проверен с Gradle 8.14–9.8.1; более новый Gradle работает с предупреждениями — версию Gradle закреплять в обёртке.
+- Совместимость: Kotlin 2.5.0 проверен с Gradle 8.14–9.8.1; более новый Gradle работает с предупреждениями — умолчание книги: Gradle 9.8.1 в обёртке, пока Kotlin не объявит совместимость с новее.
 - Тесты — `testImplementation(kotlin("test"))` и `tasks.test { useJUnitPlatform() }`, запуск `./gradlew test`.
 - Код: `val` по умолчанию, `data class` и `copy()` для данных, `sealed` иерархии с исчерпывающим `when` без `else`. Оператор `!!` — нельзя.
-- Готово, когда: `./gradlew build` зелёный, линтер (ktlint или detekt — по карточке решения) чистый.
+- Готово, когда: `./gradlew build` зелёный, линтер чистый. Умолчание книги — detekt (`dev.detekt` 2.x); ktlint — если уже стоит в проекте; иное — по карточке решения.
 
 ## Устройство
 

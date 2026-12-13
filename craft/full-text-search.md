@@ -6,7 +6,7 @@ id: full-text-search
 проверено: 2026-12-12
 статус: черновик — в прогоне не проверено
 источники: https://github.com/postgres/postgres/blob/master/doc/src/sgml/textsearch.sgml https://github.com/sqlite/sqlite/blob/master/ext/fts5/fts5.h https://github.com/meilisearch/meilisearch
-проверки:
+проверки: нет — текстом не проверить без ложных тревог; см. «Готово, когда» (ревьюер)
 ---
 # Рецепт: полнотекстовый поиск
 

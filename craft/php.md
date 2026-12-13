@@ -17,7 +17,7 @@ id: php
 - PHP — поддерживаемая ветка с активными исправлениями: 8.4 и новее (8.6 вышла 2026-11-19; 8.3 — только безопасность). Версия — в `composer.json` (`"php": "^8.4"`).
 - Зависимости — только **Composer**: `composer require <пакет>`, для разработки — `--dev`. `composer.json` и `composer.lock` — в гит (и у библиотек тоже), `vendor/` — нет. Новый пакет — только с карточкой решения.
 - Автозагрузка — PSR-4: `"autoload": {"psr-4": {"App\\": "src/"}}`, тесты — `autoload-dev`. После правки — `composer dump-autoload`.
-- В каждом файле — `declare(strict_types=1);`. Стиль — PER Coding Style 3.0 (наследник PSR-12) через форматтер по карточке (PHP-CS-Fixer или Pint).
+- В каждом файле — `declare(strict_types=1);`. Стиль — PER Coding Style 3.0 (наследник PSR-12) через форматтер: умолчание книги — Pint (`vendor/bin/pint --test`); PHP-CS-Fixer — если уже стоит; иное — по карточке.
 - Тесты — PHPUnit (13.5 требует PHP 8.4+; на 8.3 — 12.5). Статический анализ — PHPStan с `phpstan.neon.dist` (`level` и `paths`).
 - Готово, когда: `composer validate --strict` чистый, PHPUnit зелёный, PHPStan без ошибок.
 

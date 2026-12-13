@@ -1,7 +1,7 @@
 ---
 id: http-api
 вид: рецепт
-применяется: deps=pypi:fastapi,pypi:flask,pypi:litestar,pypi:djangorestframework,npm:express,npm:fastify,npm:hono,npm:@nestjs/core,npm:koa,cargo:axum,cargo:actix-web; code=@app\.get\(|@app\.post\(|@router\.get\(|@router\.post\(|http\.HandleFunc\(|ListenAndServe\(
+применяется: deps=pypi:fastapi,pypi:flask,pypi:litestar,pypi:djangorestframework,npm:express,npm:fastify,npm:hono,npm:@nestjs/core,npm:koa,cargo:axum,cargo:actix-web; code=(?m)^@app\.get\("/|(?m)^@app\.post\("/|(?m)^@router\.get\("/|(?m)^@router\.post\("/|http\.HandleFunc\(|ListenAndServe\(
 покрывает: pypi:fastapi, pypi:flask, npm:express, npm:fastify, npm:hono, cargo:axum
 проверено: 2026-12-12
 статус: черновик — в прогоне не проверено

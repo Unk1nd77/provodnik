@@ -6,7 +6,7 @@ id: llm-agent
 проверено: 2026-12-12
 статус: черновик — в прогоне не проверено
 источники: https://platform.claude.com/docs/en/agents-and-tools/tool-use/overview https://www.anthropic.com/engineering/building-effective-agents https://github.com/OWASP/CheatSheetSeries/blob/master/cheatsheets/LLM_Prompt_Injection_Prevention_Cheat_Sheet.md
-проверки:
+проверки: нет — текстом не проверить без ложных тревог; см. «Готово, когда» (ревьюер)
 ---
 # Рецепт: агент на LLM с инструментами
 

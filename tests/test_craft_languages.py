@@ -32,7 +32,7 @@ class LanguageEntriesTest(unittest.TestCase):
                 self.assertTrue(entry["checks"])
                 self.assertTrue(entry["rule"]["ext"] or entry["rule"]["files"])
                 self.assertLessEqual(len(entry["text"]), 6000)
-                self.assertTrue(0 < len(entry["short"]) <= 1100)
+                self.assertTrue(0 < len(entry["short"]) <= craft.SHORT_LIMIT * 1.1)  # предел — слово владельца 13.12
                 for section in SECTIONS:
                     self.assertIn(section, entry["text"])
 

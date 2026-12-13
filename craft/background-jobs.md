@@ -6,7 +6,7 @@ id: background-jobs
 проверено: 2026-12-12
 статус: черновик — в прогоне не проверено
 источники: https://github.com/celery/celery/blob/main/docs/userguide/tasks.rst https://github.com/taskforcesh/bullmq/blob/master/docs/gitbook/guide/retrying-failing-jobs.md https://github.com/sidekiq/sidekiq/wiki/Best-Practices
-проверки:
+проверки: нет — текстом не проверить без ложных тревог; см. «Готово, когда» (ревьюер)
 ---
 # Рецепт: фоновые задачи (очередь и расписание)
 

@@ -154,9 +154,33 @@ def provodnik_on(transcript):
     """В этой сессии загружен скилл Проводника — значит, работа идёт по маршруту."""
     try:
         with open(transcript, errors="ignore") as handle:
-            return any('"provodnik:provodnik"' in line or "skills/provodnik/SKILL.md" in line for line in handle)
+            for line in handle:  # только настоящий вызов скилла, а не упоминание его имени в тексте
+                if '"Skill"' not in line or "provodnik" not in line:
+                    continue
+                try:
+                    record = json.loads(line)
+                except ValueError:
+                    continue
+                for item in skill_calls(record):
+                    if str(item.get("skill", "")).split(":")[-1] == "provodnik":
+                        return True
     except (OSError, TypeError):
         return False
+    return False
+
+
+def skill_calls(record):
+    """Входы вызовов Skill в одной строке транскрипта (вызов бывает на верхнем уровне и внутри message)."""
+    found, stack = [], [record]
+    while stack:
+        item = stack.pop()
+        if isinstance(item, dict):
+            if item.get("name") == "Skill" and isinstance(item.get("input"), dict):
+                found.append(item["input"])
+            stack.extend(item.values())
+        elif isinstance(item, list):
+            stack.extend(item)
+    return found
 
 
 def route_first(path, event):

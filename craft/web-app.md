@@ -1,7 +1,7 @@
 ---
 id: web-app
 вид: рецепт
-применяется: deps=npm:next,npm:nuxt,npm:@sveltejs/kit,npm:@remix-run/node,npm:react-router,pypi:django,npm:@angular/core; code=dangerouslySetInnerHTML|v-html=|mark_safe\(|autoescape off|innerHTML *=
+применяется: deps=npm:next,npm:nuxt,npm:@sveltejs/kit,npm:@remix-run/node,npm:react-router,pypi:django,npm:@angular/core; code=dangerouslySetInnerHTML|v-html=|mark_safe\(|autoescape off
 покрывает: npm:next, npm:nuxt, npm:@sveltejs/kit, pypi:django
 проверено: 2026-12-12
 статус: черновик — в прогоне не проверено

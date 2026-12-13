@@ -43,6 +43,7 @@ STALE_DAYS = 90
 SHORT_LIMIT, TEXT_LIMIT = 1200, 6000  # знаков; сверх — предупреждение, сверх +10 % — ошибка
 REQUIRED = ("id", "вид", "применяется", "проверено", "статус", "источники", "проверки")
 KINDS = ("основа", "рецепт")
+NO_CHECKS = re.compile(r"^(—|-|нет)(\s|$)")  # «проверки: нет — почему»: машиной не проверить, см. «Готово, когда»
 # технология кода по расширению: под неё в книге должна быть хоть одна запись, иначе — пробел книги
 TECH = {".py": "python", ".js": "javascript", ".mjs": "javascript", ".cjs": "javascript", ".jsx": "javascript",
         ".ts": "typescript", ".tsx": "typescript", ".rs": "rust", ".go": "go", ".java": "java",
@@ -83,7 +84,8 @@ def parse(path):
     return {"id": head.get("id") or os.path.splitext(os.path.basename(path))[0],
             "kind": head.get("вид", ""), "checked": head.get("проверено", ""),
             "status": head.get("статус", ""), "sources": head.get("источники", "").split(),
-            "checks": [c.strip() for c in head.get("проверки", "").split("||") if c.strip()],
+            "checks": [c.strip() for c in head.get("проверки", "").split("||")
+                       if c.strip() and not NO_CHECKS.match(c.strip())],
             "covers": [c.strip() for c in head.get("покрывает", "").split(",") if c.strip()],
             "rule": rule, "short": (short.group(1).strip() if short else ""), "text": text, "path": path,
             "head": head, "has_short": bool(short)}
