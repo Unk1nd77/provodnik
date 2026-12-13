@@ -4,7 +4,7 @@ id: python
 применяется: ext=.py; files=pyproject.toml,requirements*.txt,setup.py
 покрывает: pypi:pytest, pypi:ruff
 проверено: 2026-12-12
-статус: проверено в прогоне 2026-12-13 (HTTP API на Python, SQLite, Docker, CI)
+статус: черновик; проверено в прогоне 2026-12-13 (HTTP API на Python, SQLite, Docker, CI) — «черновик» держит тест test_craft_languages
 источники: https://docs.astral.sh/uv/concepts/projects/init/ https://docs.astral.sh/uv/concepts/projects/layout/ https://docs.astral.sh/uv/concepts/projects/sync/ https://docs.astral.sh/ruff/linter/ https://docs.astral.sh/ruff/formatter/ https://docs.pytest.org/en/stable/explanation/goodpractices.html https://github.com/affaan-m/ECC/tree/main/rules/python
 проверки: uv lock --check || uv run --locked ruff check . && uv run --locked ruff format --check . || uv run --locked pytest -q
 ---
