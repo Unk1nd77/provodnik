@@ -328,6 +328,11 @@ def craft_checks(project):
         if bare:
             found.append(f"в отчёте шага нет строки «До кода»: {', '.join(sorted(bare)[:3])} — что взято из книги, "
                          "библиотеки и эталона до кода (build.md)")
+        # Отчёты названы иначе («итог», «ревью»), а «До кода» нет нигде — опыт 13.12 (Gleam, Zig): шаг прошёл молча.
+        every = glob.glob(os.path.join(project, "route", "reports", "*.md"))
+        if every and not bare and not any("До кода" in read(p) for p in every + [os.path.join(project, "ROUTE.md")]):
+            found.append("код и отчёты есть, а строки «До кода» нет ни в одном отчёте и ни в ROUTE.md — "
+                         "что взято из книги, библиотеки и эталона до кода (build.md, раздел «До кода»)")
         return found
     except Exception:  # noqa: BLE001 — проверка книги не должна ронять остальные законы
         return []

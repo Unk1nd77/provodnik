@@ -327,6 +327,20 @@ class WorkChecksTest(Project):
         self.assertIn("за 30 дней", rules.check_drift(self.p, "")[0])
 
 
+class CraftChecksTest(Project):
+    """Опыт 13.12 (Gleam, Zig): отчёты названы «итог»/«ревью», и «До кода» не спрашивал никто."""
+
+    def test_reports_without_before_code_line_anywhere(self):
+        self.route()
+        self.put("src/main.zig", "pub fn main() void {}\n")
+        self.put("route/craft-deviations.md", "- zig: книги нет — по ziglang.org — слово владельца\n")
+        self.assertFalse(any("До кода" in f for f in rules.craft_checks(self.p)))  # отчётов ещё нет — молчим
+        self.put("route/reports/2026-12-13-итог.md", "# Итог\nсобрано\n")
+        self.assertTrue(any("нет ни в одном отчёте" in f for f in rules.craft_checks(self.p)))
+        self.put("route/reports/2026-12-13-итог.md", "# Итог\nДо кода: книги нет, library.py find zig — пусто\n")
+        self.assertFalse(any("До кода" in f for f in rules.craft_checks(self.p)))
+
+
 class GateChecksTest(Project):
     def setUp(self):
         super().setUp()
