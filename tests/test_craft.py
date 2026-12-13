@@ -281,6 +281,188 @@ class CraftTest(unittest.TestCase):
         self.assertEqual(sorted(craft.book()), ["api", "noid", "py"])
 
 
+class GapTest(unittest.TestCase):
+    """Пробел книги: код технологии, под которую записи нет, — ворота и check говорят об этом, а не молчат."""
+
+    setUp, tearDown = CraftTest.setUp, CraftTest.tearDown  # тот же стенд, без повтора тестов CraftTest
+    entry, put, run_main, check = CraftTest.entry, CraftTest.put, CraftTest.run_main, CraftTest.check
+
+    def gap(self, rel):
+        return craft.gap_for_file(self.project, rel)
+
+    def deviation(self, text):
+        write(os.path.join(self.project, "route", "craft-deviations.md"), text)
+
+    def test_code_without_any_entry_is_a_gap(self):
+        self.assertEqual(self.gap("src/main.rs"), "rust")
+        self.assertEqual(self.gap("web/app.tsx"), "typescript")
+
+    def test_covered_technology_and_non_code_are_not_a_gap(self):
+        for rel in ("src/app.py", "README.md", "data.json", "main.rsx", "Makefile"):
+            with self.subTest(rel):
+                self.assertIsNone(self.gap(rel))
+
+    def test_entry_for_the_extension_closes_the_gap(self):
+        self.entry("rs", "---\nid: rs\nприменяется: ext=.rs\n---\n## Коротко\nтак\n")
+        self.assertIsNone(self.gap("src/main.rs"))
+
+    def test_code_pattern_entry_does_not_cover_a_language(self):
+        self.assertEqual(self.gap("bot.ts"), "typescript")  # запись api — про библиотеку, не про язык
+
+    def test_deviation_line_opens_the_gap(self):
+        for line in ("rust: книги нет — по doc.rust-lang.org — слово владельца\n",
+                     "- `rust`: книги нет — так решили\n", "* Rust: делаем по образцу\n"):
+            with self.subTest(line):
+                self.deviation(line)
+                self.assertIsNone(self.gap("src/main.rs"))
+
+    def test_other_or_inline_mention_does_not_open_the_gap(self):
+        for line in ("go: книги нет\n", "python: пишем как rust\n", "rust:\n", "rustc: x\n"):
+            with self.subTest(line):
+                self.deviation(line)
+                self.assertEqual(self.gap("src/main.rs"), "rust")
+
+    def test_check_names_the_empty_book(self):
+        self.put("src/main.rs", "fn main() {}\n")
+        self.put("src/lib.rs")
+        code, out = self.check()
+        self.assertEqual(code, 1, out)
+        self.assertIn("книга пуста для rust", out)
+        self.assertIn("и ещё 1", out)
+
+    def test_check_passes_after_deviation_but_still_shows_it(self):
+        self.put("src/main.rs")
+        self.deviation("rust: книги нет — делаем по официальной книге — слово владельца\n")
+        code, out = self.check()
+        self.assertEqual(code, 0, out)
+        self.assertIn("rust: книги нет, отступление записано", out)
+
+    def test_check_ignores_skipped_folders(self):
+        self.put("node_modules/x/index.js")
+        self.put("target/debug/build.rs")
+        self.assertEqual(self.check()[0], 0)
+
+    def test_match_shows_the_gap(self):
+        self.put("cmd/main.go")
+        code, out = self.run_main("match", self.project)
+        self.assertEqual(code, 0)
+        self.assertIn("ПРОБЕЛ — go", out)
+
+
+class LintTest(unittest.TestCase):
+    """craft.py lint: кривая запись не должна попасть в main (шаг CI)."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = os.path.realpath(self.tmp.name)
+        self.today = datetime.date.today()
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def text(self, checked=None, short="- делай так", **fields):
+        head = {"id": "py", "вид": "основа", "применяется": "ext=.py", "проверено": checked or self.today.isoformat(),
+                "статус": "черновик", "источники": "https://a.example/x https://b.example/y", "проверки": "true"}
+        head.update(fields)
+        lines = "".join(f"{k}: {v}\n" for k, v in head.items() if v is not None)
+        return f"---\n{lines}---\n# Запись\n\n## Коротко\n\n{short}\n\n## Устройство\n\n- подробно\n"
+
+    def lint(self, text, name="py.md"):
+        path = os.path.join(self.dir, name)
+        write(path, text)
+        return craft.lint_entry(craft.parse(path))
+
+    def run_lint(self):
+        out = io.StringIO()
+        with redirect_stdout(out):
+            code = craft.cmd_lint(self.dir)
+        return code, out.getvalue()
+
+    def test_good_entry_is_clean(self):
+        self.assertEqual(self.lint(self.text()), ([], []))
+
+    def test_each_required_field(self):
+        for key in craft.REQUIRED:
+            with self.subTest(key):
+                errors, _ = self.lint(self.text(**{key: None}))
+                self.assertTrue(any(f"«{key}»" in e for e in errors), errors)
+
+    def test_cover_field_is_optional(self):
+        self.assertEqual(self.lint(self.text(покрывает=None))[0], [])
+
+    def test_kind_is_base_or_recipe_only(self):
+        self.assertEqual(self.lint(self.text(вид="рецепт"))[0], [])
+        for kind in ("основы", "Рецепт", "приём"):
+            with self.subTest(kind):
+                self.assertEqual(len(self.lint(self.text(вид=kind))[0]), 1)
+
+    def test_two_links_needed(self):
+        one = self.lint(self.text(источники="https://a.example/x"))[0]
+        words = self.lint(self.text(источники="документация память"))[0]
+        self.assertEqual((len(one), len(words)), (1, 1), (one, words))
+        self.assertEqual(self.lint(self.text(источники="http://a.example/x https://b.example"))[0], [])
+
+    def test_rule_must_have_a_known_key(self):
+        self.assertEqual(len(self.lint(self.text(применяется="всегда"))[0]), 1)
+        self.assertEqual(self.lint(self.text(применяется="files=Dockerfile"))[0], [])
+
+    def test_broken_code_pattern_is_an_error(self):
+        errors = self.lint(self.text(применяется="code=import (anthropic"))[0]
+        self.assertTrue(any("регулярное" in e for e in errors), errors)
+        self.assertEqual(self.lint(self.text(применяется="code=import anthropic|from x"))[0], [])
+
+    def test_date_format(self):
+        for bad in ("04.12.2026", "20261204", "2026-13-01", "декабрь"):
+            with self.subTest(bad):
+                self.assertEqual(len(self.lint(self.text(checked=bad))[0]), 1)
+
+    def test_date_age_boundary(self):
+        day = datetime.timedelta(days=1)
+        self.assertEqual(self.lint(self.text(checked=(self.today - 90 * day).isoformat())), ([], []))
+        errors, warns = self.lint(self.text(checked=(self.today - 91 * day).isoformat()))
+        self.assertEqual((errors, len(warns)), ([], 1))
+        self.assertEqual(len(self.lint(self.text(checked=(self.today + day).isoformat()))[0]), 1)
+
+    def test_short_section_size(self):
+        self.assertEqual(self.lint(self.text(short="я" * 1000)), ([], []))
+        errors, warns = self.lint(self.text(short="я" * 1050))
+        self.assertEqual((errors, len(warns)), ([], 1))
+        self.assertEqual(len(self.lint(self.text(short="я" * 1101))[0]), 1)
+
+    def test_short_section_is_required(self):
+        errors = self.lint(self.text().replace("## Коротко", "## Кратко"))[0]
+        self.assertTrue(any("Коротко" in e for e in errors), errors)
+
+    def test_whole_entry_size(self):
+        base = len(self.text())
+        self.assertEqual(self.lint(self.text() + "я" * (6000 - base)), ([], []))
+        self.assertEqual(len(self.lint(self.text() + "я" * (6001 - base))[1]), 1)
+        self.assertEqual(len(self.lint(self.text() + "я" * (6601 - base))[0]), 1)
+
+    def test_size_counts_letters_not_bytes(self):
+        self.assertEqual(self.lint(self.text(short="я" * 900))[1], [])  # 1800 байт, 900 знаков
+
+    def test_command_fails_on_error_passes_on_warning(self):
+        write(os.path.join(self.dir, "py.md"), self.text(short="я" * 1050))
+        write(os.path.join(self.dir, "README.md"), "# не запись\n")
+        self.assertEqual(self.run_lint()[0], 0)
+        write(os.path.join(self.dir, "bad.md"), self.text(id="bad", вид="приём"))
+        code, out = self.run_lint()
+        self.assertEqual(code, 1, out)
+        self.assertIn("bad.md", out)
+
+    def test_file_without_header_is_an_error(self):
+        write(os.path.join(self.dir, "loose.md"), "# без заголовка\next=.py\n")
+        self.assertEqual(self.run_lint()[0], 1)
+
+    def test_duplicate_id_is_an_error(self):
+        write(os.path.join(self.dir, "a.md"), self.text())
+        write(os.path.join(self.dir, "b.md"), self.text())
+        code, out = self.run_lint()
+        self.assertEqual(code, 1, out)
+        self.assertIn("уже у a.md", out)
+
+
 class RealBookTest(unittest.TestCase):
     """Настоящие записи книги: заголовок разбирается так, как его понимают ворота."""
 

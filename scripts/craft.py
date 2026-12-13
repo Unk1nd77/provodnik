@@ -6,6 +6,7 @@
   craft.py take  <проект> <id>          # взять запись в проект: печатает её целиком и отмечает в route/craft.json
   craft.py check <проект>               # проверки машиной из взятых записей + что нужно, но не взято
   craft.py show  <id>                   # запись целиком (без отметки в проекте)
+  craft.py lint                         # годны ли записи книги: поля, источники, размер, дата (для CI)
 
 Запись — craft/<id>.md: заголовок между строками `---` (id, вид, применяется, проверено,
 статус, источники, проверки) и разделы. Раздел «Коротко» показывают ворота, когда агент
@@ -15,6 +16,11 @@
 Отступить от записи можно только письменно: строка в route/craft-deviations.md —
 «<id>: что делаем иначе — почему — чьё слово». Строка вида «<id>: не применяем …» снимает
 требование взять запись целиком.
+
+Пробел книги: в проекте код технологии, под которую в книге нет ни одной записи (например,
+.rs, а записи rust нет). Ворота и check не молчат: «книга пуста для rust — сказать
+оркестратору / разведчику». Пока записи нет, работу открывает строка в route/craft-deviations.md:
+«rust: книги нет — как делаем — чьё слово».
 """
 import datetime
 import fnmatch
@@ -34,6 +40,14 @@ BOOK = os.path.join(ROOT, "craft")
 TAKEN = os.path.join("route", "craft.json")
 DEVIATIONS = os.path.join("route", "craft-deviations.md")
 STALE_DAYS = 90
+SHORT_LIMIT, TEXT_LIMIT = 1000, 6000  # знаков; сверх — предупреждение, сверх +10 % — ошибка
+REQUIRED = ("id", "вид", "применяется", "проверено", "статус", "источники", "проверки")
+KINDS = ("основа", "рецепт")
+# технология кода по расширению: под неё в книге должна быть хоть одна запись, иначе — пробел книги
+TECH = {".py": "python", ".js": "javascript", ".mjs": "javascript", ".cjs": "javascript", ".jsx": "javascript",
+        ".ts": "typescript", ".tsx": "typescript", ".rs": "rust", ".go": "go", ".java": "java",
+        ".kt": "kotlin", ".swift": "swift", ".rb": "ruby", ".php": "php", ".cs": "csharp",
+        ".vue": "vue", ".svelte": "svelte", ".astro": "astro"}
 SKIP_DIRS = {".git", ".venv", "venv", "node_modules", "target", "dist", "build", "__pycache__", ".claude", "route"}
 
 
@@ -63,7 +77,8 @@ def parse(path):
             "status": head.get("статус", ""), "sources": head.get("источники", "").split(),
             "checks": [c.strip() for c in head.get("проверки", "").split("||") if c.strip()],
             "covers": [c.strip() for c in head.get("покрывает", "").split(",") if c.strip()],
-            "rule": rule, "short": (short.group(1).strip() if short else ""), "text": text, "path": path}
+            "rule": rule, "short": (short.group(1).strip() if short else ""), "text": text, "path": path,
+            "head": head, "has_short": bool(short)}
 
 
 def book():
@@ -147,10 +162,121 @@ def waived(project):
     return out
 
 
+def noted(project):
+    """Что записано в отступлениях: первые слова строк «<имя>: …» (id записи или технология)."""
+    out = set()
+    for line in rules.read(os.path.join(project, DEVIATIONS)).splitlines():
+        match = re.match(r"\s*[-*]?\s*`?([\w-]+)`?\s*:\s*\S", line)
+        if match:
+            out.add(match.group(1).lower())
+    return out
+
+
+def tech_of(rel):
+    return TECH.get(os.path.splitext(rel)[1].lower())
+
+
+def gap_for_file(project, rel, entries=None):
+    """Технология файла, под которую в книге нет ни одной записи и нет строки в отступлениях; иначе None."""
+    tech = tech_of(rel)
+    if not tech:
+        return None
+    entries = book() if entries is None else entries
+    sample = "x" + os.path.splitext(rel)[1].lower()
+    if any(applies_to_file(e, sample) for e in entries.values()):
+        return None
+    return None if tech in noted(project) else tech
+
+
+def gaps(project, entries=None):
+    """Пробелы книги в проекте: {технология: [файлы]} — и записанные в отступлениях, и нет."""
+    entries = book() if entries is None else entries
+    out = {}
+    for rel in project_files(project):
+        tech = tech_of(rel)
+        if tech and not any(applies_to_file(e, "x" + os.path.splitext(rel)[1].lower()) for e in entries.values()):
+            out.setdefault(tech, []).append(rel)
+    return out
+
+
+def gap_text(tech, project):
+    return (f"книга пуста для {tech} — сказать оркестратору / разведчику: записи «как собирать» на {tech} нет, "
+            f"устройство придётся решать без инструкции. Пока записи нет, работу открывает строка в "
+            f"{os.path.join(project, DEVIATIONS)}: «{tech}: книги нет — как делаем и по какому источнику — чьё слово».")
+
+
 def missing_for_file(project, rel, content):
     """Для ворот: какие записи нужны этому файлу, но не взяты и не сняты."""
     have = set(taken(project)) | waived(project)
     return [e for e in book().values() if e["id"] not in have and applies_to_file(e, rel, content)]
+
+
+# ---------- годность записей ----------
+
+def lint_entry(entry, today=None):
+    """(ошибки, предупреждения) одной записи. Ошибка не пускает запись в main."""
+    today = today or datetime.date.today()
+    head, errors, warns = entry["head"], [], []
+    for key in REQUIRED:
+        if not head.get(key):
+            errors.append(f"нет поля «{key}»")
+    if head.get("вид") and head["вид"] not in KINDS:
+        errors.append(f"вид «{head['вид']}» — бывает только {' или '.join(KINDS)}")
+    if head.get("применяется") and not any(entry["rule"].values()):
+        errors.append("«применяется» без ext=, files=, deps= или code= — запись никогда не сработает")
+    for pattern in entry["rule"]["code"]:
+        try:
+            re.compile(pattern)
+        except re.error as error:
+            errors.append(f"code={pattern}: не регулярное выражение ({error}) — ворота упадут")
+    links = [s for s in entry["sources"] if re.match(r"https?://\S+\.\S+", s)]
+    if head.get("источники") and len(links) < 2:
+        errors.append(f"источников-ссылок {len(links)}, нужно от двух")
+    if head.get("проверено"):
+        try:
+            checked = datetime.date.fromisoformat(head["проверено"])
+            if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", head["проверено"]):
+                raise ValueError
+        except ValueError:
+            errors.append(f"проверено «{head['проверено']}» — нужна дата ГГГГ-ММ-ДД")
+        else:
+            age = (today - checked).days
+            if age < 0:
+                errors.append(f"проверено {head['проверено']} — дата в будущем")
+            elif age > STALE_DAYS:
+                warns.append(f"проверено {age} дн. назад (больше {STALE_DAYS}) — перепроверить по источникам")
+    if not entry["has_short"] or not entry["short"]:
+        errors.append("нет раздела «## Коротко» — ворота нечего показать")
+    for name, size, limit in (("«Коротко»", len(entry["short"]), SHORT_LIMIT), ("запись", len(entry["text"]), TEXT_LIMIT)):
+        if size > limit * 1.1:
+            errors.append(f"{name} {size} знаков, предел ~{limit}: сжать или разделить")
+        elif size > limit:
+            warns.append(f"{name} {size} знаков, предел ~{limit}")
+    return errors, warns
+
+
+def cmd_lint(folder=None):
+    folder = folder or BOOK
+    names = sorted(n for n in os.listdir(folder) if n.endswith(".md") and n != "README.md") if os.path.isdir(folder) else []
+    bad, ids = 0, {}
+    for name in names:
+        path = os.path.join(folder, name)
+        entry = parse(path)
+        if entry is None:
+            print(f"✗ {name}: нет заголовка между строками --- (книга её не видит)")
+            bad += 1
+            continue
+        errors, warns = lint_entry(entry)
+        if entry["id"] in ids:
+            errors.append(f"id «{entry['id']}» уже у {ids[entry['id']]} — одна запись затрёт другую")
+        ids.setdefault(entry["id"], name)
+        for line in errors:
+            print(f"✗ {name}: {line}")
+        for line in warns:
+            print(f"! {name}: {line}")
+        bad += 1 if errors else 0
+    print(f"\nЗаписей {len(names)}, с ошибками {bad}." if names else f"Книга пуста: {folder}")
+    return 1 if bad else 0
 
 
 # ---------- команды ----------
@@ -170,6 +296,10 @@ def cmd_list():
 def cmd_match(project):
     have, off = taken(project), waived(project)
     need = needed(project)
+    holes, notes = gaps(project), noted(project)
+    for tech, files in holes.items():
+        print(f"{'записан в отступлениях' if tech in notes else 'ПРОБЕЛ'} — {tech} ({files[0]}"
+              + (f" и ещё {len(files) - 1}" if len(files) > 1 else "") + f"): {gap_text(tech, project)}")
     if not need:
         print("Книге нечего предложить этому проекту: записей под его технологии нет.")
         return 0
@@ -205,6 +335,14 @@ def cmd_check(project):
         if rid not in have and rid not in off:
             print(f"✗ {rid}: нужна проекту, но не взята — craft.py take {project} {rid}")
             bad += 1
+    notes = noted(project)
+    for tech, files in gaps(project, entries).items():
+        where = files[0] + (f" и ещё {len(files) - 1}" if len(files) > 1 else "")
+        if tech in notes:
+            print(f"! {tech}: книги нет, отступление записано ({where})")
+        else:
+            print(f"✗ {tech} ({where}): {gap_text(tech, project)}")
+            bad += 1
     for rid in have:
         entry = entries.get(rid)
         if not entry:
@@ -230,6 +368,8 @@ def main():
     try:
         if args[:1] == ["list"]:
             return cmd_list()
+        if args[:1] == ["lint"]:
+            return cmd_lint(args[1] if len(args) > 1 else None)
         if len(args) == 2 and args[0] == "show":
             entries = book()
             if args[1] not in entries:
