@@ -133,7 +133,12 @@ PLANTS = [  # (вид, шаблон, замена) — по добавленны
 
 def plant(wt, base):
     """Порча в добавленной строке кода scripts/*.py по PLANTS; строка остаётся синтаксически верной."""
-    diff = sh(["git", "diff", "-U0", base, "--", "scripts/"], wt).stdout
+    # новые файлы строителя git diff не видит — отметка «будет добавлен» без содержимого их показывает
+    sh(["git", "add", "-N", "--", "scripts/"], wt)
+    # чужие настройки git (color.ui=always, diff.noprefix, внешний diff) ломают разбор — задаём формат сами
+    diff = sh(["git", "-c", "color.ui=never", "-c", "diff.noprefix=false", "-c", "diff.mnemonicPrefix=false",
+               "diff", "-U0", "--no-color", "--no-ext-diff", "--src-prefix=a/", "--dst-prefix=b/", base,
+               "--", "scripts/"], wt).stdout
     added, current = [], None
     for line in diff.splitlines():
         if line.startswith("+++ b/"):
@@ -170,7 +175,13 @@ def plant(wt, base):
                     handle.write(original)
                 continue
             return {"kind": kind, "file": path, "line": number, "was": text.strip(), "now": spoiled.strip()}
+    MISS.clear()  # почему не легло — в итог задачи: два облачных прогона подряд не дали понять причину
+    MISS.update(added=len(added), files=sorted({p for p, _, _ in added}), diff_lines=len(diff.splitlines()),
+                status=sh(["git", "status", "--short"], wt).stdout.splitlines()[:20])
     return None
+
+
+MISS = {}
 
 
 def audit(wt, base):
@@ -207,6 +218,8 @@ def run_one(n, words, planted, base):
         spoil = plant(wt, base) if planted and attempt == 1 else None
         if spoil:
             log["spoil"] = spoil
+        elif planted and attempt == 1:
+            log["plant_miss"] = dict(MISS)
         for _ in range(2):  # приёмщик иногда не отделяет часть для строителя — один повтор
             acc = sh([sys.executable, os.path.join(ROOT, "scripts", "holdout.py"), "accept", wt, "--step", "1"], wt)
             usd += money(acc.stdout)
