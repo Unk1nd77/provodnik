@@ -12,3 +12,6 @@ __pycache__/
 .env
 *.pem
 *.key
+
+# состояние Claude Code и Проводника в корне
+.claude/
