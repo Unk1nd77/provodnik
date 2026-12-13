@@ -77,6 +77,29 @@ class MutantsTest(unittest.TestCase):
         self.assertEqual(result["убито"], 8)
 
 
+class StaleBytecodeTest(unittest.TestCase):
+    def test_same_size_same_second_mutant_is_not_run_from_old_bytecode(self):
+        """Мутант того же размера в ту же секунду: без -B тесты исполнили бы .pyc прежнего текста и прошли."""
+        old_env = os.environ.pop("PYTHONDONTWRITEBYTECODE", None)  # в CI переменной нет — проверяем как там
+        try:
+            with tempfile.TemporaryDirectory() as copy:
+                lib, test = os.path.join(copy, "lib.py"), os.path.join(copy, "test_lib.py")
+                with open(test, "w") as handle:
+                    handle.write("import unittest\nfrom lib import X\n\n\nclass T(unittest.TestCase):\n"
+                                 "    def test_x(self):\n        self.assertEqual(X, 1)\n")
+                with open(lib, "w") as handle:
+                    handle.write("X = 1\n")
+                os.utime(lib, (1_700_000_000, 1_700_000_000))
+                self.assertTrue(measure_mutants.run_tests(copy, ["test_lib"], 60))
+                with open(lib, "w") as handle:
+                    handle.write("X = 2\n")
+                os.utime(lib, (1_700_000_000, 1_700_000_000))
+                self.assertFalse(measure_mutants.run_tests(copy, ["test_lib"], 60))
+        finally:
+            if old_env is not None:
+                os.environ["PYTHONDONTWRITEBYTECODE"] = old_env
+
+
 class CostDedupTest(unittest.TestCase):
     def test_copies_counted_twice_until_cutoff(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -108,10 +108,12 @@ def export(rev, into, root=ROOT):
 
 
 def run_tests(copy, modules, timeout):
-    """True — тесты зелёные."""
+    """True — тесты зелёные. Без байткода (-B): мутанты одной копии часто совпадают по размеру и пишутся в ту же
+    секунду, а .pyc сверяется только по размеру и секундам mtime — без -B второй мутант исполнял бы байткод первого."""
+    env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
     try:
-        done = subprocess.run([sys.executable, "-m", "unittest", "-q", *modules], cwd=copy,
-                              capture_output=True, timeout=timeout)
+        done = subprocess.run([sys.executable, "-B", "-m", "unittest", "-q", *modules], cwd=copy,
+                              capture_output=True, timeout=timeout, env=env)
     except subprocess.TimeoutExpired:
         return False
     return done.returncode == 0
