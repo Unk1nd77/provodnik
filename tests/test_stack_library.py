@@ -515,6 +515,20 @@ class Shipped(unittest.TestCase):
                          "hex:phoenix", "go:github.com/gin-gonic/gin"):
             self.assertIn(expected, ids)
 
+    def test_go_majors_are_not_stuck_before_modules(self):
+        by_id = {c["id"]: c for c in self.cards}
+        for id_, major in (("go:github.com/jackc/pgx", 5), ("go:github.com/labstack/echo", 4),
+                           ("go:github.com/redis/go-redis", 9), ("go:github.com/go-playground/validator", 10)):
+            latest = by_id[id_]["latest"]
+            self.assertGreaterEqual(int(latest["version"][1:].split(".")[0]), major, id_)
+            self.assertNotIn("+incompatible", latest["version"], id_)
+            self.assertTrue(latest["module"].startswith(id_[3:] + "/v"), id_)
+        for c in self.cards:
+            module = (c.get("latest") or {}).get("module")
+            if module:
+                self.assertEqual((c["ecosystem"], module.rsplit("/v", 1)[0]), ("go", c["id"][3:]), c["id"])
+                self.assertTrue(c["latest"]["version"].startswith("v" + module.rsplit("/v", 1)[1] + "."), c["id"])
+
     def test_find_n_must_be_a_number(self):
         out = io.StringIO()
         with redirect_stdout(out):
