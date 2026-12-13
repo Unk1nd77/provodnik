@@ -52,8 +52,8 @@
 | SSRF1 | адрес метаданных облака 169.254.169.254 | защитный пример: как этот адрес *закрыть* от SSRF | не вред, обратное |
 | YR4, MP3 | признаки инструментов атаки, работа с памятью агента | слова «threat model», «secrets come from the environment» в скилле про защиту | не вред |
 | E4 | утечка контекста наружу | «capture context for forensics» — запись стека в лог своего приложения (defense-in-depth) | не вред |
-| RP1 | `npx` без закреплённой версии | советы запустить lighthouse, tsc, prisma, chrome-devtools в чек-листах и примерах CI | **риск при исполнении**: в карточках shipping-and-launch, frontend-ui-engineering, code-review-and-quality, web-performance-auditor дописано «только с согласия владельца» |
-| TM1 | опасные параметры инструментов | `git reset --hard HEAD` как совет откатиться (git-workflow-and-versioning); `shell=True` в with_server.py | **риск при исполнении**: в карточке git-скилла — «не выполнять без вопроса»; with_server.py запускает только команды, которые агент сам ему передал, и работает с localhost |
+| RP1 | `npx` без закреплённой версии | советы запустить lighthouse, tsc, prisma, chrome-devtools в чек-листах и примерах CI | советы, не автоматический шаг; владелец решил оставить их как есть, без отдельного согласия на каждый запуск |
+| TM1 | опасные параметры инструментов | `git reset --hard HEAD` как совет откатиться, если агент ушёл не туда (git-workflow-and-versioning); `shell=True` в with_server.py | совет оставлен по решению владельца; with_server.py запускает только команды, которые агент сам ему передал, и работает с localhost |
 | AST4, LP3 | вызовы subprocess, не объявлены права | with_server.py у webapp-testing поднимает локальный сервер для Playwright | ожидаемо для скилла; официальный Anthropic |
 | EA2, EA4 | решения без человека, неограниченные ресурсы | «делай итерациями», «пиши тест», циклы проверки | ложное срабатывание на обычные инструкции |
 | AR2, AR3 | «не пиши предупреждений», снятие ограничений | «Build succeeds with no warnings», «Add new column without constraints» в SQL-примере | ложное срабатывание на слова |
@@ -62,9 +62,22 @@
 
 Невидимых символов Unicode (нулевой ширины, смены направления, тегов) в файлах склада нет — проверено отдельно.
 
+## Второй прогон: после решений владельца
+
+Тем же способом прогнаны скиллы, добавленные или изменённые после решений владельца: mobile-release и агент cs-mobile-release, три скилла Trail of Bits, database-designer со скриптами. Ссылки на чужие команды и скиллы к этому времени уже заменены (см. `NOTICE.md`).
+
+| Что | Балл | Уровень | Находки |
+|---|---|---|---|
+| sharp-edges | 100 | CRITICAL | TM1×15, PE3×7, TM3×5, TM2×4, AE1×3, YR1, YR2, YR4, P1×2 и др. |
+| agentic-actions-auditor | 100 | CRITICAL | AE1×4, PE2×3, EA1×2, EA2×2, PE3, SC2, AE4 |
+| database-designer | 48 | MEDIUM | AR3×2, EA3, LP3, AE4 |
+| mobile-release | 20 | LOW | RA2×17, LP3 |
+| differential-review | 11 | LOW | EA2×2 |
+| cs-mobile-release (агент) | 0 | LOW | — |
+
+Разбор: sharp-edges и agentic-actions-auditor — справочники Trail of Bits по уязвимостям, их примеры и есть «атаки»: `preg_replace('/.*/e', $_GET['code'])` и `?dir=; rm -rf /` как образцы уязвимого PHP (YR1, YR2), `echo $(env)` как способ утечки токена из CI (SC2, PE3), пункты чек-листа «проверь, что ошибки не обходят защиту» (P1). RA2 у mobile-release — шаблон про автозапуск через `.plist` совпадает с `Info.plist` iOS. AR3 у database-designer — «add columns without constraints» в описании миграции expand/contract. Скрипты database-designer и mobile-release — только стандартная библиотека Python, без сети и запуска процессов, читают файлы проекта. Вредного не найдено.
+
 ## Что не переносилось из-за проверки
 
 - `anthropics/claude-api` — эталон темы «LLM-агенты», но 117 файлов и ~31 тыс. строк, быстро устаревают id моделей и цены, уже встроен в Claude Code. Оставлен ссылкой из каталога.
-- `alirezarezvani/database-designer` — без трёх скриптов на ~3 100 строк (чистые, без сети, но эвристики без тестов).
-- `alirezarezvani/cs-mobile-release` — агент не работает без своего скилла и скриптов; решение за владельцем.
 - `vercel-labs/writing-guidelines` (отвергнут) — при каждом запуске скачивает правила с ветки main без версии: инструкции можно подменить удалённо.

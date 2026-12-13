@@ -410,11 +410,15 @@
     },
     "мобильное": {
       "etalon": "vercel-labs/vercel-react-native-skills",
-      "also": [],
-      "why": "Тема стековая; самый массовый кроссплатформенный стек — React Native/Expo, и здесь официальный (Vercel) MIT-набор из 38 правил с приоритетами, где SKILL.md (121 строка) — индекс, а правила читаются по требованию. Без сети. Для выпуска в сторы на любом стеке — запасной alirezarezvani/mobile-release с агентом.",
-      "agent": null,
+      "also": [
+        "alirezarezvani/mobile-release"
+      ],
+      "why": "Тема стековая; самый массовый кроссплатформенный стек — React Native/Expo, и здесь официальный (Vercel) MIT-набор из 38 правил с приоритетами, где SKILL.md (121 строка) — индекс, а правила читаются по требованию. Без сети. Для выпуска в сторы на любом стеке — запасной alirezarezvani/mobile-release с агентом. В пару — alirezarezvani/mobile-release: проверка выпуска в сторы для iOS, Android, Flutter и RN тремя скриптами без сети.",
+      "agent": {
+        "id": "alirezarezvani/cs-mobile-release",
+        "why": "Выпускающий для любой мобильной платформы: гоняет три проверки mobile-release и решает по выкату, сам в стор ничего не загружает."
+      },
       "reserve": [
-        "alirezarezvani/mobile-release",
         "affaan-m/swiftui-patterns",
         "jeffallan/kotlin-specialist",
         "jeffallan/flutter-expert"
@@ -424,11 +428,12 @@
         "wshobson/multi-platform-apps-mobile-developer": "агент-персона из перечня технологий (Xamarin, MAUI, Ionic…) без процесса и проверок; копия также в frontend-mobile-development",
         "jeffallan/react-native-expert": "беднее правил Vercel, база RN 0.73/Expo 50 устаревает; Error Recovery советует `npx expo install` — нормально, но слабее эталона",
         "google/google-mobile-ads-get-started": "про рекламный SDK Google, не общая мобильная разработка",
-        "affaan-m/liquid-glass-design": "узко про стиль iOS 26",
-        "alirezarezvani/cs-mobile-release": "агентом не взят: без своего скилла mobile-release и его трёх скриптов не работает; взять вместе с ним — решение владельца"
+        "affaan-m/liquid-glass-design": "узко про стиль iOS 26"
       },
       "shelf": {
-        "vercel-labs/vercel-react-native-skills": "shelf/skills/vercel-react-native-skills/SKILL.md"
+        "vercel-labs/vercel-react-native-skills": "shelf/skills/vercel-react-native-skills/SKILL.md",
+        "alirezarezvani/mobile-release": "shelf/skills/mobile-release/SKILL.md",
+        "alirezarezvani/cs-mobile-release": "shelf/agents/cs-mobile-release/agent.md"
       }
     },
     "LLM-агенты": {
