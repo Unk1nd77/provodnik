@@ -209,6 +209,13 @@ def rows_of(path, broken=None):
         broken.append(bad)
 
 
+def is_prompt(row, content):
+    """Строка — запрос человека: type == user, не служебная, без результатов инструментов в содержимом."""
+    return (row.get("type") == "user" and not row.get("isMeta")
+            and (isinstance(content, str) or (isinstance(content, list) and not any(
+                isinstance(b, dict) and b.get("type") == "tool_result" for b in content))))
+
+
 def parse(path):
     """Запись разговора -> список ходов. Ход: запрос человека, ответы модели, вызовы инструментов.
     Два прохода по строке: все строки разом в памяти не держатся (В1: записи по 400 МБ на 8 ГБ ОЗУ
@@ -228,9 +235,7 @@ def parse(path):
         if not ts:
             continue
         content = message.get("content")
-        prompt = (row.get("type") == "user" and not row.get("isMeta")
-                  and (isinstance(content, str) or (isinstance(content, list) and not any(
-                      isinstance(b, dict) and b.get("type") == "tool_result" for b in content))))
+        prompt = is_prompt(row, content)
         if cur is None and not prompt and row.get("type") != "assistant":
             continue  # служебные строки до первого запроса (queue-operation и др.) ходом не являются
         if prompt or cur is None:
