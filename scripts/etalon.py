@@ -239,6 +239,9 @@ def show(row):
 
 def main():
     args = sys.argv[1:]
+    if {"--help", "-h"} & set(args):  # справка по просьбе — не ошибка
+        print(__doc__)
+        return 0
     mode = args[0] if args else ""
     rows = load()
     if mode == "list":

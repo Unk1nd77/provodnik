@@ -201,11 +201,20 @@ def usable(row):
 
 
 def option(args, name, default):
-    return int(args[args.index(name) + 1]) if name in args else default
+    if name not in args:
+        return default
+    try:
+        return int(args[args.index(name) + 1])
+    except (ValueError, IndexError):
+        print(f"{name} ждёт число", file=sys.stderr)
+        sys.exit(2)
 
 
 def main():
     args = sys.argv[1:]
+    if {"--help", "-h"} & set(args):  # справка по просьбе — не ошибка
+        print(__doc__)
+        return 0
     mode = args[0] if args else ""
     days = option(args, "--days", 30)
     named = [a for a in args[1:] if ":" in a]

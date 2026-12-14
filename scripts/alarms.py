@@ -174,15 +174,25 @@ def scan(project, base, limit=LIMIT):
 
 def main(argv=None):
     args = list(sys.argv[1:] if argv is None else argv)
+    if {"--help", "-h"} & set(args):  # справка по просьбе — не ошибка
+        print(__doc__)
+        return 0
     as_json = "--json" in args
     args = [a for a in args if a != "--json"]
     limit, base = LIMIT, None
     if "--limit" in args:
         i = args.index("--limit")
-        limit = int(args[i + 1])
+        try:
+            limit = int(args[i + 1])
+        except (IndexError, ValueError):
+            print(__doc__.strip().splitlines()[2].strip())
+            return 2
         del args[i:i + 2]
     if "--base" in args:
         i = args.index("--base")
+        if i + 1 >= len(args):
+            print(__doc__.strip().splitlines()[2].strip())
+            return 2
         base = args[i + 1]
         del args[i:i + 2]
     if len(args) != 1 or not base:

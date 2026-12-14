@@ -157,6 +157,9 @@ def find(name):
 
 def main():
     args = sys.argv[1:]
+    if {"--help", "-h"} & set(args):  # справка по просьбе — не ошибка
+        print(__doc__)
+        return 0
     command = args[0] if args else ""
 
     if command == "check":
@@ -183,6 +186,13 @@ def main():
         def opt(flag):
             return args[args.index(flag) + 1] if flag in args else None
         stage, kind, layer = opt("--stage"), opt("--kind"), opt("--layer")
+        allowed = (("--stage", stage, STAGES), ("--kind", kind, ("agent", "skill")),
+                   ("--layer", layer, ("core", "shelf")))
+        bad = [(flag, val, ok) for flag, val, ok in allowed if val is not None and val not in ok]
+        if bad:
+            for flag, val, ok in bad:
+                print(f"неизвестное значение «{val}» для {flag}; допустимо: {', '.join(ok)}")
+            return 1
         for card in sorted((enrich(c) for c in cards()),
                            key=lambda c: (c["layer"] != "core", c["kind"], c["name"])):
             if stage and stage not in card["stages"]:

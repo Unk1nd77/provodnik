@@ -175,10 +175,16 @@ def uncovered(project, cards=None):
 
 
 def main():
+    if {"--help", "-h"} & set(sys.argv[1:]):  # справка по просьбе — не ошибка
+        print(__doc__)
+        return 0
     if len(sys.argv) < 3 or sys.argv[1] not in ("list", "check", "baseline"):
         print(__doc__)
         return 1
     project = os.path.realpath(os.path.expanduser(sys.argv[2]))
+    if not os.path.isdir(project):
+        print(f"Папки нет: {project}")
+        return 1
     if sys.argv[1] == "baseline":
         target = os.path.join(project, "route", "baseline.json")
         if os.path.exists(target):

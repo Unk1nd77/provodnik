@@ -638,6 +638,9 @@ def run_label(path, given):
 
 
 def main():
+    if {"--help", "-h"} & set(sys.argv[1:]):  # справка по просьбе — не ошибка
+        print(__doc__)
+        return 0
     try:
         args, opt = options(sys.argv[1:])
         if len(args) < 2:
