@@ -344,7 +344,8 @@ class NightTest(unittest.TestCase):
 
         def sh(args, cwd, timeout=3600, env=None):
             seen.update(args=args, env=env)
-            return subprocess.CompletedProcess(args, 0, json.dumps({"result": "ок\nИТОГ: чисто", "total_cost_usd": 0.7}), "")
+            return subprocess.CompletedProcess(args, 0, json.dumps({"type": "result", "result": "ок\nИТОГ: чисто",
+                                                                    "total_cost_usd": 0.7}), "")
         with mock.patch.object(night, "sh", sh):
             answer = self.real_audit("/w", "abc")
         self.assertEqual(answer, ("чисто", "ок\nИТОГ: чисто", 0.7))
@@ -355,6 +356,36 @@ class NightTest(unittest.TestCase):
         self.assertEqual(seen["env"][night.runner.ROLE_VAR], "теневой аудитор")
         with mock.patch.object(night, "sh", lambda *a, **k: subprocess.CompletedProcess([], 1, "не json", "")):
             self.assertEqual(self.real_audit("/w", "abc")[0], "не ответил")
+
+    def test_audit_review_survives_an_extra_hook_turn(self):
+        """В1: хук вернул аудитора ещё на ход, последним сообщением был ответ хуку — разбор пропал (9 из 15).
+        Теперь в audit_text все сообщения аудитора, вердикт — последний «ИТОГ», и autonomy видит разбор."""
+        rows = [{"type": "assistant", "message": {"content": [
+                    {"type": "text", "text": "Проверил scripts/help.py и tests/test_help.py: границы верны.\nИТОГ: чисто"}]}},
+                {"type": "user", "message": {"content": "хук: последний шаг — аудит+приёмка (закон 5)"}},
+                {"type": "assistant", "message": {"content": [{"type": "text", "text": "Понял, учту."}]}},
+                {"type": "result", "result": "Понял, учту.", "total_cost_usd": 0.8}]
+        stream = "\n".join(json.dumps(r, ensure_ascii=False) for r in rows)
+        with mock.patch.object(night, "sh", lambda *a, **k: subprocess.CompletedProcess([], 0, stream, "")):
+            verdict, text, cost = self.real_audit("/w", "abc")
+        self.assertEqual((verdict, cost), ("чисто", 0.8))
+        self.assertIn("scripts/help.py", text)
+        sys.path.insert(0, os.path.join(ROOT, "scripts"))
+        import autonomy  # noqa: E402
+        row = {"id": "n", "date": "2026-12-14T05:00:00", "verdict": "принять", "audit": verdict, "audit_text": text}
+        self.assertEqual(autonomy.state([row])["streak"], 1)
+
+    def test_planted_night_is_marked_and_not_counted_for_c1(self):
+        self.windows, self.verdicts = [20], [True]
+        with mock.patch.object(night, "plant", lambda wt: None):  # сигнал «не сработал», приёмка приняла
+            row = self.ledger_row(night.night(today="2026-12-14", planted=True))
+        self.assertIs(row["planted"], True)
+        sys.path.insert(0, os.path.join(ROOT, "scripts"))
+        import autonomy  # noqa: E402
+        st = autonomy.state([row])
+        self.assertEqual((st["streak"], st["findings"]), (0, 0))
+        self.windows, self.verdicts = [21], [True]
+        self.assertNotIn("planted", self.ledger_row(night.night(today="2026-12-15")))
 
     def test_step_shows_where_the_night_stopped(self):
         self.windows = [10]

@@ -209,17 +209,12 @@ def builder(prompt, wt):
 
 def audit(wt, base):
     """Теневой аудит принятой работы (Ц1): opus, без вердикта приёмщика, с потолком AUDIT_USD.
-    (вердикт, текст, расход $)."""
-    out = sh(["claude", "-p", runner.audit_prompt(wt, base), "--model", "opus", "--output-format", "json",
-              "--max-budget-usd", AUDIT_USD, "--allowedTools", runner.AUDIT_TOOLS], wt,
+    (вердикт, текст, расход $). stream-json — чтобы разбор не пропал за лишним ходом хука (runner.audit_answer)."""
+    out = sh(["claude", "-p", runner.audit_prompt(wt, base), "--model", "opus", "--output-format", "stream-json",
+              "--verbose", "--max-budget-usd", AUDIT_USD, "--allowedTools", runner.AUDIT_TOOLS], wt,
              env=runner.role_env("теневой аудитор"))
-    try:
-        data = json.loads(out.stdout)
-    except ValueError:
-        return "не ответил", (out.stderr or out.stdout)[-500:], 0.0
-    data = data if isinstance(data, dict) else {}
-    text = str(data.get("result") or "")
-    return runner.audit_verdict(text), text, float(data.get("total_cost_usd") or 0)
+    verdict, text, cost = runner.audit_answer(out.stdout)
+    return verdict, text or (out.stderr or out.stdout)[-500:], cost
 
 
 def scenarios(wt):
@@ -338,7 +333,9 @@ def night(cap=CAP, stop_at=STOP_AT, today=None, task=None, label=None, planted=F
     run_id = f"{today or datetime.date.today().isoformat()}-{item['n']}"
     base = sh(["git", "rev-parse", "HEAD"], ROOT).stdout.strip()
     log = {"id": run_id, "task": item["text"], "base": base, "rounds": [], "alarms": [], "window": {},
-           "forecast": forecast(ROOT), "usd": 0.0}  # вилка — до первого вызова модели (Ц2)
+           "forecast": forecast(ROOT), "usd": 0.0}
+    if planted:  # подложка — проверка судьи, а не работа класса: autonomy.py не берёт её в счёт Ц1
+        log["planted"] = True  # вилка — до первого вызова модели (Ц2)
     log["date"] = datetime.datetime.now().isoformat(timespec="seconds")  # начало работы: вилка названа не позже
     wt, log["branch"] = prepare(item, run_id, base)
     log["run_url"] = os.environ.get("NIGHT_RUN_URL", "")  # ссылка на облачный прогон, если запускающий её дал

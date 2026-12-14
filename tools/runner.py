@@ -110,13 +110,38 @@ def audit_prompt(wt, base):
             "(вместе с незакоммиченными). Вердикта приёмки ты не знаешь. Найди брак: неверная логика или граница, "
             "сломанное старое поведение, тест, который ничего не проверяет, проглоченная ошибка. Можно запускать "
             f"скрипты и тесты (`{TESTS}`). Файлы не правь. Перечисли находки с файлом и строкой. "
-            "Последней строкой напиши ровно «ИТОГ: брак» или «ИТОГ: чисто».")
+            "Последней строкой напиши ровно «ИТОГ: брак» или «ИТОГ: чисто». Если после этого тебя вернут ещё на ход, "
+            "повтори перечень находок и строку «ИТОГ».")
 
 
 def audit_verdict(text):
     """«брак», «чисто» или «не ответил» — по последней строке «ИТОГ: …»."""
     found = re.search(r"ИТОГ:\s*(брак|чисто)\s*$", (text or "").strip())
     return found.group(1) if found else "не ответил"
+
+
+def audit_answer(stream):
+    """Ответ аудитора из вывода `claude -p --output-format stream-json`: (вердикт, текст, расход $).
+
+    Текст — все сообщения аудитора подряд, а не только последнее: в В1 хук конца хода возвращал аудитора ещё на
+    ход, последним сообщением был ответ хуку, и разбор пропадал (9 из 15 аудитов, docs/runs/v1-shortfall.md).
+    Вердикт — последний «ИТОГ» среди сообщений. Вывод одним JSON (--output-format json) тоже читается."""
+    texts, cost, result = [], 0.0, None
+    for line in (stream or "").splitlines():
+        try:
+            row = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(row, dict):
+            continue
+        if row.get("type") == "assistant":
+            content = (row.get("message") or {}).get("content") or []
+            texts += [c.get("text") or "" for c in content if isinstance(c, dict) and c.get("type") == "text"]
+        elif row.get("type") == "result" or "total_cost_usd" in row:
+            cost, result = float(row.get("total_cost_usd") or 0), str(row.get("result") or "")
+    texts = [t for t in texts if t.strip()] or ([result] if result else [])
+    verdicts = [v for v in map(audit_verdict, texts) if v != "не ответил"]
+    return (verdicts[-1] if verdicts else "не ответил"), "\n\n".join(texts), cost
 
 
 def alarms(home, wt, base, run=sh):
