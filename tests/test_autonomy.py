@@ -240,5 +240,62 @@ class ReviewTest(unittest.TestCase):
         self.assertGreater(st["thin"], 0)
 
 
+class MutantTest(unittest.TestCase):
+    """Выжившие мутанты 14.12 (docs/runs/mutants-2026-12-14.md): поведение, которое тесты не отличали."""
+
+    def test_finding_resets_both_counts_and_keeps_its_fields(self):
+        records = [clean(i) for i in range(5)] + [clean(5, audit="брак")]
+        st = autonomy.state(records)
+        self.assertEqual((st["streak"], st["recorded"], st["every"], st["findings"]), (0, 0, autonomy.EVERY, 1))
+        self.assertEqual(st["last_finding"], {"n": 5, "ref": "задача 5", "date": clean(5)["date"]})
+
+    def test_same_date_is_ordered_by_task_number(self):
+        day = "2026-12-01T10:00"
+        records = [dict(clean(2, audit="брак"), date=day), dict(clean(1), date=day), dict(clean(3), date=day)]
+        st = autonomy.state(records)  # по порядку в файле серия была бы 2
+        self.assertEqual((st["streak"], st["last_finding"]["n"]), (1, 2))
+
+    def test_night_without_id_is_named(self):
+        self.assertEqual(autonomy.ref({}), "ночь —")
+        self.assertEqual(autonomy.ref({"n": 0}), "задача 0")
+
+    def test_sampling_and_unaudited_lines_are_said(self):
+        st = autonomy.state([clean(i) for i in range(59)] + [clean(60, audit=None)])
+        out = autonomy.say(st)
+        self.assertIn("Контроль: выборочный — человек читает 1 задачу из 10; следующую не читать.", out)
+        self.assertIn("Принято без теневого аудита: 1 — в счёт не идут.", out)
+        st = autonomy.state([clean(i) for i in range(68)])
+        self.assertIn("следующую читать.", autonomy.say(st))
+
+    def test_streak_line_says_done(self):
+        rows = autonomy.streaks([clean(i) for i in range(59)])
+        self.assertIn("— Ц1 выполнен.", autonomy.say_streaks(rows))
+
+    def test_report_skips_planted_only_class(self):
+        records = [clean(1), clean(2, cls="подложка", planted=True)]
+        self.assertNotIn("подложка", autonomy.report(records))
+
+    def test_json_keeps_cyrillic(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "r.jsonl")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(json.dumps(clean(1), ensure_ascii=False) + "\n")
+            for cmd in ("state", "streak"):
+                out = io.StringIO()
+                with redirect_stdout(out):
+                    autonomy.main([cmd, "--json", path])
+                self.assertIn("правка скрипта", out.getvalue())
+
+    def test_default_sources_are_v1_and_nights(self):
+        self.assertTrue(autonomy.NIGHT.endswith(os.path.join("docs", "runs", "night.jsonl")))
+        self.assertEqual(autonomy.sources(), [p for p in (autonomy.RESULTS, autonomy.NIGHT) if os.path.exists(p)])
+
+    def test_runs_as_a_script(self):
+        import subprocess
+        out = subprocess.run([sys.executable, autonomy.__file__, "report"], capture_output=True, text=True, timeout=60)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertIn("по аудитам с разбором", out.stdout)
+
+
 if __name__ == "__main__":
     unittest.main()
