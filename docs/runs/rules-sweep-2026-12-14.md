@@ -408,3 +408,19 @@
 ---
 
 Ничего не удалено и не изменено: это только разметка. Источник счёта срабатываний для правил «кодом» — `python3 scripts/hooks/fences.py unused` (и `stats`). Журнал оград ведётся с 14.12.2026, поэтому счёта пока нет. Он покрывает только gate.py и guard.py, а проверки rules.py, stop_check.py, check.py и decisions.py в журнал пока не пишутся.
+
+## Готовая правка: четыре кандидата «как думать»
+
+`docs/runs/rules-sweep-2026-12-14.patch` — `git diff` от b92ba64, собран во временной копии (`git worktree add --detach`),
+к рабочему дереву не применён. Удаляет 464 строки в четырёх агентах:
+- блок Prompt Defense Baseline у architect, planner, security-reviewer и code-reviewer (кандидат А1);
+- в architect.md — учебник, пример ADR про Redis и стек Next.js/Supabase (А2 и А3). Остаются роль и «книга и эталон первыми»;
+- в planner.md — пример плана Stripe (А4);
+- в code-reviewer.md — чек-листы безопасности, качества, React, Node, производительности и LOW (А7). Пункт 4 процесса
+  «пройди чек-лист ниже» заменён на «распредели находки по CRITICAL–LOW в формате ниже».
+
+Применить: `git apply docs/runs/rules-sweep-2026-12-14.patch`.
+
+**Что проверить после применения:** `python3 -m unittest discover -s tests` (в копии прошло 867 из 867) и
+`python3 scripts/factory.py check` (цел). Затем одна задача с наймом architect и code-reviewer:
+архитектор называет запись книги для каждой части, ревьюер выдаёт находки в формате «Review Output Format».
