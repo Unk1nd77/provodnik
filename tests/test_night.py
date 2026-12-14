@@ -318,6 +318,20 @@ class NightTest(unittest.TestCase):
         self.assertIn("20 прошлым", fork["source"])
         self.assertEqual(fork["named"], "2026-12-14T03:00:00")
 
+    def test_fork_learns_from_night_branches_and_skips_planted(self):
+        """Вилка 14.12 считалась только по В1: строки ночей лежат на ветках, а не в main. Подложенные задачи
+        В1 — не цена работы."""
+        rows = [{"n": i, "date": f"2026-12-13T{i:02d}:00", "usd": 0.4 + i / 100} for i in range(19)]
+        rows.append({"n": 99, "date": "2026-12-13T20:00", "usd": 0.1, "planted": True})
+        with open(os.path.join(self.repo, night.V1_RESULTS), "w") as handle:
+            handle.write("\n".join(json.dumps(r) for r in rows) + "\n")
+        self.assertIn("19 прошлым", night.forecast(self.repo)["source"])
+        self.windows, self.verdicts = [20], [True]
+        night.night(today="2026-12-14")  # ночь на ветке, $0.75
+        fork = night.forecast(self.repo)
+        self.assertIn("20 прошлым", fork["source"])
+        self.assertEqual(fork["high"], 0.55)  # 0.75 — в хвосте, вне 16 самых тесных
+
     def test_report_names_the_fork_and_the_spend(self):
         self.windows, self.verdicts = [20], [True]
         log = night.night(today="2026-12-14")

@@ -477,16 +477,16 @@ money = runner.money
 
 def forecast(root, now=None):
     """Вилка расхода задачи, названная до работы (цель Ц2, scripts/price.py): по прошлым задачам того же
-    класса — ночам и задачам В1 — самая узкая полоса, в которую уложились 16 из последних 20. Фактов меньше —
+    класса — ночам (с веток night/*, без проб и повторов) и задачам В1 (без подложенных: их порча обрывала работу
+    на первом круге и занижала низ) — самая узкая полоса, в которую уложились 16 из последних 20. Фактов меньше —
     вилка по умолчанию, источник это говорит."""
     sys.path.insert(0, os.path.join(HOME, "scripts"))
     import price  # noqa: E402
-    rows = []
-    for rel in (LEDGER, V1_RESULTS):
-        try:
-            rows += price.load(os.path.join(root, rel))
-        except (OSError, ValueError):
-            pass
+    try:
+        rows = [r for r in price.load(os.path.join(root, V1_RESULTS)) if not r.get("planted")]
+    except (OSError, ValueError):
+        rows = []
+    rows += ledger_rows(root)  # ночи живут на ветках night/*: без них вилка не училась на ночах (14.12)
     found = price.spread(price.load_rows(rows))
     named = now or datetime.datetime.now().isoformat(timespec="seconds")
     if found:
