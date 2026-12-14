@@ -114,6 +114,9 @@ def scan(project, base, limit=LIMIT):
 
 def main(argv=None):
     args = list(sys.argv[1:] if argv is None else argv)
+    if {"--help", "-h"} & set(args):  # справка по просьбе — не ошибка
+        print(__doc__)
+        return 0
     as_json = "--json" in args
     args = [a for a in args if a != "--json"]
     limit, base = LIMIT, None

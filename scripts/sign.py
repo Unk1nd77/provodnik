@@ -194,6 +194,9 @@ def run(project, role, opt):
 
 def main():
     argv, args, opt, i = sys.argv[1:], [], {}, 0
+    if {"--help", "-h"} & set(argv):  # справка по просьбе — не ошибка
+        print(__doc__)
+        return 0
     while i < len(argv):
         if argv[i].startswith("--") and i + 1 < len(argv):
             opt[argv[i][2:]] = argv[i + 1]
