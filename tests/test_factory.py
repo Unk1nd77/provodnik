@@ -87,6 +87,23 @@ class NightSectionTest(unittest.TestCase):
         self.assertTrue(any("не main" in p for p in problems))
         self.assertTrue(any("нет поля pushes" in p for p in problems))
 
+    def test_acceptance_rule_is_held_by_code_and_proposal_is_marked(self):
+        acceptance = self.data["night"]["acceptance"]
+        self.assertEqual(acceptance["enforced_by"], "scripts/holdout.py")
+        self.assertTrue(acceptance["proposed"]["status"].startswith("предложено ночью 14.12"))
+
+        def unmark(d):
+            d["night"]["acceptance"]["proposed"]["status"] = "включено"
+            d["night"]["acceptance"]["enforced_by"] = "scripts/нет.py"
+        problems = self.broken(unmark)
+        self.assertIn("night.acceptance: enforced_by scripts/нет.py — файла нет", problems)
+        self.assertIn("night.acceptance.proposed: status «предложено …» — иначе не видно, что правило не включено",
+                      problems)
+        self.assertEqual(factory.check_acceptance(None, factory.ROOT), [])
+        self.assertEqual(factory.check_acceptance([], factory.ROOT), ["night.acceptance: не объект"])
+        self.assertEqual(factory.check_acceptance({"proposed": None}, factory.ROOT),
+                         ["night.acceptance: нет поля enforced_by", "night.acceptance: нет поля rule"])
+
     def test_queue_writer_is_known(self):
         def stranger(d):
             d["night"]["queue_by"] = "робот"

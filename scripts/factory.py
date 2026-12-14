@@ -109,6 +109,26 @@ def check_night(night, base, known_people):
     for goal in night.get("goals") or []:
         if goal not in GOALS:
             found.append(f"night: цель {goal} — не из {', '.join(GOALS)}")
+    found += check_acceptance(night.get("acceptance"), base)
+    return found
+
+
+def check_acceptance(acceptance, base):
+    """night.acceptance: действующее правило — с кодом, который его держит; предложенное — помечено и не включено."""
+    if acceptance is None:
+        return []
+    if not isinstance(acceptance, dict):
+        return ["night.acceptance: не объект"]
+    found = []
+    for key in ("enforced_by", "rule"):
+        if not acceptance.get(key):
+            found.append(f"night.acceptance: нет поля {key}")
+    by = acceptance.get("enforced_by")
+    if by and not os.path.exists(os.path.join(base, by)):
+        found.append(f"night.acceptance: enforced_by {by} — файла нет")
+    proposed = acceptance.get("proposed")
+    if proposed is not None and not str((proposed or {}).get("status", "")).startswith("предложено"):
+        found.append("night.acceptance.proposed: status «предложено …» — иначе не видно, что правило не включено")
     return found
 
 

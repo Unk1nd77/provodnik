@@ -211,6 +211,43 @@ class AcceptTests(Stand):
                     with open(max(self.acceptance(), key=os.path.getmtime)) as handle:
                         self.assertIn("не засчитан", handle.read())
 
+    def test_weak_test_is_not_accepted_when_the_task_asks_for_a_test(self):
+        """Ночь 14-10: тест зелёный при сломанном коде, «тест ловит поломку» ушёл в «не проверено» — принято.
+        Теперь задача с «тест» в словах принимается только со строкой «Тест ловит поломку: да»."""
+        self.scenarios(SECRET)
+        os.makedirs(os.path.join(self.p, "route"), exist_ok=True)
+        words = os.path.join(self.p, "route", "words.md")
+        cases = {"": (1, "строки «Тест ловит поломку: да» нет"),
+                 "Тест ловит поломку: нет\n": (1, "не падает на сломанном коде"),
+                 "Тест ловит поломку: да\n": (0, ""), "Тест ловит поломку: Да\n": (0, "")}
+        with open(words, "w") as handle:
+            handle.write("Слова владельца: тест для measure_cost_memory.py на золотой записи\n")
+        for line, (code, why) in cases.items():
+            with self.subTest(line=line):
+                self.reply(acceptor_reply("Вердикт: принять\nПройдено: 1 из 1\n" + line))
+                out = self.holdout("accept", self.p)
+                self.assertEqual(out.returncode, code, out.stdout)
+                if code:
+                    self.assertIn("Приёмка: вернуть", out.stdout)
+                    with open(max(self.acceptance(), key=os.path.getmtime)) as handle:
+                        self.assertIn(why, handle.read())
+        with open(words, "w") as handle:
+            handle.write("Слова владельца: справка по -h\n")
+        self.reply(acceptor_reply("Вердикт: принять\nПройдено: 1 из 1\n"))
+        self.assertEqual(self.holdout("accept", self.p).returncode, 0)  # без теста в задаче — как раньше
+
+    def test_mismatch_breakage_rule(self):
+        sys.path.insert(0, os.path.join(ROOT, "scripts"))
+        import importlib
+        holdout = importlib.import_module("hold" + "out")
+        self.assertEqual(holdout.mismatch("Пройдено: 2 из 2\n", 2, ""), "")
+        self.assertEqual(holdout.mismatch("Пройдено: 2 из 2\n", 2, "добавь Тест"),
+                         "задача просит тест, а строки «Тест ловит поломку: да» нет — поломка не проверена подменой")
+        self.assertEqual(holdout.mismatch("Пройдено: 2 из 2\nТест ловит поломку: да", 2, "тест"), "")
+        self.assertEqual(holdout.mismatch("Пройдено: 1 из 2\nТест ловит поломку: да", 2, "тест"),
+                         "пройдено 1 из 2, не проверено 0 — остальные провалены")  # счёт — первым
+        self.assertEqual(holdout.words_of(os.path.join(self.p, "нет")), "")
+
     def test_acceptance_report_is_signed(self):
         self.scenarios(SECRET)
         self.reply(acceptor_reply("Вердикт: вернуть\nПройдено: 0 из 1\n"))

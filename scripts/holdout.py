@@ -97,9 +97,26 @@ def write(project, opt):
     return 0
 
 
-def mismatch(public, total):
+TEST_TASK = re.compile(r"тест", re.I)
+BREAKS = re.compile(r"Тест ловит поломку:\s*(да|нет)\b", re.I)
+
+
+def words_of(project):
+    """Слова задачи человека (route/words.md — их пишут прогонщики ночи и В1; holdout.py write --words)."""
+    try:
+        with open(os.path.join(project, "route", "words.md"), encoding="utf-8") as handle:
+            return handle.read()
+    except OSError:
+        return ""
+
+
+def mismatch(public, total, words=""):
     """Почему «принять» не сходится со счётом; пусто — сходится. Принять можно, только если каждый сценарий
-    пройден или назван «не проверено», и не проверено не больше половины."""
+    пройден или назван «не проверено», и не проверено не больше половины.
+
+    Задача просит тест (в словах человека есть «тест») — принять можно, только если приёмщик сам сломал
+    поведение во временной копии и увидел, что новый тест падает: строка «Тест ловит поломку: да». Ночь 14-10:
+    тест был зелёным при сломанном счёте, а сценарий «тест ловит поломку» ушёл в «не проверено»."""
     passed = re.search(r"Пройдено:\s*(\d+)\s*из\s*(\d+)", public)
     if not passed:
         return "нет строки «Пройдено: N из M»"
@@ -112,6 +129,12 @@ def mismatch(public, total):
         return f"пройдено {done} из {of}, не проверено {skipped} — остальные провалены"
     if skipped * 2 > of:
         return f"не проверено {skipped} из {of} — больше половины"
+    if TEST_TASK.search(words or ""):
+        breaks = BREAKS.search(public)
+        if not breaks:
+            return "задача просит тест, а строки «Тест ловит поломку: да» нет — поломка не проверена подменой"
+        if breaks.group(1).lower() == "нет":
+            return "новый тест не падает на сломанном коде — он ничего не доказывает"
     return ""
 
 
@@ -129,7 +152,7 @@ def accept(project, opt):
         raise ValueError("приёмщик не отделил часть для строителя — отчёт не сохранён, повтори приёмку")
     passed = re.search(r"Пройдено:\s*(\d+)\s*из\s*(\d+)", public)
     verdict = "принять" if re.search(r"Вердикт:\s*принять", public, re.I) else "вернуть"
-    why = mismatch(public, total) if verdict == "принять" else ""
+    why = mismatch(public, total, words_of(project)) if verdict == "принять" else ""
     if why:  # слово «принять» не сходится со счётом — решает счёт (В1: 5 из 16 принятых были при N < M)
         verdict = "вернуть"
         public = public.rstrip() + f"\n\nВердикт «принять» не засчитан: {why}.\n"
