@@ -870,6 +870,13 @@ class NightTest(unittest.TestCase):
             night.main(["run"])
         self.assertEqual([kw.get("audit_gate", False) for kw in seen], [True, False])
 
+    def test_any_test_label_is_a_probe_like_price(self):
+        """Проба --audit-gate (--label gate-test) не идёт ни в вилку, ни в слияние — как в price.is_probe."""
+        sys.path.insert(0, os.path.join(ROOT, "scripts"))
+        import price
+        for run_id in ("2026-12-15-gate-test", "2026-12-13-cap-test", "2026-12-14-7"):
+            self.assertEqual(run_id.endswith(night.PROBES), price.is_probe({"id": run_id}), run_id)
+
     def test_same_branch_local_and_origin_is_one_run(self):
         self.windows, self.verdicts = [20], [True]
         log = night.night(today="2026-12-14")

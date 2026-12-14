@@ -239,7 +239,7 @@ def mark_repeats(rows):
     return rows
 
 
-PROBES = ("cap-test", "plant-test")  # пробные ночи 13.12: проверяли потолок и сигнал, а не цену
+PROBES = ("-test",)  # пробы судьи (cap-test, plant-test, gate-test, любая --label …-test) — как price.is_probe
 
 
 def ledger_rows(root):
