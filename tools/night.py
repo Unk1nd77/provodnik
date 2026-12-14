@@ -227,7 +227,10 @@ def ledger_rows(root):
     не в счёт: их расход — проверка судьи, а не цена задачи."""
     rows = {}
     path = os.path.join(root, LEDGER)
-    texts = [open(path).read()] if os.path.exists(path) else []
+    texts = []
+    if os.path.exists(path):
+        with open(path) as handle:
+            texts.append(handle.read())
     refs = sh(["git", "for-each-ref", "--format=%(refname)", "refs/heads/night/", "refs/remotes/"], root).stdout
     texts += [sh(["git", "show", f"{ref}:{LEDGER}"], root).stdout for ref in refs.split() if "/night/" in ref]
     for text in texts:
@@ -389,9 +392,12 @@ def merge_check(root, main="origin/main", run_ci=True):
                 step, conflicts = merged(root, together, row["ref"])
                 if step:
                     together = step
-                else:
+                else:  # с main сливается, но не с ночами до неё — в команды не идёт (ревью 14.12)
                     conflicts_all.append((row["ref"], conflicts))
-            item["note"] = "кандидат" if not item["conflicts"] else "конфликт с main — не сливать без разбора"
+                    item["nights_conflicts"] = conflicts
+            item["note"] = ("конфликт с main — не сливать без разбора" if item["conflicts"] else
+                            "конфликт с ночными ветками до неё — не сливать без разбора"
+                            if item.get("nights_conflicts") else "кандидат")
         checked.append(item)
     candidates = [c for c in checked if c["note"] == "кандидат"]
     combined = ci(root, together) if run_ci and candidates and together else []
@@ -418,6 +424,8 @@ def merge_report(result, today=None):
                      f"{', '.join(b['conflicts']) or ('нет' if b['note'] == 'кандидат' else '—')} | {ci_text(b['ci'])} | {b['note']} |")
     good = [b for b in result["branches"] if b["note"] == "кандидат" and not b["conflicts"]
             and (not b["ci"] or all(s[1] for s in b["ci"]))]
+    if result["together_ci"] and not all(s[1] for s in result["together_ci"]):
+        good = []  # по одной сливаются, вместе CI падает — без разбора не сливать ничего
     lines += ["", "## Все вместе", ""]
     if result["together_conflicts"]:
         for ref, files in result["together_conflicts"]:
@@ -426,15 +434,17 @@ def merge_report(result, today=None):
         lines.append("Все кандидаты сливаются друг с другом по порядку без конфликтов.")
     if result["together_ci"]:
         lines.append(f"CI на слиянии всех: {ci_text(result['together_ci'])}.")
-    lines += ["", "## Команды слияния (выполняет владелец, по порядку)", "", "```bash", "git switch main",
-              "git pull --ff-only"]
+    lines += ["", "## Команды слияния (выполняет владелец, по порядку)", "",
+              "Блок идёт в подоболочке с `set -e`: первая ошибка останавливает всё, незавершённое слияние "
+              "дальше не продолжается.", "", "```bash", "(", "set -e", "git switch main", "git pull --ff-only"]
     for b in good:  # в одинарных кавычках: обратные кавычки из слов задачи не должны исполниться
         words = re.sub(r"[`'\"]", "", b["task"])[:50].strip()
         lines.append(f"git merge --no-ff {b['ref']} -m 'Ночь {b['id']}: {words}' "
-                     "|| { python3 tools/night.py merge-fix && git commit --no-edit; }")
-    lines += [TESTS, "```", ""]
+                     "|| { python3 tools/night.py merge-fix && git commit --no-edit || exit 1; }")
+        # «|| exit 1» обязателен: set -e не срабатывает на провале внутри списка && в правой части ||
+    lines += [TESTS, ")", "```", ""]
     if not good:
-        lines.insert(-3, "# годных к слиянию нет")
+        lines.insert(-4, "# годных к слиянию нет")
     return "\n".join(lines) + "\n"
 
 
@@ -528,6 +538,10 @@ def forecast(root, now=None):
     import price  # noqa: E402
     try:
         rows = [r for r in price.load(os.path.join(root, V1_RESULTS)) if not r.get("planted")]
+        latest = {}  # перегон задачи В1 — её новая цена: из прогонов одной задачи берём последний (как Ц1)
+        for row in sorted(rows, key=lambda r: str(r.get("date") or "")):
+            latest[row.get("n", id(row))] = row
+        rows = list(latest.values())
     except (OSError, ValueError):
         rows = []
     rows += ledger_rows(root)  # ночи живут на ветках night/*: без них вилка не училась на ночах (14.12)

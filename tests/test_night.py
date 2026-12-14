@@ -2,6 +2,7 @@
 
 Строитель, сценарист и приёмщик подменены: тест проверяет решения прогонщика, а не модели."""
 import contextlib
+import gc
 import io
 import json
 import os
@@ -9,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import warnings
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -332,6 +334,16 @@ class NightTest(unittest.TestCase):
         self.assertIn("20 прошлым", fork["source"])
         self.assertEqual(fork["high"], 0.55)  # 0.75 — в хвосте, вне 16 самых тесных
 
+    def test_fork_takes_the_last_run_of_a_rerun_v1_task(self):
+        """Ревью 14.12: после перегона В1 вилка взяла бы оба прогона одной задачи; берётся последний."""
+        rows = [{"n": i, "date": f"2026-12-13T{i:02d}:00", "usd": 0.4 + i / 100} for i in range(16)]
+        rows += [{"n": i, "date": f"2026-12-14T{i:02d}:00", "usd": 2.0} for i in range(4)]  # перегон 0–3
+        with open(os.path.join(self.repo, night.V1_RESULTS), "w") as handle:
+            handle.write("\n".join(json.dumps(r) for r in rows) + "\n")
+        fork = night.forecast(self.repo)
+        self.assertIn("16 прошлым", fork["source"])
+        self.assertEqual((fork["low"], fork["high"]), (0.44, 2.0))
+
     def test_report_names_the_fork_and_the_spend(self):
         self.windows, self.verdicts = [20], [True]
         log = night.night(today="2026-12-14")
@@ -586,6 +598,41 @@ class NightTest(unittest.TestCase):
                          ["кандидат", "аудит: брак — не сливать, сначала починка"])
         self.assertNotIn(bad["branch"] + " -m", night.merge_report(result))
 
+    def test_merge_check_leaves_out_branch_conflicting_with_earlier_night(self):
+        """Ревью 14.12: ветка сливалась с main, но не с ночью до неё, — и всё равно шла в команды слияния."""
+        first, second = self.two_accepted_nights()
+        for log, text in ((first, "первая\n"), (second, "вторая\n")):  # обе правят одну строку одного файла
+            wt = os.path.join(night.WORK, log["id"])
+            with open(os.path.join(wt, "shared.txt"), "w") as handle:
+                handle.write(text)
+            self.git(wt, "add", "shared.txt")
+            self.git(wt, "commit", "-qm", "правка")
+        result = night.merge_check(self.repo, main="main", run_ci=False)
+        self.assertEqual([b["note"] for b in result["branches"]],
+                         ["кандидат", "конфликт с ночными ветками до неё — не сливать без разбора"])
+        text = night.merge_report(result)
+        self.assertIn(first["branch"] + " -m", text)
+        self.assertNotIn(second["branch"] + " -m", text)
+
+    def test_merge_commands_stop_at_first_error(self):
+        """Команды — в подоболочке с set -e: упавшее слияние не тянет следующие и тесты на недослитом."""
+        first, _ = self.two_accepted_nights()
+        text = night.merge_report(night.merge_check(self.repo, main="main", run_ci=False))
+        block = text[text.index("```bash") + 8:text.rindex("```")]
+        self.assertEqual(block.splitlines()[:2], ["(", "set -e"])
+        self.assertEqual(block.strip().splitlines()[-1], ")")
+        line = [l for l in block.splitlines() if l.startswith("git merge")][0]
+        tail = line[line.index("||"):]  # хвост строки слияния, с подменой: слияние и merge-fix упали
+        script = "( set -e\nfalse " + tail.replace("python3 tools/night.py merge-fix", "false") + "\necho дальше\n)"
+        fail = subprocess.run(["bash", "-c", script], capture_output=True, text=True)
+        self.assertEqual((fail.returncode != 0, fail.stdout), (True, ""))
+
+    def test_merge_check_offers_nothing_when_all_together_fail_ci(self):
+        self.two_accepted_nights()
+        result = night.merge_check(self.repo, main="main", run_ci=False)
+        result["together_ci"] = [("Тесты скриптов", False, "FAILED")]
+        self.assertIn("# годных к слиянию нет", night.merge_report(result))
+
     def test_merge_fix_joins_ledger_and_queue_of_two_nights(self):
         """Владелец сливает вторую ночь после первой: конфликт учёта — merge-fix, обе строки и обе галочки."""
         first, second = self.two_accepted_nights()
@@ -649,6 +696,26 @@ class NightTest(unittest.TestCase):
         with contextlib.redirect_stdout(out):
             self.assertEqual(night.main(["queue", "--lint"]), 1)  # «вторая задача» без меры
         self.assertIn("НЕ ГОДНА вторая задача", out.getvalue())
+
+    def test_runners_close_every_file(self):
+        """Ревью 14.12: ledger_rows читал журнал open(path).read() без закрытия. AST: каждый open() — в with
+        (кроме текста подложки, это строка, а не вызов)."""
+        import ast
+        for name in ("night.py", "runner.py", "v1.py"):
+            path = os.path.join(ROOT, "tools", name)
+            with open(path) as handle:
+                tree = ast.parse(handle.read())
+            in_with = {id(item.context_expr) for node in ast.walk(tree) if isinstance(node, ast.With)
+                       for item in node.items}
+            bare = [n.lineno for n in ast.walk(tree) if isinstance(n, ast.Call) and getattr(n.func, "id", "") == "open"
+                    and id(n) not in in_with]
+            self.assertEqual(bare, [], name)
+        with open(os.path.join(self.repo, night.LEDGER), "w") as handle:
+            handle.write("{}\n")
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", ResourceWarning)
+            night.ledger_rows(self.repo)
+            gc.collect()
 
     def test_same_branch_local_and_origin_is_one_run(self):
         self.windows, self.verdicts = [20], [True]
