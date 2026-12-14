@@ -201,7 +201,13 @@ def usable(row):
 
 
 def option(args, name, default):
-    return int(args[args.index(name) + 1]) if name in args else default
+    if name not in args:
+        return default
+    try:
+        return int(args[args.index(name) + 1])
+    except (ValueError, IndexError):
+        print(f"{name} ждёт число", file=sys.stderr)
+        sys.exit(2)
 
 
 def main():
