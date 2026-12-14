@@ -237,6 +237,10 @@ class PageTest(unittest.TestCase):
         self.assertLess(text.index("Что от меня нужно"), text.index("Цели Ц1–Ц5"))
         self.assertIn('data-k="need-total">1<', text)
 
+    def test_inline_markdown_after_escaping(self):
+        self.assertEqual(page.inline("**Утвердить** `docs/a.md` <b>"),
+                         "<b>Утвердить</b> <code>docs/a.md</code> &lt;b&gt;")
+
     def test_budget_line_parsing(self):
         cases = {"потолок ~10 заходов. Израсходовано ≈7": (10, 7), "потолок **6 заходов**": (6, None),
                  "потолок 1,5 захода, израсходовано: 2": (1.5, 2), "": (None, None)}
@@ -248,11 +252,13 @@ class PageTest(unittest.TestCase):
     def test_cli_writes_file(self):
         out = os.path.join(os.path.realpath(self.tmp.name), "page.html")
         with redirect_stdout(io.StringIO()) as said:
-            self.assertEqual(page.main(["--project", self.alpha, "--out", out]), 0)
+            self.assertEqual(page.main(["--project", self.alpha, "--out", out, "--note", "Засеки <время>"]), 0)
             self.assertEqual(page.main(["--help"]), 0)
         self.assertIn("проектов 1, ждёт слова 2", said.getvalue())
         with open(out) as handle:
-            self.assertIn('data-k="waiting">2<', handle.read())
+            text = handle.read()
+        self.assertIn('data-k="waiting">2<', text)
+        self.assertIn('data-k="note">Засеки &lt;время&gt;<', text)
 
 
 if __name__ == "__main__":

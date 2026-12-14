@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Одна страница по всем проектам Проводника: что идёт, что ждёт слова, расход против бюджета, брак по классам.
 
-Запуск:  python3 tools/page.py [--out page.html] [--project <папка> …] [--json]
+Запуск:  python3 tools/page.py [--out page.html] [--project <папка> …] [--note <текст сверху>] [--json]
 
 Без --project — все проекты, которые знает Проводник (тот же список, что у `steps.py need`).
 Цифры берутся из тех же мест и теми же функциями, что у скриптов ядра:
@@ -177,6 +177,13 @@ def num(value):
     return str(int(value)) if float(value).is_integer() else f"{value:g}"
 
 
+def inline(text):
+    """Текст строки ROUTE.md для страницы: экранирован, **жирное** и `код` — как в markdown."""
+    text = html.escape(text)
+    text = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", text)
+    return re.sub(r"`([^`]+)`", r"<code>\1</code>", text)
+
+
 def cell(key, value, extra=""):
     return f'<td data-k="{key}"{extra}>{html.escape(str(value))}</td>'
 
@@ -201,6 +208,8 @@ def render(data):
            f'<p class="muted">Собрано {e(data["made"])} из ROUTE.md, файлов проверок и git. '
            f'Проектов: <b data-k="projects">{len(data["projects"])}</b>. '
            f'Ждёт твоего слова: <b data-k="waiting-total">{data["waiting"]}</b>.</p>']
+    if data.get("note"):
+        out.append(f'<p class="wait" data-k="note">{e(data["note"])}</p>')
 
     out.append(f'<h2>Что от меня нужно — <span data-k="need-total">{data["waiting"]}</span></h2>')
     waiting = sorted((p for p in data["projects"] if p["waiting"]), key=lambda p: -len(p["waiting"]))
@@ -209,7 +218,7 @@ def render(data):
     for p in waiting:
         out.append(f'<div class="wait" data-project="{e(p["name"])}"><b>{e(p["name"])}</b> '
                    f'<small>{e(p["path"])}</small> — <span data-k="waiting">{len(p["waiting"])}</span><ul>')
-        out += [f"<li>{e(item)}</li>" for item in p["waiting"]]
+        out += [f"<li>{inline(item)}</li>" for item in p["waiting"]]
         out.append("</ul></div>")
 
     out.append("<h2>Цели Ц1–Ц5</h2><table><tr><th>№</th><th>Признак</th><th>Сейчас</th><th>Итог</th></tr>")
@@ -283,20 +292,23 @@ def main(argv=None):
     if {"--help", "-h"} & set(argv):
         print(__doc__)
         return 0
-    projects, out, i = [], None, 0
+    projects, out, note, i = [], None, "", 0
     while i < len(argv):
-        if argv[i] in ("--project", "--out"):
+        if argv[i] in ("--project", "--out", "--note"):
             if i + 1 >= len(argv):
                 print(__doc__)
                 return 1
             if argv[i] == "--project":
                 projects.append(argv[i + 1])
+            elif argv[i] == "--note":
+                note = argv[i + 1]
             else:
                 out = argv[i + 1]
             i += 2
         else:
             i += 1
     data = collect(projects or None)
+    data["note"] = note
     if "--json" in argv:
         print(json.dumps(data, ensure_ascii=False, indent=1))
         return 0
