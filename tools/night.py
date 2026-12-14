@@ -29,6 +29,7 @@ import datetime
 import json
 import os
 import re
+import subprocess
 import sys
 import time
 
@@ -85,7 +86,10 @@ def fetch_nights(root):
     args = ["git", "fetch", "-q", "--no-tags", "origin", "+refs/heads/night/*:refs/remotes/origin/night/*"]
     if sh(["git", "rev-parse", "--is-shallow-repository"], root).stdout.strip() == "true":
         args.insert(3, "--depth=1")
-    done = sh(args, root, timeout=180)
+    try:
+        done = sh(args, root, timeout=180)
+    except subprocess.TimeoutExpired:  # сеть повисла — это «сбой» ночи, а не трасса
+        return "ветки прошлых ночей не забраны: git fetch не ответил за 180 с"
     return "" if done.returncode == 0 else "ветки прошлых ночей не забраны: " + (done.stderr or "").strip()[-200:]
 
 

@@ -225,6 +225,21 @@ class NightTest(unittest.TestCase):
         self.assertIn("ветки прошлых ночей не забраны", log["error"])
         self.assertEqual(self.calls, 0)
 
+    def test_hung_fetch_is_a_failed_night_not_a_traceback(self):
+        """Ревью 14.12: fetch не ловил TimeoutExpired."""
+        self.git(self.repo, "remote", "add", "origin", "https://example.invalid/r.git")
+        real = night.sh
+
+        def sh(args, cwd, timeout=3600, env=None):
+            if args[:2] == ["git", "fetch"]:
+                raise subprocess.TimeoutExpired(args, timeout)
+            return real(args, cwd, timeout, env)
+        with mock.patch.object(night, "sh", sh):
+            log = night.night(today="2026-12-14")
+        self.assertEqual(log["verdict"], "сбой")
+        self.assertIn("не ответил", log["error"])
+        self.assertEqual(self.calls, 0)
+
     def test_task_stopped_by_the_cap_is_taken_again(self):
         self.start, self.windows, self.verdicts = [10], [14], [True]
         self.assertEqual(night.night(cap=1, today="2026-12-14")["verdict"], "потолок")

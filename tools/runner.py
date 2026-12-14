@@ -79,6 +79,13 @@ def scenarios(root, wt, run=sh):
     return holdout(root, wt, "write", wt, "--words", "route/words.md", run=run)
 
 
+def report_order(name):
+    """Порядок отчётов приёмки: holdout.py пишет «<ГГГГ-ММ-ДД-ЧЧММ>.md», вторая в ту же минуту — «…-2.md».
+    По строке «-2.md» шло бы раньше «.md» (дефис меньше точки), и бралась бы не последняя приёмка."""
+    found = re.fullmatch(r"(\d{4}-\d{2}-\d{2}-\d{4})(?:-(\d+))?\.md", name)
+    return (found.group(1), int(found.group(2) or 1)) if found else (name[:-len(".md")], 0)
+
+
 def accept(root, wt, run=sh):
     """Приёмщик: (вывод последнего вызова, последний отчёт или None — отчёта нет, расход $)."""
     cost = 0.0
@@ -88,7 +95,7 @@ def accept(root, wt, run=sh):
         if "не отделил" not in out.stdout:
             break
     folder = os.path.join(wt, "route", "acceptance")
-    names = sorted(f for f in os.listdir(folder) if f.endswith(".md")) if os.path.isdir(folder) else []
+    names = sorted((f for f in os.listdir(folder) if f.endswith(".md")), key=report_order) if os.path.isdir(folder) else []
     report = None
     if names:
         with open(os.path.join(folder, names[-1])) as handle:

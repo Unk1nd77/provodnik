@@ -54,6 +54,17 @@ class RunnerTest(unittest.TestCase):
                 handle.write(text)
         self.assertEqual(runner.accept(ROOT, self.wt, run=lambda a, c: done())[1], "новый")
 
+    def test_accept_takes_second_report_of_the_same_minute(self):
+        """Ревью 14.12: «-2.md» по строке раньше «.md» — бралась не последняя приёмка."""
+        folder = os.path.join(self.wt, "route", "acceptance")
+        os.makedirs(folder)
+        for name, text in (("2026-12-14-0509.md", "раньше"), ("2026-12-14-0510.md", "первая"),
+                           ("2026-12-14-0510-2.md", "вторая"), ("2026-12-14-0510-3.md", "третья")):
+            with open(os.path.join(folder, name), "w") as handle:
+                handle.write(text)
+        self.assertEqual(runner.accept(ROOT, self.wt, run=lambda a, c: done())[1], "третья")
+        self.assertLess(runner.report_order("2026-12-14-0510-9.md"), runner.report_order("2026-12-14-0510-10.md"))
+
     def test_alarms_unreadable_output_is_none(self):
         self.assertEqual(runner.alarms(ROOT, self.wt, "b", run=lambda a, c: done(0, "не json")), (None, "не json"))
         self.assertEqual(runner.alarms(ROOT, self.wt, "b", run=lambda a, c: done(0, ""))[0], [])
