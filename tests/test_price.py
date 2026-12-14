@@ -75,7 +75,7 @@ class CommandTest(unittest.TestCase):
 
     def test_v1_results_have_no_named_fork(self):
         """Ц2 на 20 задачах В1: вилку никто не называл — 0 из 20 (docs/runs/c2-price.md)."""
-        rows = price.load(os.path.join(ROOT, "docs", "runs", "v1-results.jsonl"))
+        rows = price.load(os.path.join(ROOT, "tests", "data", "v1-results-2026-12-14.jsonl"))  # заморожено: В1 перегоняют
         result = price.check(rows)
         self.assertEqual((result["total"], result["inside"]), (16, 0))  # 4 подложенные задачи В1 не в счёт
         self.assertEqual({r[3] for r in result["rows"]}, {"вилку не называли"})

@@ -128,6 +128,8 @@ class MainTest(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.rows = os.path.join(self.tmp.name, "rows.jsonl")
         self.fences = os.path.join(self.tmp.name, "fences.jsonl")
+        self.out = os.path.join(self.tmp.name, "runs")
+        os.makedirs(self.out)
         with open(self.rows, "w") as handle:
             handle.write("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in
                                  [run(1, usd=1.5), run(2, usd=1.4)]))
@@ -138,7 +140,10 @@ class MainTest(unittest.TestCase):
         self.tmp.cleanup()
 
     def call(self, *argv):
+        from unittest import mock
         out = io.StringIO()
+        self.addCleanup(mock.patch.stopall)
+        mock.patch.object(observe, "OUT", self.out).start()  # настоящий docs/runs не трогаем (Починка, fbaa7ae)
         with contextlib.redirect_stdout(out):
             code = observe.main(list(argv))
         return code, out.getvalue()
@@ -151,21 +156,19 @@ class MainTest(unittest.TestCase):
         self.assertTrue(out.startswith("# Наблюдатель 2000-01-01: предложения к уставу и очереди\n"))
         self.assertIn("1. **вилка (price.py spread)** — вилка занижена: 2 из 2 выше", out)
         self.assertIn("Принимает человек", out)
-        self.assertFalse(os.path.exists(os.path.join(ROOT, "docs", "runs", "observer-2000-01-01.md")))
+        self.assertEqual(os.listdir(self.out), [])
         self.assertEqual(digest(charter), before)
 
     def test_writes_the_dated_file(self):
-        target = os.path.join(ROOT, "docs", "runs", "observer-2000-01-02.md")
-        self.addCleanup(lambda: os.path.exists(target) and os.remove(target))
+        target = os.path.join(self.out, "observer-2000-01-02.md")
         code, out = self.call("--rows", self.rows, "--fences", self.fences, "--date", "2000-01-02")
         self.assertEqual(code, 0)
-        self.assertTrue(out.rstrip().endswith("Записано: docs/runs/observer-2000-01-02.md"))
+        self.assertTrue(out.rstrip().endswith(f"Записано: {target}"))
         with open(target) as handle:
             self.assertIn("вилка занижена", handle.read())
 
     def test_tag_names_the_file(self):
-        target = os.path.join(ROOT, "docs", "runs", "observer-2000-01-03-after-6.md")
-        self.addCleanup(lambda: os.path.exists(target) and os.remove(target))
+        target = os.path.join(self.out, "observer-2000-01-03-after-6.md")
         code, out = self.call("--rows", self.rows, "--fences", self.fences, "--date", "2000-01-03", "--tag", "after-6")
         self.assertEqual(code, 0)
         self.assertTrue(os.path.exists(target))
@@ -175,6 +178,9 @@ class MainTest(unittest.TestCase):
             handle.write(json.dumps(run(1)) + "\n")
         code, out = self.call("--rows", self.rows, "--fences", self.fences, "--print")
         self.assertIn("Предложений нет", out)
+
+    def test_default_folder_is_docs_runs_of_the_shell(self):
+        self.assertEqual(observe.OUT, os.path.join(ROOT, "docs", "runs"))
 
     def test_bad_input(self):
         self.assertEqual(self.call("--rows")[0], 2)

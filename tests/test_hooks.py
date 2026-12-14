@@ -564,6 +564,25 @@ class GuardSharedIndexTests(unittest.TestCase):
         self.guard = guard
         self.tmp = tempfile.TemporaryDirectory()
         self.home = self.tmp.name
+        # настоящий индекс папки Проводника делят сессии: тесты на ROOT видят подставной (пустой или заданный)
+        self.index = set()
+        real = guard.staged
+        from unittest import mock
+        patch = mock.patch.object(guard, "staged", lambda repo: (os.path.realpath(ROOT), set(self.index))
+                                  if guard.inside(repo, ROOT) else real(repo))
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def test_both_states_of_the_shared_index(self):
+        """Починка 14.12: тесты зависели от чужих файлов в настоящем индексе — теперь оба состояния заданы явно."""
+        g = self.guard.shared_index
+        for command in ("git commit -m 'add all'", "git commit -m -a", "git commit -F -a"):
+            self.index = set()
+            self.assertIsNone(g(command, ROOT), command)
+            self.index = {"docs/чужое.md"}
+            self.assertEqual(g(command, ROOT), "git commit без путей, а в индексе чужое или не названное в этой "
+                                               "команде (docs/чужое.md)", command)
+            self.assertIsNone(g(command + " -- scripts/a.py", ROOT), command)
 
     def tearDown(self):
         self.tmp.cleanup()

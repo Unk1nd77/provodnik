@@ -23,6 +23,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 LEDGER = os.path.join("docs", "runs", "night.jsonl")
 CHARTER = "factory.json"
+OUT = os.path.join(ROOT, "docs", "runs")  # куда пишется отчёт; тесты подставляют временную папку
 OFTEN = 20  # отказов одного правила — повод проверить, не мешает ли оно обычной работе
 
 
@@ -264,11 +265,12 @@ def main(argv):
         print(text, end="")
         return 0
     tag = f"-{opts['--tag']}" if opts["--tag"] else ""
-    target = os.path.join(ROOT, "docs", "runs", f"observer-{opts['--date']}{tag}.md")
+    target = os.path.join(OUT, f"observer-{opts['--date']}{tag}.md")
     with open(target, "w", encoding="utf-8") as handle:
         handle.write(text)
     print(text, end="")
-    print(f"\nЗаписано: {os.path.relpath(target, ROOT)}")
+    shown = os.path.relpath(target, ROOT) if target.startswith(ROOT + os.sep) else target
+    print(f"\nЗаписано: {shown}")
     return 0
 
 
