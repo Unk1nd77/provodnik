@@ -12,6 +12,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 import defects  # noqa: E402
+import measure_page  # noqa: E402
 import page  # noqa: E402
 import rules  # noqa: E402
 import steps  # noqa: E402
@@ -182,6 +183,22 @@ class PageTest(unittest.TestCase):
         data = page.project_data(self.gamma)
         self.assertIn("не читается", data["defects"]["broken"])
         self.assertIn("не читается", page.render({"made": "", "projects": [data], "waiting": 0}))
+
+    def test_measure_page_recounts_from_files_and_catches_a_wrong_number(self):
+        projects = [self.alpha, self.beta, self.gamma]
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(measure_page.main(projects), 0)
+        result = measure_page.compare(projects)
+        self.assertEqual([i["diffs"] for i in result["projects"]], [[], [], []])
+        self.assertEqual(result["projects"][0]["files"]["defects"], 1)
+        real = page.budget_of
+        page.budget_of = lambda line: dict(real(line), spent=5)  # страница врёт про расход
+        try:
+            broken = measure_page.compare(projects)
+        finally:
+            page.budget_of = real
+        self.assertEqual([len(i["diffs"]) for i in broken["projects"]], [1, 1, 1])
+        self.assertIn("spent", broken["projects"][0]["diffs"][0])
 
     def test_budget_line_parsing(self):
         cases = {"потолок ~10 заходов. Израсходовано ≈7": (10, 7), "потолок **6 заходов**": (6, None),
