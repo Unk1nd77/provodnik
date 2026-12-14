@@ -1,5 +1,6 @@
 """Журнал решений оград (scripts/hooks/fences.py): отказ, вопрос, подсказка и пропуск ворот и сторожа — строкой;
 «какие правила не сработали ни разу»."""
+import datetime
 import json
 import os
 import subprocess
@@ -121,6 +122,177 @@ class CommandTest(unittest.TestCase):
         self.assertEqual(out.returncode, 0, out.stderr)
         self.assertIn(f"{len(fences.RULES) - 1} из {len(fences.RULES)}", out.stdout)
         self.assertNotIn("docker ", out.stdout)
+
+
+class JournalUnitTest(unittest.TestCase):
+    """Запись, ротация, чтение, счёт и команды журнала (замер мутантами 14.12: эта часть не была покрыта)."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.home = self.tmp.name
+        self.saved = os.environ.get("HOME")
+        os.environ["HOME"] = self.home
+        self.addCleanup(self.restore)
+
+    def restore(self):
+        if self.saved is None:
+            os.environ.pop("HOME", None)
+        else:
+            os.environ["HOME"] = self.saved
+        self.tmp.cleanup()
+
+    def rows(self, name=None):
+        with open(name or fences.path(), encoding="utf-8") as handle:
+            return [json.loads(line) for line in handle]
+
+    def test_rules_have_ids_hooks_and_descriptions(self):
+        self.assertEqual(len(fences.RULES), 51)
+        for rid, (hook, sign, what) in fences.RULES.items():
+            with self.subTest(rid):
+                self.assertTrue(rid and what and sign)
+                self.assertIn(hook, fences.SOURCES)
+
+    def test_decide_forms(self):
+        deny = json.dumps({"hookSpecificOutput": {"permissionDecision": "deny", "permissionDecisionReason": "r"}})
+        ask = json.dumps({"hookSpecificOutput": {"permissionDecision": "ask"}})
+        allow = json.dumps({"hookSpecificOutput": {"permissionDecision": "allow"}})
+        note = json.dumps({"hookSpecificOutput": {"additionalContext": "n"}})
+        self.assertEqual(fences.decide(deny), ("deny", "r"))
+        self.assertEqual(fences.decide(ask), ("ask", ""))
+        self.assertEqual(fences.decide(allow), ("pass", ""))
+        self.assertEqual(fences.decide("шум\n[1]\n" + note + "\n" + deny), ("deny", "r"))
+        self.assertEqual(fences.decide(note + "\n" + allow), ("note", "n"))
+        self.assertEqual(fences.decide(json.dumps({"decision": "block"})), ("block", ""))
+        self.assertEqual(fences.decide(json.dumps({"decision": "approve"})), ("pass", ""))
+
+    def test_where_picks_the_first_known_field(self):
+        self.assertEqual(fences.where({"tool_input": {"file_path": "a", "command": "b"}}), "a")
+        self.assertEqual(fences.where({"tool_input": {"notebook_path": "n"}}), "n")
+        self.assertEqual(fences.where({"tool_input": {"command": "c" * 200}}), "c" * 160)
+        self.assertEqual(fences.where({"tool_input": {"subagent_type": "scout"}}), "scout")
+        self.assertEqual(fences.where({"tool_input": {"path": "p", "pattern": "x"}}), "p")
+        self.assertEqual(fences.where({"tool_input": {"pattern": "x"}}), "x")
+        self.assertEqual(fences.where({"tool_input": "строка"}), "")
+        self.assertEqual(fences.where({}), "")
+
+    def test_parts_of_each_decision(self):
+        self.assertEqual(fences.parts("gate", "pass", "x"), ["—"])
+        self.assertEqual(fences.parts("gate", "deny", "a.py — код до маршрута"), ["маршрут-до-кода"])
+        self.assertEqual(fences.parts("stop", "block", "неизвестное"), ["прочее"])
+        self.assertEqual(fences.parts("stop", "block", "x\n- не назван масштаб\n- не назван масштаб\n- неведомое"),
+                         ["масштаб"])
+
+    def test_record_writes_one_line_per_rule_and_rotates(self):
+        event = {"tool_name": "Bash", "tool_input": {"command": "ls"}, "cwd": "/p"}
+        fences.record("gate", event, "", now="2026-12-14T05:00:00")
+        [row] = self.rows()
+        self.assertEqual(row, {"t": "2026-12-14T05:00:00", "hook": "gate", "decision": "pass", "rule": "—",
+                               "tool": "Bash", "where": "ls", "cwd": "/p", "root": fences.ROOT})
+        fences.record("guard", {}, json.dumps({"hookSpecificOutput": {"permissionDecision": "ask",
+                                                                       "permissionDecisionReason": "сторож упал"}}))
+        self.assertEqual([(r["rule"], r["tool"], r["cwd"]) for r in self.rows()][-1], ("сторож-упал", "", ""))
+        with open(fences.path(), "a") as handle:
+            handle.write("x" * (fences.LIMIT + 1) + "\n")
+        fences.record("gate", event, "", now="2026-12-14T06:00:00")
+        self.assertEqual([r["t"] for r in self.rows()], ["2026-12-14T06:00:00"])
+        self.assertTrue(os.path.exists(fences.path() + ".1"))
+
+    def test_record_never_raises(self):
+        os.makedirs(os.path.dirname(fences.path()))
+        os.makedirs(fences.path())  # журнал — папка: запись падает, хук — нет
+        fences.record("gate", {}, "")
+
+    def test_load_reads_both_files_and_filters_by_days(self):
+        os.makedirs(os.path.dirname(fences.path()))
+        with open(fences.path() + ".1", "w") as handle:
+            handle.write(json.dumps({"t": "2026-12-01T00:00:00", "rule": "старое"}) + "\n\n")
+        with open(fences.path(), "w") as handle:
+            handle.write(json.dumps({"t": "2026-12-14T00:00:00", "rule": "новое"}) + "\n")
+        self.assertEqual([r["rule"] for r in fences.load()], ["старое", "новое"])
+        now = datetime.datetime(2026, 12, 14, 12, 0, 0)
+        self.assertEqual([r["rule"] for r in fences.load(days=3, now=now)], ["новое"])
+        self.assertEqual([r["rule"] for r in fences.load(days=13, now=now)], ["новое"])
+        self.assertEqual([r["rule"] for r in fences.load(days=14, now=now)], ["старое", "новое"])
+        with open(fences.path(), "a") as handle:
+            handle.write("не json\n")
+        self.assertEqual([r["rule"] for r in fences.load()], ["старое"])
+
+    def test_counts_and_unused(self):
+        rows = [{"rule": "docker", "decision": "ask"}, {"rule": "docker", "decision": "ask"}, {"decision": "pass"},
+                {"rule": "масштаб", "decision": "block"}, {"rule": "чужой-код"}]
+        self.assertEqual(fences.counts(rows), {("docker", "ask"): 2, ("—", "pass"): 1, ("масштаб", "block"): 1,
+                                               ("чужой-код", "?"): 1})
+        idle = fences.unused(rows)
+        self.assertNotIn("масштаб", idle)
+        self.assertIn("чужой-код", idle)
+        self.assertEqual(idle, [r for r in fences.RULES if r not in ("docker", "масштаб")])
+
+    def run_main(self, *argv):
+        import contextlib
+        import io
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = fences.main(list(argv))
+        return code, out.getvalue()
+
+    def test_main_stats_unused_and_options(self):
+        fences.record("guard", {}, json.dumps({"hookSpecificOutput": {"permissionDecision": "ask",
+                                                                       "permissionDecisionReason": "Docker-контейнеры"}}))
+        fences.record("gate", {}, "")
+        fences.record("gate", {}, "")
+        code, out = self.run_main("stats")
+        self.assertEqual(code, 0)
+        self.assertEqual(out.splitlines()[:2], ["     2  pass  —", "     1  ask   docker"])
+        self.assertEqual(out.splitlines()[-1], f"Решений за всё время журнала: 3. Журнал: {fences.path()}")
+        code, out = self.run_main("unused", "--days", "2")
+        lines = out.splitlines()
+        self.assertEqual(lines[0], f"{'чужой-код':24} gate   правка зависимости или кода вне проекта без строки в patches.md")
+        self.assertTrue(lines[-1].startswith(f"Ни разу не сработали за 2 дн.: {len(fences.RULES) - 1} из "
+                                             f"{len(fences.RULES)} правил (решений в журнале: 3). Это кандидаты"), lines[-1])
+        self.assertEqual(lines[-2], "")
+        for argv in (("unused", "--days"), ("unused", "--days", "0"), ("stats", "--days", "x")):
+            self.assertEqual(self.run_main(*argv), (2, "--days ждёт число дней больше нуля\n"), argv)
+        for argv, code in ((("--help",), 0), (("-h",), 0), ((), 2), (("other",), 2)):
+            got, out = self.run_main(*argv)
+            self.assertEqual(got, code, argv)
+            self.assertIn("fences.py unused", out)
+
+    def test_run_passes_answer_through_and_records(self):
+        import contextlib
+        import io
+        event = {"tool_name": "Bash", "tool_input": {"command": "ls"}, "cwd": "/p"}
+        saved = sys.stdin
+        self.addCleanup(setattr, sys, "stdin", saved)
+
+        def answer():
+            self.assertEqual(json.loads(sys.stdin.read())["tool_name"], "Bash")  # тело читает то же событие
+            print(json.dumps({"hookSpecificOutput": {"permissionDecision": "deny",
+                                                     "permissionDecisionReason": "Docker-контейнеры"}}))
+            sys.exit(0)
+
+        for body, raises in ((answer, SystemExit), (lambda: print("тихо"), None), (lambda: 1 / 0, ZeroDivisionError)):
+            sys.stdin = io.StringIO(json.dumps(event))
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                if raises:
+                    with self.assertRaises(raises):
+                        fences.run("guard", body)
+                else:
+                    fences.run("guard", body)
+            self.assertEqual(bool(out.getvalue()), raises is not ZeroDivisionError)
+        self.assertEqual([(r["decision"], r["rule"]) for r in self.rows()], [("deny", "docker"), ("pass", "—")])
+        def half():
+            print("начал")
+            raise RuntimeError("упал")
+        sys.stdin = io.StringIO(json.dumps(event))
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), self.assertRaises(RuntimeError):
+            fences.run("guard", half)
+        self.assertEqual(out.getvalue(), "начал\n")  # сказанное до сбоя не теряется
+        sys.stdin = io.StringIO("не json")
+        with contextlib.redirect_stdout(io.StringIO()):
+            fences.run("gate", lambda: None)
+        self.assertEqual(self.rows()[-1]["tool"], "")
 
 
 if __name__ == "__main__":
