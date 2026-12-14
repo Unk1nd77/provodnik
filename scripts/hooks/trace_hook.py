@@ -24,6 +24,15 @@ sys.path.insert(0, os.path.join(ROOT, "scripts"))
 DEFAULT_LIMIT = 20.0
 
 
+def send(home, path, run):
+    """Отправка разговора отдельным процессом, не дожидаясь его. Журнал отправки закрывается здесь же:
+    у дочернего процесса своя копия, а открытый файл в хуке — ResourceWarning до выхода (ночь 14.12)."""
+    os.makedirs(home, exist_ok=True)
+    with open(os.path.join(home, "trace-send.log"), "w") as log:  # итог последней отправки: что дошло, что нет
+        subprocess.Popen([sys.executable, os.path.join(ROOT, "scripts", "trace.py"), "load", path, "--run", run],
+                         stdout=log, stderr=log, stdin=subprocess.DEVNULL, start_new_session=True)
+
+
 def main():
     try:
         event = json.loads(sys.stdin.read(), strict=False)  # strict=False: сырые управляющие символы в строках не роняют хук
@@ -43,10 +52,7 @@ def main():
         return
     run = os.path.basename(project)
     if trace.config():
-        os.makedirs(trace.HOME, exist_ok=True)
-        log = open(os.path.join(trace.HOME, "trace-send.log"), "w")  # итог последней отправки: что дошло, что нет
-        subprocess.Popen([sys.executable, os.path.join(ROOT, "scripts", "trace.py"), "load", path, "--run", run],
-                         stdout=log, stderr=log, stdin=subprocess.DEVNULL, start_new_session=True)
+        send(trace.HOME, path, run)
     if event.get("stop_hook_active"):
         return
     try:

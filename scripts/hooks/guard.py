@@ -74,8 +74,11 @@ def check_private(tool, blob, cwd):
             "сюда не распространяется. Подтверди, если просил именно это.")
     if tool == "Bash" and CONTAINERS.search(blob):
         ask("команда останавливает или меняет Docker-контейнеры — возможно, чужого проекта. Подтверди.")
-    top = subprocess.run(["git", "-C", cwd, "rev-parse", "--show-toplevel"], capture_output=True,
-                         text=True, check=False).stdout.strip() or cwd
+    try:  # зависший git не вешает каждый вызов инструмента (как в tracked и tracked_files)
+        top = subprocess.run(["git", "-C", cwd, "rev-parse", "--show-toplevel"], capture_output=True,
+                             text=True, check=False, timeout=5).stdout.strip() or cwd
+    except (OSError, subprocess.SubprocessError):
+        top = cwd
     for path in ENV_FILE.findall(blob):
         full = os.path.normpath(os.path.expanduser(path))
         if not full.startswith(top.rstrip("/") + "/"):
