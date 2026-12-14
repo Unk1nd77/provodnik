@@ -209,11 +209,9 @@ def rows_of(path, broken=None):
         broken.append(bad)
 
 
-def is_prompt(row, content, peer=False):
-    """Строка — запрос человека: type == user, не служебная, без результатов инструментов в содержимом.
-    peer=True (хук остановки): запись другой сессии — служебная запись с turnOrigin — тоже начинает ход."""
-    meta = row.get("isMeta") and not (peer and row.get("turnOrigin"))
-    return (row.get("type") == "user" and not meta
+def is_prompt(row, content):
+    """Строка — запрос человека: type == user, не служебная, без результатов инструментов в содержимом."""
+    return (row.get("type") == "user" and not row.get("isMeta")
             and (isinstance(content, str) or (isinstance(content, list) and not any(
                 isinstance(b, dict) and b.get("type") == "tool_result" for b in content))))
 

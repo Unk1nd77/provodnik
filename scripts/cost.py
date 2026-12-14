@@ -2,7 +2,6 @@
 """Фактический расход по проекту — для сметы Проводника.
 
 Запуск:  python3 cost.py <папка проекта> [--since 2026-11-10T20:00:00] [--json]
-         python3 cost.py --file <запись.jsonl> [--json]   (одна запись целиком, с субагентами; проект не нужен)
 
 Где ищет расход:
   1. Разговоры, открытые в папке проекта, — целиком, вместе с субагентами.
@@ -177,16 +176,6 @@ def collect(project, since=None, table=None, projects=PROJECTS):
             "priced": bool(table)}
 
 
-def collect_file(path, table=None):
-    """Расход одной записи разговора целиком, с субагентами — для сверки счёта на готовом файле."""
-    table = tracing.prices(tracing.config()) if table is None else table
-    unpriced = set()
-    item = session(path, None, table, unpriced, set())
-    item["folder"] = os.path.basename(os.path.dirname(os.path.abspath(path)))
-    return {"project": os.path.abspath(path), "since": None, "sessions": [item] if item["main"]["answers"] or
-            item["subs"]["answers"] else [], "unpriced": sorted(unpriced), "priced": bool(table)}
-
-
 def _epoch(since):
     import datetime
     try:
@@ -248,15 +237,11 @@ def main(argv=None):
         broken = since is None or since.startswith("--")
         del argv[i:i + 2]
     as_json = "--json" in argv
-    one_file = "--file" in argv
     args = [a for a in argv if not a.startswith("--")]
     if not args or broken:
         print(__doc__)
         return 1
-    if one_file and not os.path.isfile(args[0]):
-        print(f"Файла нет: {args[0]}")
-        return 1
-    report = collect_file(args[0]) if one_file else collect(args[0], since)
+    report = collect(args[0], since)
     if as_json:
         own, other, both = totals(report)
         report["total"], report["own_total"], report["other_total"] = both, own, other
