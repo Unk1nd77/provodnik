@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Журнал решений оград Проводника: каждый отказ, вопрос, подсказка и пропуск ворот (gate.py) и сторожа (guard.py).
+"""Журнал решений оград Проводника: каждый отказ, вопрос, подсказка и пропуск ворот (gate.py) и сторожа (guard.py),
+каждый возврат хода хуком конца хода (stop_check.py: законы из rules.py, краткость) — по строке на нарушение.
 
 Без него «уборку устава» не посчитать: какое правило ни разу не сработало — кандидат на удаление
 (вывод отчёта В1, сквозное правило ROADMAP).
@@ -8,6 +9,7 @@
   python3 fences.py unused [--days N]   правила, которые ни разу не отказали и не спросили
 
 Строка журнала (~/.claude/provodnik/fences.jsonl, JSON): t (время), hook, decision (deny | ask | note | pass),
+decision у хука конца хода — block или pass;
 rule (id из RULES; «прочее» — текст не узнан), tool, where (путь или начало команды), cwd, root (копия оболочки).
 Правило узнаётся по тексту отказа, а не по месту в коде: место правки не меняет счёт.
 Журнал больше 5 МБ переезжает в fences.jsonl.1. Сбой записи не мешает хуку.
@@ -49,7 +51,36 @@ RULES = {
     "подписи-sign": ("guard", r"подписи проверок пишет только sign\.py", "запись подписей рукой"),
     "приёмка-holdout": ("guard", r"приёмку записывает только holdout\.py", "steps.py … приёмка без --by человек"),
     "сторож-упал": ("guard", r"сторож упал", "сбой сторожа: спросить человека"),
+    # хук конца хода (stop_check.py): законы из rules.py и свои проверки; ответ — block с перечнем
+    "краткость": ("stop", r"итог хода — \d+ знаков при пределе", "итог длиннее предела без «ВНИМАНИЕ»"),
+    "развилка-без-разведчика": ("stop", r"без разведчика|советую", "«советую» про платформу без разведки"),
+    "масштаб": ("stop", r"не назван масштаб", "закон 1"),
+    "бюджет": ("stop", r"не записан бюджет", "закон 3"),
+    "размер-маршрута": ("stop", r"ROUTE\.md — \d+ знаков при пределе", "закон 2"),
+    "размер-документа": ("stop", r"оставить решения, убрать рассуждения", "закон 2"),
+    "хорошо-когда": ("stop", r"нет строки «Хорошо, когда»", "закон 5"),
+    "мусорные-коммиты": ("stop", r"с черновиком или мусорным названием", "закон 8"),
+    "секреты-в-репо": ("stop", r"файл с секретами", "закон 8"),
+    "колонка-проверка": ("stop", r"таблица шагов без колонки «Проверка»", "шаги без проверки"),
+    "вне-маршрута": ("stop", r"ни один шаг в ROUTE\.md не «в работе»", "закон 8"),
+    "латание": ("stop", r"это латание", "один файл правится раз за разом"),
+    "без-проверки-30-дней": ("stop", r"не дожидаясь конца вехи", "закон 5"),
+    "последний-шаг-аудит": ("stop", r"без «аудит\+приёмка» в «Проверке»", "закон 5"),
+    "gates-не-читается": ("stop", r"route/gates\.json не читается", "записи проверок потеряны"),
+    "возвраты-подряд": ("stop", r"раза подряд — не чини дальше", "эскалация человеку"),
+    "проверка-без-подписи": ("stop", r"без подписанного отчёта", "запись проверки рукой"),
+    "готово-без-проверки": ("stop", r"отмечен «готово», но", "шаг закрыт без проверки"),
+    "пробел-книги-без-строки": ("stop", r"а книга для \S+ пуста и строки", "закон 4"),
+    "до-кода-не-пройден": ("stop", r"«До кода» не пройден", "закон 4"),
+    "нет-отчёта-шага": ("stop", r"а отчёта шага нет", "build.md"),
+    "отчёт-без-до-кода": ("stop", r"в отчёте шага нет строки «До кода»", "build.md"),
+    "до-кода-без-библиотеки": ("stop", r"«До кода» без библиотеки или эталона", "build.md"),
+    "нет-сметы": ("stop", r"а сметы нет", "закон 3"),
+    "нет-gitignore": ("stop", r"а \.gitignore нет", "закон 8"),
+    "нет-сценариев": ("stop", r"а скрытых сценариев нет", "build.md"),
+    "негодные-карточки": ("stop", r"негодные карточки решений", "decisions.py check"),
 }
+SOURCES = {"gate": ("gate.py",), "guard": ("guard.py",), "stop": ("stop_check.py", "../rules.py")}
 
 
 def path():
@@ -64,13 +95,17 @@ def rule_of(hook, text):
 
 
 def decide(output):
-    """(решение, текст) из ответа хука: deny/ask — по permissionDecision, note — подсказка, pass — молчание."""
+    """(решение, текст) из ответа хука: deny/ask — по permissionDecision, block — возврат хода (Stop),
+    note — подсказка, pass — молчание."""
     decision, text = "pass", ""
     for line in output.splitlines():
         try:
-            spec = json.loads(line).get("hookSpecificOutput") or {}
+            answer = json.loads(line)
+            spec = answer.get("hookSpecificOutput") or {}
         except (ValueError, AttributeError):
             continue
+        if answer.get("decision") == "block":
+            return "block", answer.get("reason") or ""
         if spec.get("permissionDecision") in ("deny", "ask"):
             return spec["permissionDecision"], spec.get("permissionDecisionReason") or ""
         if spec.get("additionalContext"):
@@ -87,19 +122,31 @@ def where(event):
     return str(value)[:160]
 
 
+def parts(hook, decision, text):
+    """Правила одного решения: у возврата хода (block) — по строке на каждое нарушение из перечня."""
+    if decision == "pass":
+        return ["—"]
+    if decision != "block":
+        return [rule_of(hook, text)]
+    items = [p.strip() for p in re.split(r"\n- |^Краткость: ", text) if p.strip()]
+    found = [rule_of(hook, p) for p in items]
+    known = [r for r in found if r != "прочее"]
+    return list(dict.fromkeys(known)) or ["прочее"]
+
+
 def record(hook, event, output, now=None):
     try:
         decision, text = decide(output)
-        line = {"t": now or datetime.datetime.now().isoformat(timespec="seconds"), "hook": hook,
-                "decision": decision, "rule": rule_of(hook, text) if decision != "pass" else "—",
-                "tool": event.get("tool_name") or "", "where": where(event), "cwd": event.get("cwd") or "",
-                "root": ROOT}
+        when = now or datetime.datetime.now().isoformat(timespec="seconds")
+        lines = [{"t": when, "hook": hook, "decision": decision, "rule": rule,
+                  "tool": event.get("tool_name") or "", "where": where(event), "cwd": event.get("cwd") or "",
+                  "root": ROOT} for rule in parts(hook, decision, text)]
         target = path()
         os.makedirs(os.path.dirname(target), exist_ok=True)
         if os.path.exists(target) and os.path.getsize(target) > LIMIT:
             os.replace(target, target + ".1")
         with open(target, "a", encoding="utf-8") as handle:
-            handle.write(json.dumps(line, ensure_ascii=False) + "\n")
+            handle.write("".join(json.dumps(line, ensure_ascii=False) + "\n" for line in lines))
     except Exception:  # noqa: BLE001 — журнал не должен ломать ограду
         pass
 
@@ -154,7 +201,7 @@ def counts(rows):
 
 def unused(rows):
     """Правила, ни разу не давшие deny, ask или note."""
-    fired = {r.get("rule") for r in rows if r.get("decision") in ("deny", "ask", "note")}
+    fired = {r.get("rule") for r in rows if r.get("decision") in ("deny", "ask", "note", "block")}
     return [rid for rid in RULES if rid not in fired]
 
 

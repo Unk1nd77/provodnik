@@ -249,7 +249,9 @@ def main():
 
 if __name__ == "__main__":
     try:
-        main()
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import fences  # журнал решений оград: какие законы возвращали ход (уборка устава)
+        fences.run("stop", main)
     except Exception:
         try:
             sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
