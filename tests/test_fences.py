@@ -184,11 +184,11 @@ class JournalUnitTest(unittest.TestCase):
                          ["масштаб"])
 
     def test_record_writes_one_line_per_rule_and_rotates(self):
-        event = {"tool_name": "Bash", "tool_input": {"command": "ls"}, "cwd": "/p"}
+        event = {"tool_name": "Bash", "tool_input": {"command": "ls"}, "cwd": "/p", "session_id": "s-1"}
         fences.record("gate", event, "", now="2026-12-14T05:00:00")
         [row] = self.rows()
         self.assertEqual(row, {"t": "2026-12-14T05:00:00", "hook": "gate", "decision": "pass", "rule": "—",
-                               "tool": "Bash", "where": "ls", "cwd": "/p", "root": fences.ROOT})
+                               "tool": "Bash", "where": "ls", "cwd": "/p", "root": fences.ROOT, "session": "s-1"})
         fences.record("guard", {}, json.dumps({"hookSpecificOutput": {"permissionDecision": "ask",
                                                                        "permissionDecisionReason": "сторож упал"}}))
         self.assertEqual([(r["rule"], r["tool"], r["cwd"]) for r in self.rows()][-1], ("сторож-упал", "", ""))

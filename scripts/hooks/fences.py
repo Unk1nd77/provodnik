@@ -10,7 +10,8 @@
 
 Строка журнала (~/.claude/provodnik/fences.jsonl, JSON): t (время), hook, decision (deny | ask | note | pass),
 decision у хука конца хода — block или pass;
-rule (id из RULES; «прочее» — текст не узнан), tool, where (путь или начало команды), cwd, root (копия оболочки).
+rule (id из RULES; «прочее» — текст не узнан), tool, where (путь или начало команды), cwd, root (копия оболочки),
+session (session_id из события хука — какая сессия; с 14.12).
 Правило узнаётся по тексту отказа, а не по месту в коде: место правки не меняет счёт.
 Журнал больше 5 МБ переезжает в fences.jsonl.1. Сбой записи не мешает хуку.
 """
@@ -144,7 +145,8 @@ def record(hook, event, output, now=None):
         when = now or datetime.datetime.now().isoformat(timespec="seconds")
         lines = [{"t": when, "hook": hook, "decision": decision, "rule": rule,
                   "tool": event.get("tool_name") or "", "where": where(event), "cwd": event.get("cwd") or "",
-                  "root": ROOT} for rule in parts(hook, decision, text)]
+                  "root": ROOT, "session": event.get("session_id") or ""}  # у кого сработало: cwd у всех сессий один
+                 for rule in parts(hook, decision, text)]
         target = path()
         os.makedirs(os.path.dirname(target), exist_ok=True)
         if os.path.exists(target) and os.path.getsize(target) > LIMIT:
