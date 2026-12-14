@@ -3,6 +3,7 @@
 
   python3 tools/night.py run [--cap N] [--stop-at N] [--install-hooks] [--task "слова" --label issue-N] [--plant]
   python3 tools/night.py queue          # что в очереди
+  python3 tools/night.py queue --lint [файл]   # строки очереди без модели: мера названа, файлы есть, мера достижима
   python3 tools/night.py run --tasks 3   # до трёх задач очереди подряд, потолок окна общий
   python3 tools/night.py runs           # Ц3: сколько прогонов подряд дошли до итога (по веткам night/*)
   python3 tools/night.py merge-check [--no-ci] [--out файл.md]   # утром: какие ночные ветки сливать и как
@@ -82,6 +83,47 @@ def parse_queue(text):
             items[-1]["text"] += " " + line.strip()
             items[-1]["lines"][1] = i
     return items
+
+
+PATH = re.compile(r"(?<![\w/.-])((?:scripts|tools|tests|docs|prompts|skills|agents|library)/[\w./-]*\w)")
+SCRIPT = re.compile(r"(?<![\w/.-])([a-z_]+\.py)\b")
+GREP = re.compile(r"grep\s+`([^`]+)`\s+(?:в|по)\s+`?([\w./-]+)`?[^—]*—\s+(одна|\d+)\s+строк")
+
+
+def lint_item(root, text):
+    """Проверки строки очереди без модели (ночь 14-9 потратила $1.34 на недостижимую меру). Список замечаний."""
+    found = []
+    if not re.search(r"\b(Тест|тест|Мера|мера)\b", text):
+        found.append("нет меры: в строке не названы ни тест, ни мера")
+    named = set(PATH.findall(text))
+    for path in sorted(named):
+        path = path.rstrip(".")
+        if not os.path.exists(os.path.join(root, path)) and not path.startswith("tests/"):
+            found.append(f"файла нет: {path}")
+    for name in sorted(set(SCRIPT.findall(text))):
+        if any(n.endswith("/" + name) for n in named) or name.startswith("test_"):
+            continue
+        if not any(os.path.exists(os.path.join(root, d, name)) for d in ("scripts", "scripts/hooks", "tools")):
+            found.append(f"скрипта нет: {name}")
+    for word, where, want in GREP.findall(text):
+        want = 1 if want == "одна" else int(want)
+        out = sh(["git", "grep", "-n", "-F", word, "--", where], root).stdout.splitlines()
+        allowed = {p for p in named if p != where.rstrip("/")} | {n for n in SCRIPT.findall(text)}
+        outside = [o for o in out if not any(o.split(":", 1)[0].endswith(a) for a in allowed)]
+        if len(outside) > want:
+            files = sorted({o.split(":", 1)[0] for o in outside})
+            found.append(f"мера недостижима: grep {word} в {where} вне файлов задачи — {len(outside)} строк "
+                         f"({', '.join(files)}), а нужно {want}")
+        elif len(out) <= want:
+            found.append(f"мера уже выполнена: grep {word} в {where} — {len(out)} строк, нужно {want}")
+    return found
+
+
+def lint(root, path=None):
+    """[(пункт, замечания)] по невзятым строкам очереди (или любого файла с пунктами «- [ ]»)."""
+    busy = taken(root) if path is None else set()
+    items = read_queue(path or os.path.join(root, QUEUE))
+    return [(i, lint_item(root, i["text"])) for i in items if not i["done"] and i["text"] not in busy]
 
 
 def fetch_nights(root):
@@ -729,6 +771,16 @@ def nights(count=1, cap=CAP, stop_at=STOP_AT, today=None, planted=False):
 
 def main(argv=None):
     args = list(sys.argv[1:] if argv is None else argv)
+    if args[:2] == ["queue", "--lint"]:
+        rest = args[2:]
+        found = lint(ROOT, rest[0] if rest else None)
+        for item, problems in found:
+            print(("ГОДНА  " if not problems else "НЕ ГОДНА ") + item["text"][:90])
+            for problem in problems:
+                print("    - " + problem)
+        bad = sum(1 for _, p in found if p)
+        print(f"Строк: {len(found)}, не прошли проверку: {bad}.")
+        return 1 if bad else 0
     if args[:1] == ["queue"]:
         for item in read_queue(os.path.join(ROOT, QUEUE)):
             print(("[x] " if item["done"] else "[ ] ") + item["text"][:120])

@@ -618,6 +618,38 @@ class NightTest(unittest.TestCase):
         self.assertEqual(after[2], 2)
         self.assertEqual(self.calls, 2)  # строитель в третий раз не вызывался
 
+    def test_queue_lint_catches_unreachable_measure_missing_files_and_no_measure(self):
+        """Ночь 14-9: мера «grep isMeta в scripts/ — одна строка» была недостижима — условие жило ещё в хуке."""
+        for path, text in (("scripts/trace.py", "isMeta\n"), ("scripts/cost.py", "isMeta\n"),
+                           ("scripts/hooks/stop_check.py", "isMeta\nisMeta\n")):
+            os.makedirs(os.path.dirname(os.path.join(self.repo, path)), exist_ok=True)
+            with open(os.path.join(self.repo, path), "w") as handle:
+                handle.write(text)
+        self.git(self.repo, "add", "-A")
+        self.git(self.repo, "commit", "-qm", "код")
+        lint = lambda text: night.lint_item(self.repo, text)
+        bad = lint("Вынести условие из `scripts/trace.py` и `scripts/cost.py`. Мера: grep `isMeta` в scripts/ — одна строка.")
+        self.assertEqual(len(bad), 1)
+        self.assertIn("мера недостижима", bad[0])
+        self.assertIn("scripts/hooks/stop_check.py", bad[0])
+        self.assertEqual(lint("Вынести условие из `scripts/trace.py` в `scripts/cost.py`, хук не трогать. Мера: "
+                              "grep `isMeta` в scripts/ — 3 строки, тест зелёный."), [])  # 2 в хуке + 1 после
+        self.assertIn("мера уже выполнена", lint("Тест есть. Мера: grep `isMeta` в scripts/cost.py — одна строка")[0])
+        self.assertEqual(lint("`scripts/nosuch.py` и `ghost.py` чинить. Тест: код 0."),
+                         ["файла нет: scripts/nosuch.py", "скрипта нет: ghost.py"])
+        self.assertEqual(lint("Сделать `cost.py` лучше, новый `tests/test_new.py`."),
+                         ["нет меры: в строке не названы ни тест, ни мера"])
+
+    def test_queue_lint_skips_taken_tasks_and_sets_exit_code(self):
+        self.windows, self.verdicts = [20], [True]
+        night.night(today="2026-12-14")  # первая взята
+        found = night.lint(self.repo)
+        self.assertEqual([i["text"] for i, _ in found], ["вторая задача"])
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(night.main(["queue", "--lint"]), 1)  # «вторая задача» без меры
+        self.assertIn("НЕ ГОДНА вторая задача", out.getvalue())
+
     def test_same_branch_local_and_origin_is_one_run(self):
         self.windows, self.verdicts = [20], [True]
         log = night.night(today="2026-12-14")
