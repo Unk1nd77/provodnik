@@ -1,0 +1,48 @@
+{
+  "schema": 1,
+  "name": "provodnik",
+  "about": "Устав фабрики Проводника (ROADMAP, В6): кто работает, каким порядком, кто одобряет и чем меряем. Скрипты его только читают (scripts/factory.py check); правка устава — правка этого файла.",
+  "agents": [
+    {"id": "architect", "file": "agents/architect.md", "model": "opus", "signed": false, "does": "устройство системы под масштаб и бюджет"},
+    {"id": "planner", "file": "agents/planner.md", "model": "opus", "signed": false, "does": "вехи и шаги с проверками"},
+    {"id": "scout", "file": "agents/scout.md", "model": "sonnet", "signed": true, "does": "разведка готового, карточка решения"},
+    {"id": "critic", "file": "agents/critic.md", "model": "sonnet", "signed": true, "does": "слабые места документа"},
+    {"id": "code-reviewer", "file": "agents/code-reviewer.md", "model": "sonnet", "signed": true, "does": "ревью кода шага"},
+    {"id": "security-reviewer", "file": "agents/security-reviewer.md", "model": "sonnet", "signed": true, "does": "деньги, вход, секреты, выкладка"},
+    {"id": "auditor", "file": "agents/auditor.md", "model": "sonnet", "signed": true, "does": "сверка «сделано» с выводом команд"},
+    {"id": "observer", "file": "agents/observer.md", "model": "sonnet", "signed": false, "does": "где процесс подвёл человека"}
+  ],
+  "roles": [
+    {"id": "сценарист", "by": "scripts/holdout.py", "does": "скрытые сценарии приёмки до кода"},
+    {"id": "приёмщик", "by": "scripts/holdout.py", "does": "приёмка по скрытым сценариям"}
+  ],
+  "processes": [
+    {"id": "задача", "doc": "skills/provodnik/task.md", "does": "заметная задача в проекте: разбор, «До кода», сборка по шагам"},
+    {"id": "продукт", "doc": "skills/provodnik/product.md", "does": "новый продукт: концепт, устройство, вехи"},
+    {"id": "оживление", "doc": "skills/provodnik/revive.md", "does": "готовый проект: ревизия, «оставить / заменить / удалить»"},
+    {"id": "шаг", "doc": "skills/provodnik/build.md", "does": "шаг сборки: «До кода», код, проверка, отчёт"},
+    {"id": "ночь", "runner": "tools/night.py", "queue": "docs/runs/night-queue.md", "journal": "docs/runs/night.jsonl", "does": "задача из очереди без человека, в облаке"},
+    {"id": "опыт-в1", "runner": "tools/v1.py", "journal": "docs/runs/v1-results.jsonl", "does": "серия задач со скрытой приёмкой и теневым аудитом"}
+  ],
+  "approval": [
+    {"what": "карточка решения", "who": ["scout"], "how": "scripts/sign.py run <проект> scout — подпись; своей рукой ворота не примут"},
+    {"what": "проверка шага", "who": ["code-reviewer", "security-reviewer", "auditor", "critic"], "how": "scripts/sign.py run <проект> <роль> --step <шаг>"},
+    {"what": "приёмка шага", "who": ["приёмщик"], "how": "scripts/holdout.py accept <проект> --step <шаг>"},
+    {"what": "приёмка после эскалации", "who": ["человек"], "how": "scripts/steps.py … приёмка --by человек --note «его слова»"},
+    {"what": "бюджет и вилка цены", "who": ["человек"], "how": "ROUTE.md «Бюджет»; вилка задачи — forecast до работы"},
+    {"what": "слияние, выкладка, push", "who": ["человек"], "how": "только по его слову"},
+    {"what": "правка устава", "who": ["человек"], "how": "наблюдатель предлагает, человек принимает (ROADMAP, В6)"}
+  ],
+  "fences": {
+    "hooks": "hooks/hooks.json",
+    "journal": "scripts/hooks/fences.py",
+    "unused": "python3 scripts/hooks/fences.py unused"
+  },
+  "evaluation": [
+    {"goal": "Ц1", "name": "Брак измерен", "command": "python3 scripts/defects.py <проект>", "note": "счёт «59 подряд без находок» — следующей командой (В4)"},
+    {"goal": "Ц2", "name": "Цена держится", "command": "python3 scripts/price.py check docs/runs/night.jsonl"},
+    {"goal": "Ц3", "name": "Цех работает без сессии", "command": null, "note": "свод ночей: docs/runs/v2-acceptance-draft.md"},
+    {"goal": "Ц4", "name": "Цех виден", "command": "python3 tools/page.py"},
+    {"goal": "Ц5", "name": "Фабрика — это код", "command": "python3 scripts/factory.py check", "note": "этот файл; третья фабрика — своим уставом"}
+  ]
+}
