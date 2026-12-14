@@ -81,7 +81,7 @@ class NightTest(unittest.TestCase):
         """Как в В1: у последнего шага учебного маршрута — «аудит+приёмка» (закон 5)."""
         sys.path.insert(0, os.path.join(ROOT, "scripts"))
         import rules  # noqa: E402
-        route = night.ROUTE.format(id="x", words="правка", tests=night.TESTS)
+        route = night.route_text("x", "правка")
         self.assertEqual([p for p in rules.check_drift(self.repo, route) if "закон 5" in p], [])
 
     def test_queue_reads_items_and_continuations(self):

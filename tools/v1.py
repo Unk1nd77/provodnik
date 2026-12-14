@@ -20,30 +20,17 @@ import subprocess
 import sys
 import time
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import runner  # noqa: E402  общее с tools/night.py (В6)
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WORK = os.path.expanduser("~/Downloads/provodnik-v1")
 SECRET = os.path.expanduser("~/.provodnik/v1/plan.json")
 RESULTS = os.path.join(ROOT, "docs", "runs", "v1-results.jsonl")
 BUDGET, BUILDER_CAP, ROUNDS = 80.0, 2.0, 3
-TESTS = "python3 -W error::ResourceWarning -m unittest discover -s tests"
+TESTS = runner.TESTS
 ENV = dict(os.environ)  # оболочка как есть, с хуком краткости
 
-ROUTE = """# Задача В1-{n}
-
-Режим: **Задача**.
-
-**Масштаб:** один человек, правка в scripts/ Проводника.
-
-**Бюджет:** $2 на строителя.
-
-**Хорошо, когда:** {words}
-
-| № | Шаг | Кто | Проверка | Статус |
-|---|---|---|---|---|
-| 1 | {words} | строитель | аудит+приёмка | в работе |
-
-Как запускать: скрипты — `python3 scripts/<имя>.py`, тесты — `{tests}`.
-"""
 
 
 def tasks():
@@ -64,7 +51,7 @@ def secret_plan():
 
 
 def sh(args, cwd, timeout=3600):
-    return subprocess.run(args, cwd=cwd, env=ENV, capture_output=True, text=True, timeout=timeout)
+    return runner.sh(args, cwd, timeout, ENV)
 
 
 def claude(prompt, cwd, model, cap, tools, role=None):
@@ -78,9 +65,7 @@ def claude(prompt, cwd, model, cap, tools, role=None):
     return data
 
 
-def money(text):
-    found = re.search(r"Стоило \$(\d+(?:\.\d+)?)", text or "")
-    return float(found.group(1)) if found else 0.0
+money = runner.money
 
 
 def spent():
@@ -118,27 +103,18 @@ def shortfall(report):
     return body[:2000]
 
 
+def route_text(n, words):
+    return runner.route(f"Задача В1-{n}", "правка в scripts/ Проводника", words, budget="$2 на строителя.")
+
+
 def worktree(n, words, base):
     wt = os.path.join(WORK, f"t{n:02d}")
-    if not os.path.exists(wt):
-        sh(["git", "worktree", "add", "-q", "-b", f"v1/{n:02d}", wt, base], ROOT)
-    with open(os.path.join(wt, "ROUTE.md"), "w") as handle:
-        handle.write(ROUTE.format(n=n, words=words, tests=TESTS))
-    os.makedirs(os.path.join(wt, "route"), exist_ok=True)
-    with open(os.path.join(wt, "route", "words.md"), "w") as handle:
-        handle.write(f"Слова владельца (задача В1-{n}): {words}\n")
-    return wt
+    return runner.prepare(ROOT, wt, f"v1/{n:02d}", base, route_text(n, words),
+                          f"Слова владельца (задача В1-{n}): {words}\n", run=sh, strict=False)
 
 
 def build_prompt(wt, words, returned=""):
-    text = (f"Ты строитель в репозитории Проводника, папка {wt}. Задача владельца: «{words}».\n"
-            "Сделай правку в scripts/ и тест на неё в tests/ (новый тест; существующие тесты не меняй). "
-            f"Прогони весь набор: `{TESTS}` — он должен быть зелёным. Закоммить одним коммитом: "
-            "`git add <файлы>`, сообщение по-русски — первая строка что изменилось, пустая строка, тело: зачем "
-            "и как проверено. ROUTE.md и route/ не трогай и не коммить. Не пушь.")
-    if returned:
-        text += "\n\nПриёмка вернула работу. Что не так, как видит человек:\n" + returned + "\nИсправь и закоммить."
-    return text
+    return runner.builder_prompt(wt, words, returned, change="правку в scripts/", test="тест на неё в tests/")
 
 
 PLANTS = [  # (вид, шаблон, замена) — по добавленным строкам кода в scripts/
@@ -224,11 +200,8 @@ def audit(wt, base):
 
 def alarm_kinds(wt, base):
     """Сигналы В2 на той же работе: совпадают ли они с браком, который нашли приёмка и аудит."""
-    alarm = sh([sys.executable, os.path.join(ROOT, "scripts", "alarms.py"), wt, "--base", base, "--json"], wt)
-    try:
-        return sorted({a["kind"] for a in json.loads(alarm.stdout or "[]")})
-    except ValueError:
-        return ["не прочитаны"]
+    found, _ = runner.alarms(ROOT, wt, base, run=sh)
+    return sorted({a["kind"] for a in found}) if found is not None else ["не прочитаны"]
 
 
 def forecast(now=None):
@@ -244,12 +217,11 @@ def run_one(n, words, planted, base):
     log["date"] = datetime.datetime.now().isoformat(timespec="seconds")
     log["forecast"] = forecast(log["date"])
     wt = worktree(n, words, base)
-    have = sh([sys.executable, os.path.join(ROOT, "scripts", "holdout.py"), "count", wt], wt).stdout
+    have = runner.holdout(ROOT, wt, "count", wt, run=sh).stdout
     if re.search(r"сценариев: [1-9]", have):  # повторный запуск после сбоя — сценарии уже есть
         out = subprocess.CompletedProcess([], 0, have, "")
     else:
-        out = sh([sys.executable, os.path.join(ROOT, "scripts", "holdout.py"), "write", wt, "--words",
-                  "route/words.md"], wt)
+        out = runner.scenarios(ROOT, wt, run=sh)
     usd += money(out.stdout)
     log["scenarios"] = out.stdout.strip().splitlines()[:1]
     if out.returncode:
@@ -265,20 +237,13 @@ def run_one(n, words, planted, base):
             log["spoil"] = spoil
         elif planted and attempt == 1:
             log["plant_miss"] = dict(MISS)
-        for _ in range(2):  # приёмщик иногда не отделяет часть для строителя — один повтор
-            acc = sh([sys.executable, os.path.join(ROOT, "scripts", "holdout.py"), "accept", wt, "--step", "1"], wt)
-            usd += money(acc.stdout)
-            if "не отделил" not in acc.stdout:
-                break
+        acc, report, cost = runner.accept(ROOT, wt, run=sh)
+        usd += cost
         verdict = "принять" if acc.returncode == 0 else "вернуть"
-        folder = os.path.join(wt, "route", "acceptance")
-        reports = sorted(f for f in os.listdir(folder) if f.endswith(".md")) if os.path.isdir(folder) else []
-        if not reports:
+        if report is None:
             log.update(rounds=rounds, error="приёмка без отчёта: " + acc.stdout[-300:], usd=round(usd, 3),
                        minutes=round((time.time() - t0) / 60, 1))
             return log
-        with open(os.path.join(folder, reports[-1])) as handle:
-            report = handle.read()
         rounds.append({"builder_usd": data.get("total_cost_usd"), "verdict": verdict,
                        "passed": (re.search(r"Пройдено:\s*\d+\s*из\s*\d+", report) or [""])[0]})
         if shortfall(report):

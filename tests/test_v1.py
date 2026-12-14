@@ -182,7 +182,7 @@ class RunTest(unittest.TestCase):
         """Аудитор трижды отметил: у последнего шага учебного маршрута «приёмка» вместо «аудит+приёмка»."""
         sys.path.insert(0, os.path.join(ROOT, "scripts"))
         import rules  # noqa: E402
-        route = v1.ROUTE.format(n=1, words="правка", tests=v1.TESTS)
+        route = v1.route_text(1, "правка")
         self.assertEqual([p for p in rules.check_drift(self.dir, route) if "закон 5" in p], [])
 
     def test_forecast_is_named_before_the_first_model_call(self):

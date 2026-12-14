@@ -28,9 +28,11 @@ import datetime
 import json
 import os
 import re
-import subprocess
 import sys
 import time
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import runner  # noqa: E402  общее с tools/v1.py (В6)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HOME = ROOT  # где лежат скрипты Проводника; ROOT — репозиторий, из которого берётся задача (в тестах — другой)
@@ -38,31 +40,17 @@ QUEUE = os.path.join("docs", "runs", "night-queue.md")
 LEDGER = os.path.join("docs", "runs", "night.jsonl")
 REPORTS = os.path.join("docs", "runs", "night")
 WORK = os.environ.get("NIGHT_WORK") or os.path.expanduser("~/night-work")
-TESTS = "python3 -W error::ResourceWarning -m unittest discover -s tests"
+TESTS = runner.TESTS
 ROUNDS, BUILDER_USD = 3, "3"
 V1_RESULTS = os.path.join("docs", "runs", "v1-results.jsonl")  # задачи того же класса: из них вилка Ц2
 FORK = (0.5, 3.0)  # вилка $, пока прошлых задач меньше 16: строитель до 3 кругов по $3 + сценарист и приёмка
 RUNS_GOAL = 10  # Ц3: прогонов подряд без сессии
 CAP, STOP_AT = 50, 85  # пункты 5-часового окна за ночь; занятость окна, с которой вызов не начинается
 
-ROUTE = """# Ночная задача {id}
-
-Режим: **Задача**.
-
-**Масштаб:** один человек, правка в Проводнике.
-
-**Хорошо, когда:** {words}
-
-| № | Шаг | Кто | Проверка | Статус |
-|---|---|---|---|---|
-| 1 | {words} | строитель | аудит+приёмка | в работе |
-
-Как запускать: скрипты — `python3 scripts/<имя>.py`, тесты — `{tests}`.
-"""
 
 
 def sh(args, cwd, timeout=3600, env=None):
-    return subprocess.run(args, cwd=cwd, env=env or os.environ, capture_output=True, text=True, timeout=timeout)
+    return runner.sh(args, cwd, timeout, env)
 
 
 def read_queue(path):
@@ -217,14 +205,11 @@ def builder(prompt, wt):
 
 
 def scenarios(wt):
-    out = sh([sys.executable, os.path.join(ROOT, "scripts", "holdout.py"), "write", wt, "--words", "route/words.md"], wt)
+    out = runner.scenarios(ROOT, wt, run=sh)
     return out.returncode == 0, out.stdout.strip()[-300:]
 
 
-def money(text):
-    """Расход вызова holdout.py по строке «Стоило $X.» его вывода; нет строки — 0."""
-    found = re.search(r"Стоило \$(\d+(?:\.\d+)?)", text or "")
-    return float(found.group(1)) if found else 0.0
+money = runner.money
 
 
 def forecast(root, now=None):
@@ -281,52 +266,27 @@ def score(log):
 
 def accept(wt):
     """(принято, отчёт, расход $)."""
-    cost = 0.0
-    for _ in range(2):  # приёмщик иногда не отделяет часть для строителя — один повтор
-        out = sh([sys.executable, os.path.join(ROOT, "scripts", "holdout.py"), "accept", wt, "--step", "1"], wt)
-        cost += money(out.stdout)
-        if "не отделил" not in out.stdout:
-            break
-    folder = os.path.join(wt, "route", "acceptance")
-    names = sorted(f for f in os.listdir(folder) if f.endswith(".md")) if os.path.isdir(folder) else []
-    report = ""
-    if names:
-        with open(os.path.join(folder, names[-1])) as handle:
-            report = handle.read()
-    return out.returncode == 0, report, cost
+    out, report, cost = runner.accept(ROOT, wt, run=sh)
+    return out.returncode == 0, report or "", cost
 
 
 def alarms(wt, base):
-    out = sh([sys.executable, os.path.join(HOME, "scripts", "alarms.py"), wt, "--base", base, "--json"], wt)
-    try:
-        return json.loads(out.stdout or "[]")
-    except ValueError:
-        return [{"kind": "сигналы не прочитаны", "file": "", "line": 0, "text": out.stdout[-200:]}]
+    found, said = runner.alarms(HOME, wt, base, run=sh)
+    return found if found is not None else [{"kind": "сигналы не прочитаны", "file": "", "line": 0, "text": said[-200:]}]
 
 
 def prompt_for(wt, words, returned=""):
-    text = (f"Ты строитель в репозитории Проводника, папка {wt}. Задача владельца: «{words}».\n"
-            "Сделай правку и тест на неё (новый тест; существующие тесты не меняй). "
-            f"Прогони весь набор: `{TESTS}` — он должен быть зелёным. Закоммить одним коммитом: "
-            "`git add <файлы>`, сообщение по-русски — первая строка что изменилось, пустая строка, тело: зачем "
-            "и как проверено. ROUTE.md, route/ и docs/runs/ не трогай и не коммить. Не пушь.")
-    if returned:
-        text += "\n\nПриёмка вернула работу. Что не так, как видит человек:\n" + returned + "\nИсправь и закоммить."
-    return text
+    return runner.builder_prompt(wt, words, returned, keep_out="ROUTE.md, route/ и docs/runs/")
+
+
+def route_text(run_id, words):
+    return runner.route(f"Ночная задача {run_id}", "правка в Проводнике", words)
 
 
 def prepare(item, run_id, base):
-    wt = os.path.join(WORK, run_id)
-    branch = "night/" + run_id
-    if not os.path.exists(wt):
-        made = sh(["git", "worktree", "add", "-q", "-b", branch, wt, base], ROOT)
-        if made.returncode:
-            raise RuntimeError("worktree: " + made.stderr.strip()[-300:])
-    with open(os.path.join(wt, "ROUTE.md"), "w") as handle:
-        handle.write(ROUTE.format(id=run_id, words=item["text"], tests=TESTS))
-    os.makedirs(os.path.join(wt, "route"), exist_ok=True)
-    with open(os.path.join(wt, "route", "words.md"), "w") as handle:
-        handle.write(f"Слова владельца (ночь {run_id}): {item['text']}\n")
+    wt, branch = os.path.join(WORK, run_id), "night/" + run_id
+    runner.prepare(ROOT, wt, branch, base, route_text(run_id, item["text"]),
+                   f"Слова владельца (ночь {run_id}): {item['text']}\n", run=sh)
     return wt, branch
 
 

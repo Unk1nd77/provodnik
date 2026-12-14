@@ -1,0 +1,105 @@
+"""Общее у прогонщиков задач: ночей (tools/night.py) и замера брака В1 (tools/v1.py).
+
+Веха В6 «вынести повторившееся»: сюда вынесено то, что было записано дважды (docs/runs/v6-shared-code.md).
+Функции не читают глобальные переменные night или v1: корень репозитория, окружение и способ запуска команд
+передаются явно. Поэтому подмены в тестах (`mock.patch.object(night, "sh")`) по-прежнему работают:
+night.py и v1.py вызывают отсюда через свои обёртки.
+"""
+import json
+import os
+import re
+import subprocess
+import sys
+
+TESTS = "python3 -W error::ResourceWarning -m unittest discover -s tests"
+
+ROUTE = """# {title}
+
+Режим: **Задача**.
+
+**Масштаб:** один человек, {scale}.
+{budget}
+**Хорошо, когда:** {words}
+
+| № | Шаг | Кто | Проверка | Статус |
+|---|---|---|---|---|
+| 1 | {words} | строитель | аудит+приёмка | в работе |
+
+Как запускать: скрипты — `python3 scripts/<имя>.py`, тесты — `{tests}`.
+"""
+
+
+def sh(args, cwd, timeout=3600, env=None):
+    return subprocess.run(args, cwd=cwd, env=env or os.environ, capture_output=True, text=True, timeout=timeout)
+
+
+def money(text):
+    """Расход вызова holdout.py по строке «Стоило $X.» его вывода; нет строки — 0."""
+    found = re.search(r"Стоило \$(\d+(?:\.\d+)?)", text or "")
+    return float(found.group(1)) if found else 0.0
+
+
+def route(title, scale, words, budget=""):
+    """ROUTE.md рабочей копии: одна задача, один шаг «аудит+приёмка»."""
+    return ROUTE.format(title=title, scale=scale, words=words, tests=TESTS,
+                        budget=f"\n**Бюджет:** {budget}\n" if budget else "")
+
+
+def builder_prompt(wt, words, returned="", change="правку", test="тест на неё", keep_out="ROUTE.md и route/"):
+    text = (f"Ты строитель в репозитории Проводника, папка {wt}. Задача владельца: «{words}».\n"
+            f"Сделай {change} и {test} (новый тест; существующие тесты не меняй). "
+            f"Прогони весь набор: `{TESTS}` — он должен быть зелёным. Закоммить одним коммитом: "
+            "`git add <файлы>`, сообщение по-русски — первая строка что изменилось, пустая строка, тело: зачем "
+            f"и как проверено. {keep_out} не трогай и не коммить. Не пушь.")
+    if returned:
+        text += "\n\nПриёмка вернула работу. Что не так, как видит человек:\n" + returned + "\nИсправь и закоммить."
+    return text
+
+
+def prepare(root, wt, branch, base, route_text, words_line, run=sh, strict=True):
+    """Рабочая копия с веткой, ROUTE.md и route/words.md. strict — несозданная копия останавливает прогон."""
+    if not os.path.exists(wt):
+        made = run(["git", "worktree", "add", "-q", "-b", branch, wt, base], root)
+        if strict and made.returncode:
+            raise RuntimeError("worktree: " + made.stderr.strip()[-300:])
+    with open(os.path.join(wt, "ROUTE.md"), "w") as handle:
+        handle.write(route_text)
+    os.makedirs(os.path.join(wt, "route"), exist_ok=True)
+    with open(os.path.join(wt, "route", "words.md"), "w") as handle:
+        handle.write(words_line)
+    return wt
+
+
+def holdout(root, wt, *args, run=sh):
+    return run([sys.executable, os.path.join(root, "scripts", "holdout.py"), *args], wt)
+
+
+def scenarios(root, wt, run=sh):
+    """Сценарист: holdout.py write по словам владельца."""
+    return holdout(root, wt, "write", wt, "--words", "route/words.md", run=run)
+
+
+def accept(root, wt, run=sh):
+    """Приёмщик: (вывод последнего вызова, последний отчёт или None — отчёта нет, расход $)."""
+    cost = 0.0
+    for _ in range(2):  # приёмщик иногда не отделяет часть для строителя — один повтор
+        out = holdout(root, wt, "accept", wt, "--step", "1", run=run)
+        cost += money(out.stdout)
+        if "не отделил" not in out.stdout:
+            break
+    folder = os.path.join(wt, "route", "acceptance")
+    names = sorted(f for f in os.listdir(folder) if f.endswith(".md")) if os.path.isdir(folder) else []
+    report = None
+    if names:
+        with open(os.path.join(folder, names[-1])) as handle:
+            report = handle.read()
+    return out, report, cost
+
+
+def alarms(home, wt, base, run=sh):
+    """Тревожные сигналы В2 (scripts/alarms.py --json) по работе от base; не прочитались — None и вывод."""
+    out = run([sys.executable, os.path.join(home, "scripts", "alarms.py"), wt, "--base", base, "--json"], wt)
+    try:
+        return json.loads(out.stdout or "[]"), out.stdout
+    except ValueError:
+        return None, out.stdout
