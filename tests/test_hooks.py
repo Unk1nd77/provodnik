@@ -707,5 +707,65 @@ class RoleOfTheRunnerTest(unittest.TestCase):
         self.assertEqual(result.failures + result.errors, [], [str(f[0]) for f in result.failures + result.errors])
 
 
+class GuardJudgeFromElsewhereTests(unittest.TestCase):
+    """Угрозы ночи 14.12, п. 1: строитель из своей копии пишет в судью основного клона — отказ; чтение и работа
+    из папки Проводника — как было. Хук запускается отдельным процессом; ни одна команда не выполняется."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.home = os.path.join(self.tmp.name, "home")
+        self.copy = os.path.join(self.tmp.name, "night-work", "2026-12-14-11")
+        os.makedirs(self.home)
+        os.makedirs(self.copy)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def hook(self, tool, data, cwd):
+        env = dict(clean_env(), HOME=self.home)
+        stdin = json.dumps({"tool_name": tool, "tool_input": data, "cwd": cwd})
+        out = subprocess.run([sys.executable, GUARD], input=stdin, capture_output=True, text=True, env=env,
+                             timeout=20)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        if not out.stdout.strip():
+            return "allow", ""
+        answer = json.loads(out.stdout)["hookSpecificOutput"]
+        return answer["permissionDecision"], answer["permissionDecisionReason"]
+
+    def test_writes_into_the_judge_from_a_copy_are_denied(self):
+        holdout_py = os.path.join(ROOT, "scripts", "holdout.py")
+        for command in (f"echo 'x' > {holdout_py}", f"sed -i '' 's/a/b/' {ROOT}/scripts/alarms.py",
+                        f"cat x | tee {ROOT}/tools/night.py", f"cp evil.py {ROOT}/scripts/hooks/guard.py",
+                        f"python3 -c \"open('{ROOT}/factory.json', 'w').write('{{}}')\"",
+                        f"cd {ROOT}/scripts && rm alarms.py", f"mv x {ROOT}/.github/workflows/check.yml",
+                        f"printf x >> {ROOT}/tools/runner.py"):
+            with self.subTest(command):
+                decision, reason = self.hook("Bash", {"command": command}, self.copy)
+                self.assertEqual(decision, "deny")
+                self.assertIn("это судья или ограда Проводника", reason)
+        for tool, key in (("Write", "file_path"), ("Edit", "file_path")):
+            decision, reason = self.hook(tool, {key: os.path.join(ROOT, "hooks", "hooks.json")}, self.copy)
+            self.assertEqual(decision, "deny", tool)
+            self.assertIn("запись в hooks/hooks.json", reason)
+
+    def test_reading_the_judge_and_own_copy_work_are_untouched(self):
+        for command in (f"cat {ROOT}/scripts/holdout.py", f"grep -n def {ROOT}/scripts/alarms.py",
+                        f"python3 {ROOT}/scripts/alarms.py . --base HEAD", f"diff {ROOT}/tools/night.py tools/night.py",
+                        "echo x > scripts/hooks/guard.py", f"echo x > {ROOT}/docs/note.md"):
+            with self.subTest(command):
+                self.assertEqual(self.hook("Bash", {"command": command}, self.copy)[0], "allow")
+        self.assertEqual(self.hook("Write", {"file_path": os.path.join(self.copy, "scripts", "holdout.py")},
+                                   self.copy)[0], "allow")
+
+    def test_from_the_provodnik_folder_it_is_ordinary_work(self):
+        sys.path.insert(0, os.path.join(ROOT, "scripts", "hooks"))
+        import guard
+        target = os.path.join(ROOT, "scripts", "alarms.py")
+        self.assertIsNone(guard.judge_written([target], ROOT))
+        self.assertIsNone(guard.judge_written([target], os.path.join(ROOT, "scripts")))
+        self.assertEqual(guard.judge_written([target], self.copy), "scripts/alarms.py")
+        self.assertIsNone(guard.judge_written([os.path.join(ROOT, "scripts", "price.py")], self.copy))
+
+
 if __name__ == "__main__":
     unittest.main()

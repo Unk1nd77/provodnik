@@ -21,6 +21,8 @@
      stash (кроме list/show), add -A / . / -u, commit -a, reset --hard и reset без файлов,
      checkout <ветка> и checkout -- ., restore ., clean, switch.
      Папку делят несколько сессий: файлы добавляются поимённо, замеры — во временной копии.
+  7. Запись в судью и ограды Проводника (alarms.is_fence: hooks, holdout, alarms, night, runner, устав,
+     .github) из другой папки — так ночной строитель подменил бы приёмку той же ночью.
 
 Что НЕ делает: ничего не пишет, не ходит в сеть. Сбой самого сторожа — запись в журнал и вопрос
 человеку («ask»): ограда, которая молча пропускает при ошибке, не ограда.
@@ -375,6 +377,27 @@ def shared_git(args, where, root, added=None):
         return "git clean (удаляет чужие новые файлы)"
     return None
 
+def judge_written(paths, cwd, root=ROOT):
+    """Файл судьи или оград Проводника (alarms.is_fence), записанный из чужой папки: путь или None.
+
+    Ночной строитель работает в своей копии (~/night-work/<id>), а судья — holdout.py, alarms.py, night.py — берётся
+    из основного клона. Правка судьи в основном клоне из копии подменила бы приёмку той же ночью (угрозы 14.12, п. 1).
+    Из папки самого Проводника это обычная работа и проходит."""
+    import alarms
+    if inside(cwd, root):
+        return None
+    for path in paths:
+        if inside(path, root):
+            rel = os.path.relpath(os.path.realpath(path), os.path.realpath(root)).replace(os.sep, "/")
+            if alarms.is_fence(rel):
+                return rel
+    return None
+
+
+JUDGE_HINT = ("— это судья или ограда Проводника, а действие идёт из другой папки. Ночной строитель так подменил бы "
+              "приёмку той же ночью. Правь этот файл в своей копии или из папки Проводника.")
+
+
 def check_bash(command, cwd):
     targets = destroyed(command, cwd)
     for target in targets:
@@ -460,6 +483,9 @@ def main():
                      "Решение человека после эскалации — steps.py … приёмка --by человек --note \"его слова\".")
         if "gates.json" in command and re.search(r">|\btee\b|sed\s+-i|perl\s+-p|open\(|json\.dump|write", command):
             deny("route/gates.json пишет только steps.py (через sign.py и holdout.py), не команда оболочки.")
+        judge = judge_written(destroyed(command, cwd), cwd)
+        if judge:
+            deny(f"команда пишет в {judge} {JUDGE_HINT}")
         hit = shared_index(command, cwd)
         if hit:
             deny(f"{hit} в папке Проводника не делается: {SHARED_HINT}")
@@ -470,6 +496,10 @@ def main():
                 if os.path.basename(target) == "gates.json":
                     deny("route/gates.json пишет только steps.py, не команда оболочки.")
     elif tool in ("Write", "Edit", "MultiEdit", "NotebookEdit"):
+        target = str(data.get("file_path") or data.get("notebook_path") or "")
+        judge = judge_written([os.path.join(cwd, os.path.expanduser(target))] if target else [], cwd)
+        if judge:
+            deny(f"запись в {judge} {JUDGE_HINT}")
         check_test_write(tool, data, cwd, role)
 
 

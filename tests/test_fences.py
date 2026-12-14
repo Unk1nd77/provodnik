@@ -147,7 +147,7 @@ class JournalUnitTest(unittest.TestCase):
             return [json.loads(line) for line in handle]
 
     def test_rules_have_ids_hooks_and_descriptions(self):
-        self.assertEqual(len(fences.RULES), 52)
+        self.assertEqual(len(fences.RULES), 53)
         for rid, (hook, sign, what) in fences.RULES.items():
             with self.subTest(rid):
                 self.assertTrue(rid and what and sign)
