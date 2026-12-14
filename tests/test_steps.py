@@ -286,5 +286,164 @@ class NeedTests(Stand):
         self.assertEqual(self.known(), ["/srv/b"])
 
 
+
+class MessagesTests(Stand):
+    """Что видит агент: тексты отказов и итогов называют, что делать (мутанты 14.12: выживали тексты)."""
+
+    def out(self, result, step, kind, **opt):
+        said = io.StringIO()
+        with redirect_stdout(said):
+            code = steps.record(self.p, result, step, kind, opt)
+        return code, said.getvalue()
+
+    def refused(self, kind="наблюдатель", **opt):
+        with self.assertRaises(ValueError) as caught:
+            self.record("pass", "3", kind, **opt)
+        return str(caught.exception)
+
+    def test_refusals_name_the_fix(self):
+        self.assertIn("проверка — одна из: ревью", self.refused("тест", by="x", report="report.md"))
+        self.assertIn("назови, кто проверял: --by", self.refused(report="report.md"))
+        self.assertIn("решение человека записывается его словами: --note", self.refused(by="человек"))
+        self.assertIn("нужен сохранённый ответ проверяющего: --report", self.refused(by="observer"))
+        outside = self.put("r.md", "x\n", project=os.path.join(self.base, "other"))
+        self.assertEqual(self.refused(by="o", report=outside),
+                         f"--report: файл должен лежать в папке проекта — {outside}")
+        self.put("empty.md", "")
+        self.assertEqual(self.refused(by="o", report="empty.md"), "--report: файла нет или он пустой — empty.md")
+        text = self.refused("ревью", by="code-reviewer", report="report.md")
+        self.assertIn("отчёт report.md не подписан или изменён после подписи", text)
+        self.assertIn("sign.py run <проект> <роль> --task … --step 3 (ревью, аудит)", text)
+        self.assertIn("Решение человека — --by человек --note", text)
+
+    def test_pass_return_and_escalation_lines(self):
+        self.assertEqual(self.out("pass", "3", "наблюдатель", by="observer", report="report.md"),
+                         (0, "Шаг 3: наблюдатель пройдено (observer).\n"))
+        for n in (1, 2):
+            self.assertEqual(self.out("return", "3", "наблюдатель", by="observer", report="report.md"),
+                             (0, f"Шаг 3: наблюдатель вернуло работу, возврат {n} из 3.\n"))
+        code, said = self.out("return", "3", "наблюдатель", by="observer", report="report.md")
+        self.assertEqual(code, 2)
+        self.assertIn("возврат 3 из 3.\nЭСКАЛАЦИЯ: 3 возврата подряд. Не чини в четвёртый раз", said)
+        self.assertIn('steps.py pass <проект> 3 наблюдатель --by человек --note "…"', said)
+
+    def test_gates_file_is_readable_json_with_cyrillic_and_newline(self):
+        self.record("pass", "3", "ревью", by="человек", note="принято")
+        with open(os.path.join(self.p, "route", "gates.json"), encoding="utf-8") as handle:
+            text = handle.read()
+        self.assertTrue(text.endswith("}\n"))
+        self.assertIn('"note": "принято"', text)
+        self.assertIn('\n "steps": {', text)  # отступ 1 — файл читает человек
+        self.assertRegex(json.loads(text)["steps"]["3"]["ревью"][0]["date"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d$")
+
+
+class ShowTests(Stand):
+    """steps.py list: строка на шаг с проверкой и что записано."""
+
+    TABLE = """# Маршрут
+
+| № | Шаг | Кто | Статус | Проверка |
+|---|---|---|---|---|
+| 1 | Каркас | строитель | готово | ревью+аудит |
+| 2 | Без проверки | строитель | готово | — |
+| 3 | Сборка | строитель | в работе | ревью |
+"""
+
+    def show(self):
+        said = io.StringIO()
+        with redirect_stdout(said):
+            code = steps.show(self.p)
+        return code, said.getvalue()
+
+    def test_marks_per_check_and_steps_without_check_are_skipped(self):
+        self.put("ROUTE.md", self.TABLE)
+        self.record("pass", "1", "ревью", by="человек", note="да")
+        self.record("return", "3", "ревью", by="человек", note="нет")
+        self.record("return", "3", "ревью", by="человек", note="нет")
+        code, said = self.show()
+        lines = said.splitlines()
+        self.assertEqual(lines[0], "    1  готово              ревью: пройдено (человек); аудит: не было  — Каркас")
+        self.assertEqual(lines[1], "    3  в работе            ревью: возврат ×2 (человек)  — Сборка")
+        self.assertNotIn("Без проверки", said)
+        self.assertEqual(code, 1)  # у шага 1 «готово» без пройденного аудита
+        self.assertEqual(lines[2], "Не в порядке:")
+        self.assertTrue(lines[3].startswith("  - "))
+
+    def test_all_in_order(self):
+        self.put("ROUTE.md", self.TABLE.replace("| ревью+аудит |", "| ревью |"))
+        self.record("pass", "1", "ревью", by="человек", note="да")
+        code, said = self.show()
+        self.assertEqual((code, said.splitlines()[-1]), (0, "Переходы в порядке."))
+
+    def test_table_without_checks_says_so(self):
+        self.put("ROUTE.md", "# М\n\n| № | Шаг | Кто | Статус |\n|---|---|---|---|\n| 1 | А | я | готово |\n")
+        code, said = self.show()
+        self.assertEqual(said.splitlines()[0], "В таблице шагов нет колонки «Проверка» или она пустая: переходы "
+                                               "не проверяются.")
+        self.assertEqual(code, 0)
+
+
+class CliTests(Stand):
+    """Разбор командной строки steps.py — отдельным процессом."""
+
+    def test_help_and_usage(self):
+        for args in (("--help",), ("-h",), ("list", self.p, "-h")):
+            out = self.steps_py(*args)
+            self.assertEqual((out.returncode, out.stdout.strip()), (0, steps.__doc__.strip()))
+        for args in ((), ("pass", self.p, "3"), ("list",), ("что-то", self.p)):
+            out = self.steps_py(*args)
+            self.assertEqual((out.returncode, out.stdout.strip()), (1, steps.__doc__.strip()), args)
+
+    def test_option_without_value(self):
+        out = self.steps_py("pass", self.p, "3", "ревью", "--by")
+        self.assertEqual((out.returncode, out.stdout), (1, "Не сделано: у опции --by нет значения\n"))
+        self.assertTrue(self.no_gates())
+
+    def test_pass_list_and_refusal_through_the_program(self):
+        out = self.steps_py("pass", self.p, "3", "наблюдатель", "--by", "observer", "--report", "report.md")
+        self.assertEqual((out.returncode, out.stdout), (0, "Шаг 3: наблюдатель пройдено (observer).\n"))
+        out = self.steps_py("list", self.p)
+        self.assertEqual(out.returncode, 0, out.stdout)
+        self.assertIn("наблюдатель: пройдено (observer)", out.stdout)
+        os.remove(os.path.join(self.p, "ROUTE.md"))
+        out = self.steps_py("pass", self.p, "3", "наблюдатель", "--by", "observer", "--report", "report.md")
+        self.assertEqual((out.returncode, out.stdout), (1, f"Не сделано: в {self.p} нет ROUTE.md\n"))
+
+
+class NeedOutputTests(Stand):
+    """steps.py need: что ждёт человека, по проектам, и итог."""
+
+    def save_known(self, paths):
+        state = os.path.join(self.home, ".claude", "provodnik")
+        os.makedirs(state, exist_ok=True)
+        with open(os.path.join(state, "projects.json"), "w") as handle:
+            json.dump(paths, handle)
+
+    def test_waiting_items_per_project_and_total(self):
+        self.put("ROUTE.md", ROUTE.replace("| 4 | Выход | строитель | в работе | — |",
+                                           "| 4 | Выход | строитель | ждёт приёмки | — |")
+                 + "\n## Понадобится от тебя\n\n- [ ] ключ API\n- [x] уже дал\n")
+        quiet = os.path.join(self.base, "quiet")
+        self.put("ROUTE.md", "# М\n", project=quiet)
+        out = self.steps_py("need", "--scan", self.base)  # временные папки в списке не держатся — даёт --scan
+        self.assertEqual(out.returncode, 0)
+        self.assertIn(f"\nproj  ({self.p}; маршрут менялся дата неизвестна)\n  • ключ API\n"
+                      "  • шаг 4 «Выход» ждёт твоей приёмки\n", out.stdout)
+        self.assertNotIn("quiet  (", out.stdout)
+        self.assertTrue(out.stdout.rstrip().endswith("Ждёт человека: 2 в 2 известных проектах."))
+        self.git("init", "-q")
+        self.git("add", "ROUTE.md")
+        self.git("commit", "-qm", "маршрут")
+        self.assertRegex(self.steps_py("need", "--scan", self.base).stdout, r"маршрут менялся \d{4}-\d\d-\d\d\)")
+
+    def test_no_projects_and_forget_message(self):
+        out = self.steps_py("need")
+        self.assertEqual((out.returncode, out.stdout.strip()),
+                         (0, "Проводник ещё не знает ни одного проекта: steps.py need --scan <папка с проектами>"))
+        self.save_known(["/srv/a"])
+        out = self.steps_py("need", "--forget", "/srv/a")
+        self.assertTrue(out.stdout.startswith("Убран из списка: /srv/a\n"))
+
+
 if __name__ == "__main__":
     unittest.main()
