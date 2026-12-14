@@ -21,8 +21,8 @@
 - [ ] `--help` и `-h` у craft.py, decisions.py, defects.py, etalon.py, fresh.py печатают справку
   (docstring) и выходят с кодом 0; без аргументов — по-прежнему код 1. Сейчас все пять выходят с кодом 1
   (аудит 13.12, находка 5 закрыта только для steps/check/cost — e99defd). Тест — как tests/test_help.py.
-- [ ] `--help` и `-h` у holdout.py, radar.py, registry.py, sign.py, trace.py печатают справку и выходят
-  с кодом 0, alarms.py — тоже 0 вместо 2. Без аргументов — прежний код. Тест — в tests/test_help.py.
+- [x] `--help` и `-h` у holdout.py, radar.py, registry.py, sign.py, trace.py печатают справку и выходят
+  с кодом 0, alarms.py — тоже 0 вместо 2. Без аргументов — прежний код. Тест — в tests/test_help.py. — принять, отчёт `docs/runs/night/2026-12-14-7.md`
 - [ ] `scripts/hooks/journal.py`: `fixed()` прячет сбой хука, если файл хука новее сбоя, но время файла
   меняют и `git checkout`/pull — тогда прячется и ещё не починенный сбой. Прятать, только если и строки
   из места сбоя (текст после « @ » в журнале) в файле хука больше нет. Тест: файл новее сбоя, строка
