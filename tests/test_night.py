@@ -285,6 +285,39 @@ class NightTest(unittest.TestCase):
                 contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(night.main(["run"]), 0)  # очередь пуста
 
+    def test_main_tasks_without_a_number_is_code_2_not_a_traceback(self):
+        for args in (["run", "--tasks", "abc"], ["run", "--tasks"], ["run", "--tasks", "0"]):
+            out, err = io.StringIO(), io.StringIO()
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                self.assertEqual(night.main(args), 2, args)
+            self.assertIn("--tasks ждёт число больше нуля", err.getvalue())
+            self.assertNotIn("Traceback", out.getvalue() + err.getvalue())
+        self.assertEqual(self.calls, 0)
+
+    def test_tasks_n_stops_when_the_window_was_never_measured(self):
+        """Ревью 8б: без замера окна у первой задачи общий потолок не держится — вторая не начинается."""
+        self.windows, self.verdicts = [], [True, True]
+        logs = night.nights(2, today="2026-12-14")
+        self.assertIsNone(logs[0].get("start"))
+        self.assertEqual(self.calls, 1)  # строитель второй задачи не вызван
+        self.assertEqual(logs[1], {"verdict": "потолок", "stop": "потолок: окно не измерено, следующая задача не начата"})
+
+    def test_fetch_nights_never_waits_for_a_password(self):
+        """Ревью 2: без ключа git fetch ждал пароль до таймаута 180 с."""
+        self.git(self.repo, "remote", "add", "origin", "https://example.invalid/r.git")
+        real, seen = night.sh, []
+
+        def sh(args, cwd, timeout=3600, env=None):
+            if args[:2] == ["git", "fetch"]:
+                seen.append(env)
+                return subprocess.CompletedProcess(args, 0, "", "")
+            return real(args, cwd, timeout, env)
+        with mock.patch.object(night, "sh", sh):
+            self.assertEqual(night.fetch_nights(self.repo), "")
+        self.assertEqual(len(seen), 1)
+        self.assertEqual(seen[0].get("GIT_TERMINAL_PROMPT"), "0")
+        self.assertIn("PATH", seen[0])  # окружение дополнено, а не заменено
+
     def test_task_stopped_by_the_cap_is_taken_again(self):
         self.start, self.windows, self.verdicts = [10], [14], [True]
         self.assertEqual(night.night(cap=1, today="2026-12-14")["verdict"], "потолок")

@@ -138,7 +138,8 @@ def fetch_nights(root):
     if sh(["git", "rev-parse", "--is-shallow-repository"], root).stdout.strip() == "true":
         args.insert(3, "--depth=1")
     try:
-        done = sh(args, root, timeout=180)
+        # без ключа git не ждёт пароль до таймаута, а сразу отказывает (ревью 2)
+        done = sh(args, root, timeout=180, env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
     except subprocess.TimeoutExpired:  # сеть повисла — это «сбой» ночи, а не трасса
         return "ветки прошлых ночей не забраны: git fetch не ответил за 180 с"
     return "" if done.returncode == 0 else "ветки прошлых ночей не забраны: " + (done.stderr or "").strip()[-200:]
@@ -917,6 +918,9 @@ def nights(count=1, cap=CAP, stop_at=STOP_AT, today=None, planted=False, audit_g
             last = logs[-1]
             if last["verdict"] in ("сбой", "потолок", "очередь пуста") or last.get("error"):
                 break
+            if start is None:  # без замера окна общий потолок не держится: каждая считала бы от себя (ревью 8б)
+                logs.append({"verdict": "потолок", "stop": "потолок: окно не измерено, следующая задача не начата"})
+                break
             why = over(last, start, cap, stop_at)
             if why:
                 logs.append({"verdict": "потолок", "stop": "следующая задача не начата: " + why})
@@ -977,6 +981,13 @@ def main(argv=None):
     if args[:1] != ["run"]:
         print(__doc__.strip().splitlines()[2].strip())
         return 2
+    count = 1
+    if "--tasks" in args:
+        value = args[args.index("--tasks") + 1:][:1]
+        if not value or not re.fullmatch(r"[0-9]+", value[0]) or int(value[0]) < 1:
+            print("--tasks ждёт число больше нуля", file=sys.stderr)
+            return 2
+        count = int(value[0])
     opts = {"cap": CAP, "stop_at": STOP_AT}
     for name in ("cap", "stop-at"):
         if "--" + name in args:
@@ -991,7 +1002,6 @@ def main(argv=None):
         opts["audit_gate"] = True
     if "--install-hooks" in args:
         sh([sys.executable, os.path.join(ROOT, "scripts", "install_hooks.py")], ROOT)
-    count = int(args[args.index("--tasks") + 1]) if "--tasks" in args else 1
     if "task" in opts or count <= 1:
         logs = [night(**opts)]
     else:
