@@ -1,0 +1,99 @@
+#!/usr/bin/env python3
+"""Калибровка автономии: сколько контроля человека нужно классу задач.
+
+  autonomy.py state [--class К] [--need 59] [--every 10] [--json] [файл.jsonl ...]
+
+Источник — записи прогонов в формате docs/runs/v1-results.jsonl (по умолчанию он): у записи
+`verdict` («принять» / «вернуть»), `audit` теневого аудита («чисто» / «брак»), `date`, `n`,
+необязательные `class` (по умолчанию «правка скрипта» — класс задач В1) и `planted`.
+
+Правило (ROADMAP, В4):
+  - класс, у которого `need` принятых подряд прошли теневой аудит без находок, переходит
+    на выборочный контроль: человек читает 1 задачу из `every`;
+  - любая находка (аудит «брак», в том числе поздняя — отдельной записью) возвращает класс
+    на полный контроль, и счёт подряд начинается с нуля.
+Подложенные задачи (`planted`) — проверка судьи, а не работа класса: в счёт не идут.
+Принятое без теневого аудита счёт не двигает и не сбрасывает: о нём ничего не известно.
+`need` по умолчанию 59: 0 находок из 59 — брак < 5 % с уверенностью 95 % (Ц1).
+"""
+import argparse
+import json
+import os
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+RESULTS = os.path.join(ROOT, "docs", "runs", "v1-results.jsonl")
+DEFAULT_CLASS = "правка скрипта"
+NEED = 59
+EVERY = 10
+FULL, SAMPLE = "полный", "выборочный"
+
+
+def load(paths):
+    records = []
+    for path in paths:
+        with open(path, encoding="utf-8") as f:
+            for line in f:
+                if line.strip():
+                    records.append(json.loads(line))
+    return records
+
+
+def klass(record):
+    return record.get("class") or DEFAULT_CLASS
+
+
+def state(records, cls=DEFAULT_CLASS, need=NEED, every=EVERY):
+    """Счёт подряд, режим контроля и нужно ли человеку читать следующую принятую задачу."""
+    mine = [r for r in records if klass(r) == cls and not r.get("planted")]
+    mine.sort(key=lambda r: (r.get("date") or "", r.get("n") or 0))
+    streak, unaudited, findings, last = 0, 0, 0, None
+    for r in mine:
+        if r.get("audit") == "брак":
+            streak, findings, last = 0, findings + 1, r
+        elif r.get("verdict") != "принять":
+            continue
+        elif r.get("audit") == "чисто":
+            streak += 1
+        else:
+            unaudited += 1
+    mode = SAMPLE if streak >= need else FULL
+    # В выборочном режиме читается каждая every-я принятая задача после перехода.
+    read_next = mode == FULL or (streak - need + 1) % every == 0
+    return {"class": cls, "streak": streak, "need": need, "every": every, "mode": mode,
+            "read_next": read_next, "findings": findings, "unaudited": unaudited,
+            "last_finding": ({"n": last.get("n"), "date": last.get("date")} if last else None)}
+
+
+def say(st):
+    lines = [f"Класс «{st['class']}»: принято подряд без находок {st['streak']} из {st['need']}."]
+    if st["mode"] == FULL:
+        lines.append("Контроль: полный — каждую принятую задачу читает человек.")
+    else:
+        lines.append(f"Контроль: выборочный — человек читает 1 задачу из {st['every']}; "
+                     f"следующую {'читать' if st['read_next'] else 'не читать'}.")
+    if st["last_finding"]:
+        lf = st["last_finding"]
+        lines.append(f"Последняя находка: задача {lf['n']}, {lf['date']} (всего находок {st['findings']}).")
+    if st["unaudited"]:
+        lines.append(f"Принято без теневого аудита: {st['unaudited']} — в счёт не идут.")
+    return "\n".join(lines)
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(prog="autonomy.py", description="Калибровка автономии класса задач")
+    sub = p.add_subparsers(dest="cmd", required=True)
+    s = sub.add_parser("state", help="режим контроля класса")
+    s.add_argument("files", nargs="*", default=[RESULTS])
+    s.add_argument("--class", dest="cls", default=DEFAULT_CLASS)
+    s.add_argument("--need", type=int, default=NEED)
+    s.add_argument("--every", type=int, default=EVERY)
+    s.add_argument("--json", action="store_true")
+    a = p.parse_args(argv)
+    st = state(load(a.files), a.cls, a.need, a.every)
+    print(json.dumps(st, ensure_ascii=False) if a.json else say(st))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
