@@ -120,6 +120,22 @@ class RegistryTest(unittest.TestCase):
         self.assertEqual(names(self.run_main("list", "--kind", "skill")[1]), ["plan-kit", "qa"])
         self.assertEqual(names(self.run_main("list", "--layer", "shelf", "--kind", "agent")[1]), ["py-reviewer"])
 
+    def test_list_unknown_filter_value_names_allowed_and_fails(self):
+        self.add_card("shelf/skills/plan/card.json",
+                      card("plan-kit", "skill", "shelf", "shelf/skills/qa/SKILL.md", stages=["план"]))
+        code, out = self.run_main("list", "--stage", "нет-такого")
+        self.assertEqual(code, 1)
+        for stage in registry.STAGES:
+            self.assertIn(stage, out)
+        for flag, allowed in (("--kind", ("agent", "skill")), ("--layer", ("core", "shelf"))):
+            code, out = self.run_main("list", flag, "нет-такого")
+            self.assertEqual(code, 1)
+            for value in allowed:
+                self.assertIn(value, out)
+        code, out = self.run_main("list", "--stage", "план")
+        self.assertEqual(code, 0)
+        self.assertIn("plan-kit", out)
+
     def test_duplicate_name(self):
         self.add_card("shelf/skills/qa2/card.json", card("qa", "skill", "shelf", "shelf/skills/qa/SKILL.md"))
         self.assertTrue(any("повторяется" in p for p in registry.problems()))
