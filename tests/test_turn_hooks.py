@@ -37,6 +37,10 @@ class Stand(unittest.TestCase):
     """Проект с ROUTE.md в git, соседняя папка без маршрута, свой HOME."""
 
     def setUp(self):
+        # PROVODNIK_* из окружения запускающего (роль приёмщика, предел итога) хук читает как свои
+        # настройки — в роли он молчит, и тесты краснеют; стенд задаёт их только сам, в тесте
+        for name in [n for n in os.environ if n.startswith("PROVODNIK_")]:
+            self.addCleanup(os.environ.__setitem__, name, os.environ.pop(name))
         self.tmp = tempfile.TemporaryDirectory()
         base = os.path.realpath(self.tmp.name)
         self.home = os.path.join(base, "home")
