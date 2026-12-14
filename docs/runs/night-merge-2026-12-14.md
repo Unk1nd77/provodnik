@@ -11,7 +11,7 @@
 | `origin/night/2026-12-13-6` | `--help` и `-h` у craft.py, decisions.py, defects.py, etalon.py, fresh | принять | нет | нет | 4 из 4 | кандидат |
 | `origin/night/2026-12-14-6` | `--help` и `-h` у craft.py, decisions.py, defects.py, etalon.py, fresh | принять | нет | — | — | повтор 2026-12-13-6 — не сливать |
 | `origin/night/2026-12-14-7` | `--help` и `-h` у holdout.py, radar.py, registry.py, sign.py, trace.py | принять | нет | нет | 4 из 4 | кандидат |
-| `origin/night/2026-12-14-8` | `scripts/hooks/journal.py`: `fixed()` прячет сбой хука, если файл хука | принять | нет | нет | 4 из 4 | кандидат |
+| `origin/night/2026-12-14-8` | `scripts/hooks/journal.py`: `fixed()` прячет сбой хука, если файл хука | принять | нет | tests/test_turn_hooks.py | — | конфликт с main — не сливать без разбора |
 | `origin/night/2026-12-14-9` | Условие «строка — запрос человека» (`type == user`, не `isMeta`, без ` | вернуть | нет | — | — | не принята — не сливать |
 | `origin/night/2026-12-14-10` | `tools/measure_cost_memory.py` без теста (доаудит 13.12, часть 2, един | принять | брак | — | — | аудит: брак — не сливать, сначала починка |
 
@@ -22,20 +22,26 @@ CI на слиянии всех: 4 из 4.
 
 ## Команды слияния (выполняет владелец, по порядку)
 
+Блок идёт в подоболочке с `set -e`: первая ошибка останавливает всё, незавершённое слияние дальше не продолжается.
+
 ```bash
+(
+set -e
 git switch main
 git pull --ff-only
-git merge --no-ff origin/night/2026-12-13-6 -m 'Ночь 2026-12-13-6: --help и -h у craft.py, decisions.py, defects.py,' || { python3 tools/night.py merge-fix && git commit --no-edit; }
-git merge --no-ff origin/night/2026-12-14-7 -m 'Ночь 2026-12-14-7: --help и -h у holdout.py, radar.py, registry.py, s' || { python3 tools/night.py merge-fix && git commit --no-edit; }
-git merge --no-ff origin/night/2026-12-14-8 -m 'Ночь 2026-12-14-8: scripts/hooks/journal.py: fixed() прячет сбой хука' || { python3 tools/night.py merge-fix && git commit --no-edit; }
+git merge --no-ff origin/night/2026-12-13-6 -m 'Ночь 2026-12-13-6: --help и -h у craft.py, decisions.py, defects.py,' || { python3 tools/night.py merge-fix && git commit --no-edit || exit 1; }
+git merge --no-ff origin/night/2026-12-14-7 -m 'Ночь 2026-12-14-7: --help и -h у holdout.py, radar.py, registry.py, s' || { python3 tools/night.py merge-fix && git commit --no-edit || exit 1; }
 python3 -W error::ResourceWarning -m unittest discover -s tests
+)
 ```
 
-Примечания (вручную, «Dark factory»):
+Примечания (вручную, «Dark factory», после пересборки 14.12 ~06:50):
+- `night/2026-12-14-8` до этой пересборки был кандидатом. Теперь он конфликтует с main в `tests/test_turn_hooks.py`:
+  main ушёл вперёд. Ветку надо пересобрать на новом main или слить вручную.
 - `night/2026-12-13-issue-16`: правку мутатора уже взял main (70ea1fe), правку `gate.py` переносит «Библиотека».
   Разбор: `docs/runs/night/review-2026-12-13-issue-16.md`. Ветку закрыть, не сливать.
-- `night/2026-12-14-10`: приёмщик принял (7 из 11, 4 «не проверено»), а теневой аудит нашёл брак: тест не ловит
-  подмену. Не сливать, пока работа не исправлена. Разбор — в `docs/runs/v2-acceptance-draft.md`.
-- `night/2026-12-14-9` вернули: мера задачи недостижима в её границах (разбор там же).
-- CI проверен на слиянии с origin/main на момент проверки. Если перед слиянием main ушёл вперёд, сначала
-  заново `python3 tools/night.py merge-check --out docs/runs/night-merge-2026-12-14.md`.
+- `night/2026-12-14-10`: приёмщик принял (7 из 11, 4 «не проверено»), теневой аудит нашёл брак — не сливать.
+  Разбор — в `docs/runs/v2-acceptance-draft.md`.
+- `night/2026-12-14-9` вернули: мера недостижима в границах задачи, это ловит `night.py queue --lint`.
+- CI проверен на слиянии с origin/main на момент проверки. Если main ушёл вперёд — сначала заново
+  `python3 tools/night.py merge-check --out docs/runs/night-merge-2026-12-14.md`.
