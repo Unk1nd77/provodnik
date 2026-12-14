@@ -5,6 +5,7 @@ import os
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from contextlib import redirect_stdout
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scripts"))
@@ -116,6 +117,74 @@ class StreakTest(unittest.TestCase):
             with redirect_stdout(out):
                 autonomy.main(["streak", path])
             self.assertEqual(out.getvalue().strip(), "Ц1: записей нет.")
+
+
+def night(i, **kw):
+    r = {"id": f"2026-12-20-{i}", "date": f"2026-12-20T{i:02d}:00", "verdict": "принять",
+         "branch": f"night/2026-12-20-{i}"}
+    r.update(kw)
+    return r
+
+
+class SourcesTest(unittest.TestCase):
+    """Ц1 по двум источникам: задачи В1 (v1-results.jsonl) и ночи (night.jsonl)."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.v1 = os.path.join(self.tmp.name, "v1.jsonl")
+        self.night = os.path.join(self.tmp.name, "night.jsonl")
+        for name, value in (("RESULTS", self.v1), ("NIGHT", self.night)):
+            patcher = unittest.mock.patch.object(autonomy, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def save(self, path, rows):
+        with open(path, "w", encoding="utf-8") as f:
+            f.write("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows))
+
+    def run_cli(self, *args):
+        out = io.StringIO()
+        with redirect_stdout(out):
+            self.assertEqual(autonomy.main(list(args)), 0)
+        return out.getvalue()
+
+    def test_night_finding_resets_the_count_of_v1_tasks(self):
+        self.save(self.v1, [clean(i) for i in range(59)])  # декабрь, 1-е число
+        self.save(self.night, [night(1, audit="чисто"), night(2, audit="брак"), night(3, audit="чисто")])
+        st = autonomy.state(autonomy.load(autonomy.sources()))
+        self.assertEqual((st["streak"], st["mode"]), (1, autonomy.FULL))
+        self.assertEqual(st["last_finding"]["ref"], "ночь 2026-12-20-2")
+        self.assertIn("Последняя находка: ночь 2026-12-20-2", self.run_cli("state"))
+
+    def test_v1_finding_counts_when_nights_are_present(self):
+        self.save(self.night, [night(1, audit="чисто")])
+        self.save(self.v1, [clean(1), clean(25000, audit="брак")])  # задача после ночи по дате (26-е)
+        st = autonomy.state(autonomy.load(autonomy.sources()))
+        self.assertEqual((st["streak"], st["last_finding"]["ref"]), (0, "задача 25000"))
+
+    def test_night_without_audit_and_stopped_nights_do_not_move_the_count(self):
+        self.save(self.v1, [clean(i) for i in range(3)])
+        self.save(self.night, [night(1), night(2, verdict="сигнал"), night(3, verdict="потолок")])
+        st = autonomy.state(autonomy.load(autonomy.sources()))
+        self.assertEqual((st["streak"], st["unaudited"]), (3, 1))
+
+    def test_missing_night_file_is_fine(self):
+        self.save(self.v1, [clean(1)])
+        self.assertEqual(autonomy.sources(), [self.v1])
+        self.assertIn("1 из 59", self.run_cli("streak"))
+
+    def test_report_line_per_class_with_what_returned_to_full(self):
+        self.save(self.v1, [clean(i, cls="а") for i in range(59)] + [clean(1, cls="б"), clean(2, cls="б", audit="брак")])
+        self.save(self.night, [night(1, **{"class": "в"})])
+        lines = self.run_cli("report").splitlines()
+        self.assertEqual(len(lines), 3)
+        self.assertIn("«а»: подряд без находок 59 из 59, контроль выборочный; находок не было", lines[0])
+        self.assertIn("«б»: подряд без находок 0 из 59, контроль полный; на полный вернула находка: задача 2", lines[1])
+        self.assertIn("«в»: подряд без находок 0 из 59, контроль полный; находок не было", lines[2])
+
+    def test_report_without_records(self):
+        self.assertEqual(self.run_cli("report").strip(), "Автономия: записей нет.")
 
 
 if __name__ == "__main__":

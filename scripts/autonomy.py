@@ -3,10 +3,12 @@
 
   autonomy.py state [--class К] [--need 59] [--every 10] [--json] [файл.jsonl ...]
   autonomy.py streak [--need 59] [--json] [файл.jsonl ...]   — счётчик Ц1 по всем классам
+  autonomy.py report [--need 59] [файл.jsonl ...]            — строка на класс для ночного свода
 
-Источник — записи прогонов в формате docs/runs/v1-results.jsonl (по умолчанию он): у записи
-`verdict` («принять» / «вернуть»), `audit` теневого аудита («чисто» / «брак»), `date`, `n`,
-необязательные `class` (по умолчанию «правка скрипта» — класс задач В1) и `planted`.
+Источники по умолчанию — docs/runs/v1-results.jsonl (задачи В1) и docs/runs/night.jsonl (ночи), какие есть.
+У записи `verdict` («принять» / «вернуть»), `audit` теневого аудита («чисто» / «брак»), `date`,
+`n` (задача) или `id` (ночь), необязательные `class` (по умолчанию «правка скрипта» — класс задач В1
+и ночей) и `planted`. Ночь без поля `audit` — принятое без аудита.
 
 Правило (ROADMAP, В4):
   - класс, у которого `need` принятых подряд прошли теневой аудит без находок, переходит
@@ -24,6 +26,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RESULTS = os.path.join(ROOT, "docs", "runs", "v1-results.jsonl")
+NIGHT = os.path.join(ROOT, "docs", "runs", "night.jsonl")
 DEFAULT_CLASS = "правка скрипта"
 NEED = 59
 EVERY = 10
@@ -40,6 +43,16 @@ def load(paths):
     return records
 
 
+def sources():
+    return [p for p in (RESULTS, NIGHT) if os.path.exists(p)]
+
+
+def ref(record):
+    if record.get("n") is not None:
+        return f"задача {record['n']}"
+    return f"ночь {record.get('id', '—')}"
+
+
 def klass(record):
     return record.get("class") or DEFAULT_CLASS
 
@@ -47,7 +60,7 @@ def klass(record):
 def state(records, cls=DEFAULT_CLASS, need=NEED, every=EVERY):
     """Счёт подряд, режим контроля и нужно ли человеку читать следующую принятую задачу."""
     mine = [r for r in records if klass(r) == cls and not r.get("planted")]
-    mine.sort(key=lambda r: (r.get("date") or "", r.get("n") or 0))
+    mine.sort(key=lambda r: (r.get("date") or "", r.get("n") if isinstance(r.get("n"), int) else 0))
     streak, unaudited, findings, last = 0, 0, 0, None
     for r in mine:
         if r.get("audit") == "брак":
@@ -63,7 +76,7 @@ def state(records, cls=DEFAULT_CLASS, need=NEED, every=EVERY):
     read_next = mode == FULL or (streak - need + 1) % every == 0
     return {"class": cls, "streak": streak, "need": need, "every": every, "mode": mode,
             "read_next": read_next, "findings": findings, "unaudited": unaudited,
-            "last_finding": ({"n": last.get("n"), "date": last.get("date")} if last else None)}
+            "last_finding": ({"n": last.get("n"), "ref": ref(last), "date": last.get("date")} if last else None)}
 
 
 def say(st):
@@ -75,7 +88,7 @@ def say(st):
                      f"следующую {'читать' if st['read_next'] else 'не читать'}.")
     if st["last_finding"]:
         lf = st["last_finding"]
-        lines.append(f"Последняя находка: задача {lf['n']}, {lf['date']} (всего находок {st['findings']}).")
+        lines.append(f"Последняя находка: {lf['ref']}, {lf['date']} (всего находок {st['findings']}).")
     if st["unaudited"]:
         lines.append(f"Принято без теневого аудита: {st['unaudited']} — в счёт не идут.")
     return "\n".join(lines)
@@ -101,25 +114,46 @@ def say_streaks(rows):
     return "\n".join(lines)
 
 
+def report(records, need=NEED, every=EVERY):
+    """Для ночного свода: по строке на класс — счёт, контроль и что вернуло на полный."""
+    classes = sorted({klass(r) for r in records if not r.get("planted")})
+    if not classes:
+        return "Автономия: записей нет."
+    lines = []
+    for cls in classes:
+        st = state(records, cls, need, every)
+        lf = st["last_finding"]
+        back = f"на полный вернула находка: {lf['ref']}, {lf['date']}" if lf else "находок не было"
+        lines.append(f"Класс «{cls}»: подряд без находок {st['streak']} из {need}, контроль {st['mode']}; {back}.")
+    return "\n".join(lines)
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(prog="autonomy.py", description="Калибровка автономии класса задач")
     sub = p.add_subparsers(dest="cmd", required=True)
     s = sub.add_parser("state", help="режим контроля класса")
-    s.add_argument("files", nargs="*", default=[RESULTS])
+    s.add_argument("files", nargs="*")
     s.add_argument("--class", dest="cls", default=DEFAULT_CLASS)
     s.add_argument("--need", type=int, default=NEED)
     s.add_argument("--every", type=int, default=EVERY)
     s.add_argument("--json", action="store_true")
     c = sub.add_parser("streak", help="счётчик Ц1 по всем классам")
-    c.add_argument("files", nargs="*", default=[RESULTS])
+    c.add_argument("files", nargs="*")
     c.add_argument("--need", type=int, default=NEED)
     c.add_argument("--json", action="store_true")
+    r = sub.add_parser("report", help="строка на класс для ночного свода")
+    r.add_argument("files", nargs="*")
+    r.add_argument("--need", type=int, default=NEED)
     a = p.parse_args(argv)
+    records = load(a.files or sources())
+    if a.cmd == "report":
+        print(report(records, a.need))
+        return 0
     if a.cmd == "streak":
-        rows = streaks(load(a.files), a.need)
+        rows = streaks(records, a.need)
         print(json.dumps(rows, ensure_ascii=False) if a.json else say_streaks(rows))
         return 0
-    st = state(load(a.files), a.cls, a.need, a.every)
+    st = state(records, a.cls, a.need, a.every)
     print(json.dumps(st, ensure_ascii=False) if a.json else say(st))
     return 0
 
