@@ -73,7 +73,7 @@ class ProposeTest(unittest.TestCase):
                 dict(run(4), task="задача 2")]
         found = observe.propose(rows, [], CHARTER)
         self.assertEqual(where(found), ["очередь", "factory.json → night.cap", "factory.json → night.signals",
-                                        "очередь", "очередь"])
+                                        "factory.json → night.acceptance", "очередь", "очередь"])
         self.assertIn("сигнал «проглоченная ошибка» в настоящих прогонах: 1", texts(found))
         self.assertIn("аудит нашёл брак в 1 из 1", texts(found))
         self.assertIn("задача шла 2 раза", texts(found))
@@ -83,6 +83,18 @@ class ProposeTest(unittest.TestCase):
     def test_repeat_after_cap_is_not_a_repeat(self):
         rows = [run(1, verdict="потолок", usd=None), dict(run(2), task="задача 1")]
         self.assertNotIn("задача шла", texts(observe.propose(rows, [], CHARTER)))
+
+    def test_accepted_with_defect_proposes_a_test_check_before_accept(self):
+        rows = [run(1, audit="брак: тест зелёный при сломанном коде"), run(2, audit="чисто"),
+                run(3, verdict="вернуть", audit="брак")]
+        found = observe.propose(rows, [], CHARTER)
+        acceptance = [f for f in found if f[0] == "factory.json → night.acceptance"]
+        self.assertEqual(len(acceptance), 1)
+        self.assertTrue(acceptance[0][1].startswith("приёмщик принял, а аудит нашёл брак: 1 из 2 принятых с аудитом"))
+        self.assertIn("падать на базе", acceptance[0][1])
+        self.assertEqual(acceptance[0][2], "2026-12-14-1")
+        self.assertFalse([f for f in observe.propose([run(1, audit="брак", verdict="вернуть")], [], CHARTER)
+                          if f[0] == "factory.json → night.acceptance"])
 
     def test_probes_are_not_runs(self):
         rows = [run(1), dict(run(2, verdict="сигнал", alarms=[{"kind": "x"}]), id="2026-12-13-plant-test"),
@@ -151,6 +163,13 @@ class MainTest(unittest.TestCase):
         with open(target) as handle:
             self.assertIn("вилка занижена", handle.read())
 
+    def test_tag_names_the_file(self):
+        target = os.path.join(ROOT, "docs", "runs", "observer-2000-01-03-after-6.md")
+        self.addCleanup(lambda: os.path.exists(target) and os.remove(target))
+        code, out = self.call("--rows", self.rows, "--fences", self.fences, "--date", "2000-01-03", "--tag", "after-6")
+        self.assertEqual(code, 0)
+        self.assertTrue(os.path.exists(target))
+
     def test_nothing_to_propose_says_so(self):
         with open(self.rows, "w") as handle:
             handle.write(json.dumps(run(1)) + "\n")
@@ -166,6 +185,8 @@ class MainTest(unittest.TestCase):
         code, out = self.call("--rows", self.rows, "--print")
         self.assertEqual((code, out.startswith("Не сделано: ") and ":3: не JSON" in out), (2, True))
         self.assertEqual(self.call("--help")[0], 0)
+        code, out = self.call("--rows", self.rows, "--tag", "../x")
+        self.assertEqual((code, out.strip()), (2, "Не сделано: --tag — буквы, цифры и «-», а не ../x"))
         code, out = self.call("--rows", self.rows, "--date", "../../x")
         self.assertEqual((code, out.strip()), (2, "Не сделано: --date ждёт ГГГГ-ММ-ДД, а не ../../x"))
 

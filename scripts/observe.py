@@ -1,20 +1,21 @@
 #!/usr/bin/env python3
 """В6 «наблюдатель»: по оценкам ночных прогонов и журналу оград — предложения к уставу (factory.json) и очереди.
 
-  observe.py [--rows <ночи.jsonl>] [--fences <журнал.jsonl>] [--date ГГГГ-ММ-ДД] [--print]
+  observe.py [--rows <ночи.jsonl>] [--fences <журнал.jsonl>] [--date ГГГГ-ММ-ДД] [--tag <метка>] [--print]
 
 Строки ночей (как пишет tools/night.py): verdict, rounds (круги), usd против forecast (вилка),
 alarms (сигналы), audit («чисто»/«брак»), stop, window. Без --rows — последние строки веток night/*
 (своих и origin) и docs/runs/night.jsonl, по одной на id. Пробы (id …-test, planted) не считаются.
 Журнал оград — ~/.claude/provodnik/fences.jsonl (scripts/hooks/fences.py).
 
-Пишет только docs/runs/observer-<дата>.md (с --print — только на экран). Устав и очередь не правит:
+Пишет только docs/runs/observer-<дата>[-<метка>].md (с --print — только на экран); метка — буквы, цифры, «-». Устав и очередь не правит:
 каждое предложение — с доводом из данных, принимает человек.
 Код выхода: 0 — записано (или предложений нет), 2 — ошибка входа.
 """
 import datetime
 import json
 import os
+import re
 import subprocess
 import sys
 
@@ -166,6 +167,13 @@ def propose(rows, fence_rows, data):
 
     defect = [r for r in runs if str(r.get("audit", "")).startswith("брак")]
     audited = [r for r in runs if r.get("audit") and r.get("audit") != "нет"]
+    missed = [r for r in defect if r.get("verdict") == "принять"]
+    if missed:
+        out.append(("factory.json → night.acceptance", f"приёмщик принял, а аудит нашёл брак: {len(missed)} из "
+                    f"{len([r for r in audited if r.get('verdict') == 'принять'])} принятых с аудитом — до «принять» "
+                    "проверять сам новый тест подменой: он должен падать на базе (код до правки) и на мутанте "
+                    "изменённых строк (tools/measure_mutants.py по файлу задачи); тест, зелёный при сломанном коде, "
+                    "— «вернуть» с этой причиной", ", ".join(r["id"] for r in missed)))
     if defect:
         out.append(("очередь", f"аудит нашёл брак в {len(defect)} из {len(audited)} — задача на починку в очередь "
                     "и сценарий приёмки на этот случай", ", ".join(r["id"] for r in defect)))
@@ -223,7 +231,7 @@ def main(argv):
     if argv[:1] in (["-h"], ["--help"]):
         print(__doc__)
         return 0
-    opts = {"--rows": None, "--fences": None, "--date": datetime.date.today().isoformat()}
+    opts = {"--rows": None, "--fences": None, "--date": datetime.date.today().isoformat(), "--tag": ""}
     show = "--print" in argv
     args = [a for a in argv if a != "--print"]
     while args:
@@ -236,6 +244,9 @@ def main(argv):
         datetime.date.fromisoformat(opts["--date"])
     except ValueError:
         print(f"Не сделано: --date ждёт ГГГГ-ММ-ДД, а не {opts['--date']}")
+        return 2
+    if opts["--tag"] and not re.fullmatch(r"[\w-]+", opts["--tag"]):
+        print(f"Не сделано: --tag — буквы, цифры и «-», а не {opts['--tag']}")
         return 2
     try:
         rows = last_per_id(read_jsonl(opts["--rows"])) if opts["--rows"] else branch_rows()
@@ -252,7 +263,8 @@ def main(argv):
     if show:
         print(text, end="")
         return 0
-    target = os.path.join(ROOT, "docs", "runs", f"observer-{opts['--date']}.md")
+    tag = f"-{opts['--tag']}" if opts["--tag"] else ""
+    target = os.path.join(ROOT, "docs", "runs", f"observer-{opts['--date']}{tag}.md")
     with open(target, "w", encoding="utf-8") as handle:
         handle.write(text)
     print(text, end="")
