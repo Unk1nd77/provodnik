@@ -303,13 +303,21 @@ def main():
 
 if __name__ == "__main__":
     try:
-        main()
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import fences  # журнал решений оград: что запрещено, что пропущено (уборка устава)
+        fences.run("guard", main)
     except SystemExit:
         raise
     except Exception:  # сбой ограды не пропускает молча: действие ждёт слова человека
         try:
             import journal
             journal.crashed("guard")
+        except Exception:  # noqa: BLE001
+            pass
+        try:  # сбой — тоже решение ограды: в журнал (ask ниже завершает процесс)
+            import fences
+            fences.record("guard", {}, json.dumps({"hookSpecificOutput": {"permissionDecision": "ask",
+                                                                         "permissionDecisionReason": "сторож упал"}}))
         except Exception:  # noqa: BLE001
             pass
         ask("сторож упал и не смог проверить действие (сбой записан в ~/.claude/provodnik/hook-errors.log). "

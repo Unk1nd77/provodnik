@@ -345,10 +345,16 @@ def flush_notes():
                          ensure_ascii=False))
 
 
+def body():
+    main()
+    flush_notes()
+
+
 if __name__ == "__main__":
     try:
-        main()
-        flush_notes()
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import fences  # журнал решений оград: что запрещено, что пропущено (уборка устава)
+        fences.run("gate", body)
     except Exception:  # сбой ворот не пропускает молча: действие ждёт слова человека
         try:
             sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -362,3 +368,9 @@ if __name__ == "__main__":
             "permissionDecisionReason": "Ворота Проводника упали и не смогли проверить действие (сбой записан в "
                                         "~/.claude/provodnik/hook-errors.log). Подтверди, если действие безопасно.",
         }}, ensure_ascii=False))
+        try:  # сбой — тоже решение ограды: в журнал
+            import fences
+            fences.record("gate", {}, json.dumps({"hookSpecificOutput": {"permissionDecision": "ask",
+                                                                       "permissionDecisionReason": "Ворота Проводника упали"}}))
+        except Exception:  # noqa: BLE001
+            pass
