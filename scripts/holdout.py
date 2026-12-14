@@ -3,7 +3,11 @@
 
   holdout.py write  <проект> [--words <файл со словами человека>]   # пишет сценарии (отдельный процесс)
   holdout.py count  <проект>                                         # сколько сценариев, без содержания
-  holdout.py accept <проект> [--step <шаг>] [--budget <долларов>]    # приёмка (отдельный процесс)
+  holdout.py accept <проект> [--step <шаг>] [--budget <долларов>] [--base <коммит>]   # приёмка
+
+Задача просит тест (в route/words.md есть «тест») — «принять» засчитывается, только если новый тест зелёный
+на готовом коде и красный на сломанном: на коде до правки (--base, иначе начало ветки от main) или на логических
+мутантах кода задачи (убито ≥ 80 %). Иначе — «вернуть» с причиной (устав, night.acceptance).
 
 Сценарии лежат вне проекта: ~/.provodnik/holdout/<проект>-<отпечаток>/scenarios.md.
 Пишет и читает их только отдельный процесс `claude -p` с переменной PROVODNIK_ROLE
@@ -101,6 +105,90 @@ TEST_TASK = re.compile(r"тест", re.I)
 BREAKS = re.compile(r"Тест ловит поломку:\s*(да|нет)\b", re.I)
 
 
+LOGIC = ("cmp", "andor", "not", "return", "continue")  # виды мутантов логики; константы и вызовы — не логика
+MUTANT_SHARE, MUTANT_LIMIT, TEST_TIMEOUT = 0.8, 40, 120
+
+
+def changed_files(project, base):
+    """Файлы, которые работа поменяла от base: в коммитах, в рабочей папке и новые неотслеживаемые."""
+    names = rules.git(project, "diff", "--name-only", "--no-renames", base).splitlines()
+    names += rules.git(project, "ls-files", "--others", "--exclude-standard").splitlines()
+    return sorted({n for n in names if n and os.path.exists(os.path.join(project, n))})
+
+
+def base_of(project, opt):
+    """База работы: --base или начало ночной ветки (merge-base с main); не узнать — пусто."""
+    if opt.get("base"):
+        return rules.git(project, "rev-parse", "--verify", "--quiet", opt["base"] + "^{commit}").strip()
+    for rev in ("main", "origin/main"):
+        found = rules.git(project, "merge-base", "HEAD", rev).strip()
+        if found:
+            return found
+    return ""
+
+
+def breakage(project, base, words, limit=MUTANT_LIMIT):
+    """Правило night.acceptance: новый тест зелёный на готовом коде и красный на сломанном — на коде до правки
+    или на логических мутантах (убито не меньше MUTANT_SHARE). Пусто — правило соблюдено, иначе — почему нет.
+
+    Проверка — в копиях, проект не трогается: так «тест ловит поломку» проверяет программа, а не слово приёмщика."""
+    import shutil
+    import tempfile
+    sys.path.insert(0, os.path.join(ROOT, "tools"))
+    import alarms
+    import measure_mutants as mm
+    if not base:
+        return "база работы не найдена — нечем сломать код"
+    changed = changed_files(project, base)
+    tests = [n for n in changed if n.endswith(".py") and alarms.is_test(n)]
+    if not tests:
+        return "задача просит тест, а новых или изменённых тестов на Python нет"
+    modules = [n[:-3].replace("/", ".") for n in tests]
+    work = tempfile.mkdtemp(prefix="breakage-")
+    try:
+        ready = os.path.join(work, "ready")
+        shutil.copytree(project, ready, ignore=shutil.ignore_patterns(".git", "__pycache__"))
+        if not mm.run_tests(ready, modules, TEST_TIMEOUT):
+            return f"новый тест красный на готовом коде ({', '.join(tests)}) — тест должен быть зелёным на работе"
+        before = os.path.join(work, "before")
+        mm.export(base, before, project)
+        for name in tests:
+            os.makedirs(os.path.dirname(os.path.join(before, name)) or before, exist_ok=True)
+            shutil.copy(os.path.join(project, name), os.path.join(before, name))
+        if not mm.run_tests(before, modules, TEST_TIMEOUT):
+            return ""  # на коде до правки тест красный — поломку ловит
+        named = [n for n in rules.git(project, "ls-files").splitlines() if n.endswith(".py")
+                 and not alarms.is_test(n) and os.path.basename(n) in words]
+        targets = sorted({n for n in changed if n.endswith(".py") and not alarms.is_test(n)} | set(named))
+        if not targets:
+            return "на коде до правки новый тест зелёный, а ломать нечего: код задачи не назван и не менялся"
+        sites = [(t, s) for t in targets for s in mm.sites(mm.ast.parse(open(os.path.join(ready, t)).read()))
+                 if s[1].startswith(LOGIC)]
+        if not sites:
+            return f"на коде до правки новый тест зелёный, а в {', '.join(targets)} нет логики для мутантов"
+        sites = sites[::max(1, len(sites) // limit)][:limit]  # равномерно по файлу: каждый N-й
+        survived = []
+        for target, site in sites:
+            path = os.path.join(ready, target)
+            with open(path) as handle:
+                source = handle.read()
+            try:
+                with open(path, "w") as handle:
+                    handle.write(mm.mutant(source, site))
+                if mm.run_tests(ready, modules, TEST_TIMEOUT):
+                    survived.append(f"{target}:{site[2]}")
+            finally:
+                with open(path, "w") as handle:
+                    handle.write(source)
+        killed = len(sites) - len(survived)
+        if killed < MUTANT_SHARE * len(sites):
+            return (f"новый тест не отличает сломанный код: на коде до правки зелёный, логических мутантов убито "
+                    f"{killed} из {len(sites)} (нужно {MUTANT_SHARE:.0%}); выжили {', '.join(survived[:5])}")
+        return ""
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
 def words_of(project):
     """Слова задачи человека (route/words.md — их пишут прогонщики ночи и В1; holdout.py write --words)."""
     try:
@@ -152,7 +240,10 @@ def accept(project, opt):
         raise ValueError("приёмщик не отделил часть для строителя — отчёт не сохранён, повтори приёмку")
     passed = re.search(r"Пройдено:\s*(\d+)\s*из\s*(\d+)", public)
     verdict = "принять" if re.search(r"Вердикт:\s*принять", public, re.I) else "вернуть"
-    why = mismatch(public, total, words_of(project)) if verdict == "принять" else ""
+    words = words_of(project)
+    why = mismatch(public, total, words) if verdict == "принять" else ""
+    if verdict == "принять" and not why and TEST_TASK.search(words):  # night.acceptance: проверка программой
+        why = breakage(project, base_of(project, opt), words)
     if why:  # слово «принять» не сходится со счётом — решает счёт (В1: 5 из 16 принятых были при N < M)
         verdict = "вернуть"
         public = public.rstrip() + f"\n\nВердикт «принять» не засчитан: {why}.\n"

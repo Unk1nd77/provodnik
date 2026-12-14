@@ -90,10 +90,14 @@ class NightSectionTest(unittest.TestCase):
     def test_acceptance_rule_is_held_by_code_and_proposal_is_marked(self):
         acceptance = self.data["night"]["acceptance"]
         self.assertEqual(acceptance["enforced_by"], "scripts/holdout.py")
-        self.assertTrue(acceptance["proposed"]["status"].startswith("предложено ночью 14.12"))
+        self.assertNotIn("proposed", acceptance)  # владелец включил правило 14.12 14:55
+        self.assertEqual((acceptance["test_green_on"], acceptance["test_red_on"]), (["ready"], ["base", "mutants"]))
+        self.assertIn("красный на готовом коде — тоже «вернуть»", acceptance["rule"])
+        with open(os.path.join(factory.ROOT, acceptance["enforced_by"])) as handle:
+            self.assertIn("def breakage(", handle.read())
 
         def unmark(d):
-            d["night"]["acceptance"]["proposed"]["status"] = "включено"
+            d["night"]["acceptance"]["proposed"] = {"status": "включено"}
             d["night"]["acceptance"]["enforced_by"] = "scripts/нет.py"
         problems = self.broken(unmark)
         self.assertIn("night.acceptance: enforced_by scripts/нет.py — файла нет", problems)
