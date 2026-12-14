@@ -1,0 +1,130 @@
+diff --git a/docs/runs/night-queue.md b/docs/runs/night-queue.md
+index c9a732d..5034fe9 100644
+--- a/docs/runs/night-queue.md
++++ b/docs/runs/night-queue.md
+@@ -23,10 +23,10 @@
+   (аудит 13.12, находка 5 закрыта только для steps/check/cost — e99defd). Тест — как tests/test_help.py.
+ - [ ] `--help` и `-h` у holdout.py, radar.py, registry.py, sign.py, trace.py печатают справку и выходят
+   с кодом 0, alarms.py — тоже 0 вместо 2. Без аргументов — прежний код. Тест — в tests/test_help.py.
+-- [ ] `scripts/hooks/journal.py`: `fixed()` прячет сбой хука, если файл хука новее сбоя, но время файла
++- [x] `scripts/hooks/journal.py`: `fixed()` прячет сбой хука, если файл хука новее сбоя, но время файла
+   меняют и `git checkout`/pull — тогда прячется и ещё не починенный сбой. Прятать, только если и строки
+   из места сбоя (текст после « @ » в журнале) в файле хука больше нет. Тест: файл новее сбоя, строка
+-  сбоя на месте — сбой виден; строки нет — не виден.
++  сбоя на месте — сбой виден; строки нет — не виден. — принять, отчёт `docs/runs/night/2026-12-14-8.md`
+ - [ ] Условие «строка — запрос человека» (`type == user`, не `isMeta`, без `tool_result`) записано
+   дважды — в `scripts/trace.py` (parse) и `scripts/cost.py` (turns_of). Вынести в одну функцию
+   `trace.is_prompt(row, content)` и вызвать в обоих местах. Мера: условие в коде одно (grep `isMeta`
+diff --git a/docs/runs/night.jsonl b/docs/runs/night.jsonl
+index f2fe283..7a1aae7 100644
+--- a/docs/runs/night.jsonl
++++ b/docs/runs/night.jsonl
+@@ -1 +1,2 @@
+ {"id": "2026-12-12-1", "task": "Хуки Проводника не падают на входе с управляющими символами в строках (в журнале сбоев 04.12: guard — JSONDecodeError «Invalid control character»). Упавший хук молча пропускает действие: сторож и ворота в это время не работают.", "base": "d4123cc1bb3f5a884593d65c963d241360330d4e", "rounds": [{"verdict": "принять", "builder_error": false, "passed": "Пройдено: 8 из 8"}], "alarms": [], "window": {"five_hour": 70.0, "seven_day": 39.0}, "branch": "night/2026-12-12-1", "scenarios": ["Скрытых сценариев: 8 (добавлено 8). Текст строителю не показывается. Стоило $0.16."], "verdict": "принять", "minutes": 3.1, "date": "2026-12-12T23:04"}
++{"id": "2026-12-14-8", "task": "`scripts/hooks/journal.py`: `fixed()` прячет сбой хука, если файл хука новее сбоя, но время файла меняют и `git checkout`/pull — тогда прячется и ещё не починенный сбой. Прятать, только если и строки из места сбоя (текст после « @ » в журнале) в файле хука больше нет. Тест: файл новее сбоя, строка сбоя на месте — сбой виден; строки нет — не виден.", "base": "890e46c2eaf3ce3154b6380df134f447d7a068d2", "rounds": [{"verdict": "вернуть", "builder_error": false, "passed": "Пройдено: 9 из 10"}, {"verdict": "вернуть", "builder_error": false, "passed": "Пройдено: 9 из 10"}, {"verdict": "принять", "builder_error": false, "passed": "Пройдено: 10 из 10"}], "alarms": [], "window": {"five_hour": 33.0, "seven_day": 78.0}, "forecast": {"low": 0.46, "high": 0.99, "named": "2026-12-14T01:07:52", "source": "price.py spread по 19 прошлым задачам"}, "usd": 1.206, "date": "2026-12-14T01:07:52", "branch": "night/2026-12-14-8", "run_url": "https://claude.ai/code/session_01CxKyQpBi29goMNTEuRi1NA", "step": "приёмка, круг 3", "scenarios": ["Скрытых сценариев: 10 (добавлено 10). Текст строителю не показывается. Стоило $0.19."], "start": 26.0, "verdict": "принять", "minutes": 13.3, "score": "принять, пройдено: 10 из 10, кругов 3, расход выше вилки", "report_url": "https://github.com/Unk1nd77/provodnik/blob/night/2026-12-14-8/docs/runs/night/2026-12-14-8.md"}
+diff --git a/docs/runs/night/2026-12-14-8.md b/docs/runs/night/2026-12-14-8.md
+new file mode 100644
+index 0000000..ad4e2c6
+--- /dev/null
++++ b/docs/runs/night/2026-12-14-8.md
+@@ -0,0 +1,18 @@
++# Ночь 2026-12-14-8
++
++Задача: `scripts/hooks/journal.py`: `fixed()` прячет сбой хука, если файл хука новее сбоя, но время файла меняют и `git checkout`/pull — тогда прячется и ещё не починенный сбой. Прятать, только если и строки из места сбоя (текст после « @ » в журнале) в файле хука больше нет. Тест: файл новее сбоя, строка сбоя на месте — сбой виден; строки нет — не виден.
++
++Итог: **принять**
++Оценка: принять, пройдено: 10 из 10, кругов 3, расход выше вилки
++Последний шаг: приёмка, круг 3
++Расход: $1.21
++Прогон: https://claude.ai/code/session_01CxKyQpBi29goMNTEuRi1NA
++Отчёт на GitHub: https://github.com/Unk1nd77/provodnik/blob/night/2026-12-14-8/docs/runs/night/2026-12-14-8.md
++- круг 1: вернуть Пройдено: 9 из 10
++- круг 2: вернуть Пройдено: 9 из 10
++- круг 3: принять Пройдено: 10 из 10
++Расход $1.21 при вилке $0.46–$0.99, названной до работы (price.py spread по 19 прошлым задачам); короткий замер окна в расход не входит (≤ $0.05).
++Окно подписки после ночи: 5 ч — 33.0 %, 7 дн — 78.0 %.
++
++Ветка `night/2026-12-14-8`, база `890e46c`, 13.3 мин.
++Ждёт человека: слить ветку после просмотра.
+diff --git a/scripts/hooks/journal.py b/scripts/hooks/journal.py
+index a0a7f4d..ac29c6e 100644
+--- a/scripts/hooks/journal.py
++++ b/scripts/hooks/journal.py
+@@ -2,6 +2,7 @@
+ каждая проглоченная ошибка — строка в ~/.claude/provodnik/hook-errors.log."""
+ import datetime
+ import os
++import re
+ import traceback
+ 
+ PATH = os.path.expanduser("~/.claude/provodnik/hook-errors.log")
+@@ -27,16 +28,41 @@ def crashed(hook):
+ HOOKS = os.path.dirname(os.path.abspath(__file__))
+ 
+ 
++_TEXTS = {}   # (путь, время, размер) -> (текст файла хука, найденные места): файл читаем один раз
++
++
++def _has(path, stat, place):
++    """Есть ли строка в файле хука. Ответ помним: одно и то же место сбоя в журнале повторяется много раз."""
++    key = (path, stat.st_mtime_ns, stat.st_size)
++    if key not in _TEXTS:
++        with open(path, encoding="utf-8") as handle:
++            _TEXTS[key] = (handle.read(), {})
++    text, found = _TEXTS[key]
++    if place not in found:
++        found[place] = place in text
++    return found[place]
++
++
+ def fixed(line, hooks=HOOKS):
+     """Файл упавшего хука изменён позже сбоя — сбой, скорее всего, уже исправлен, пугать им незачем.
+-    Время в журнале — до секунды, поэтому «позже» — больше чем на секунду."""
++    Время в журнале — до секунды, поэтому «позже» — больше чем на секунду. Время файла меняют и git checkout/pull,
++    поэтому одного времени мало: если в журнале записано место сбоя (текст после « @ ») и эта строка
++    в файле хука всё ещё есть — сбой не починен, прятать его нельзя."""
+     try:
+         when = datetime.datetime.fromisoformat(line[:19])
+         hook = line[20:].split(":", 1)[0].strip()
+-        changed = os.path.getmtime(os.path.join(hooks, hook + ".py"))
++        path = os.path.join(hooks, hook + ".py")
++        stat = os.stat(path)
++        changed = stat.st_mtime
++        if datetime.datetime.fromtimestamp(changed) <= when + datetime.timedelta(seconds=1):
++            return False
++        place = line.split(" @ ", 1)[1] if " @ " in line else ""
++        place = re.sub(r"\s*\[[^\[\]]*\]$", "", place).strip()  # хвост « [папка копии]» — не место сбоя
++        if place:
++            return not _has(path, stat, place)
+     except (ValueError, OSError):
+         return False
+-    return datetime.datetime.fromtimestamp(changed) > when + datetime.timedelta(seconds=1)
++    return True
+ 
+ 
+ def recent(hours=24, root=ROOT, hooks=HOOKS):
+diff --git a/tests/test_turn_hooks.py b/tests/test_turn_hooks.py
+index 13ffee5..a3b70c9 100644
+--- a/tests/test_turn_hooks.py
++++ b/tests/test_turn_hooks.py
+@@ -729,6 +729,20 @@ class JournalTests(Stand):
+         self.assertEqual(count, 2)
+         self.assertIn(" trace_hook: ", last)
+ 
++    def test_newer_hook_file_hides_crash_only_if_crash_line_is_gone(self):
++        """git checkout/pull меняет время файла: строка сбоя на месте — сбой ещё виден, строки нет — спрятан."""
++        sys.path.insert(0, HOOKS)
++        import journal
++        hooks = os.path.join(self.home, "hooks")
++        os.makedirs(hooks, exist_ok=True)
++        crash = (datetime.datetime.now() - datetime.timedelta(hours=2)).isoformat(timespec="seconds")
++        line = f"{crash} guard: KeyError: 'x' @ value = data['x'] [/копия]"
++        path = self.put("guard.py", "def f(data):\n    value = data['x']\n", base=hooks)  # файл новее сбоя
++        self.assertFalse(journal.fixed(line, hooks))
++        with open(path, "w") as handle:
++            handle.write("def f(data):\n    value = data.get('x')\n")
++        self.assertTrue(journal.fixed(line, hooks))
++
+     def test_no_journal_no_line(self):
+         self.assertNotIn("падали", self.start())
+ 

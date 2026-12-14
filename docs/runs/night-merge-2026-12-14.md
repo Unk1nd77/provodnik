@@ -45,3 +45,27 @@ python3 -W error::ResourceWarning -m unittest discover -s tests
 - `night/2026-12-14-9` вернули: мера недостижима в границах задачи, это ловит `night.py queue --lint`.
 - CI проверен на слиянии с origin/main на момент проверки. Если main ушёл вперёд — сначала заново
   `python3 tools/night.py merge-check --out docs/runs/night-merge-2026-12-14.md`.
+
+## 14-8: готовое разрешение конфликта (восьмая очередь, 14.12)
+
+Слито во временной копии на origin/main `3d4f88c`. Конфликт один, в `tests/test_turn_hooks.py`: main (10dd111) и
+ночь одинаково чистят `PROVODNIK_*` в setUp, оставлена версия main. CI на слитом — 4 из 4.
+
+С историей ветки (лучше), владелец:
+
+```bash
+(
+set -e
+git switch main
+git pull --ff-only
+git merge --no-ff origin/night/2026-12-14-8 -m 'Ночь 2026-12-14-8: journal.py прячет сбой, только если строки нет' || { git show :2:tests/test_turn_hooks.py > tests/test_turn_hooks.py && git apply --include=tests/test_turn_hooks.py docs/runs/night-14-8-merge.patch && git add tests/test_turn_hooks.py && git commit --no-edit || exit 1; }
+python3 -W error::ResourceWarning -m unittest discover -s tests
+)
+```
+
+Без истории ветки, одним коммитом — `docs/runs/night-14-8-merge.patch` (diff слитого от `3d4f88c`),
+годится только пока main на `3d4f88c`:
+
+```bash
+git apply --index --check docs/runs/night-14-8-merge.patch && git apply --index docs/runs/night-14-8-merge.patch && git commit -m 'Ночь 2026-12-14-8: journal.py прячет сбой, только если строки нет'
+```
