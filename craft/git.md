@@ -4,8 +4,8 @@ id: git
 применяется: files=.gitignore,.gitattributes
 покрывает:
 проверено: 2026-12-13
-статус: проверено в прогоне 2026-12-13 (HTTP API на Python, SQLite, Docker, CI) — docs/runs/craft/2026-12-13-A.md
-источники: https://git-scm.com/docs/git-commit https://git-scm.com/docs/SubmittingPatches https://git-scm.com/docs/git-push https://git-scm.com/docs/gitignore https://git-scm.com/docs/gitattributes https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository https://docs.github.com/en/repositories/working-with-files/managing-large-files/about-large-files-on-github https://docs.github.com/en/repositories/working-with-files/managing-large-files/configuring-git-large-file-storage
+статус: проверено в прогоне 2026-12-13 (HTTP API на Python, SQLite, Docker, CI) — docs/runs/craft/2026-12-13-A.md; урок общего индекса — docs/runs/dark-night-2026-12-14.md
+источники: https://git-scm.com/docs/git-commit https://git-scm.com/docs/git-worktree https://git-scm.com/docs/SubmittingPatches https://git-scm.com/docs/git-push https://git-scm.com/docs/gitignore https://git-scm.com/docs/gitattributes https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository https://docs.github.com/en/repositories/working-with-files/managing-large-files/about-large-files-on-github https://docs.github.com/en/repositories/working-with-files/managing-large-files/configuring-git-large-file-storage
 проверки: test -f .gitignore || ! git ls-files | grep -iE '(^|/)(\.env|\.dev\.vars)(\.[a-z0-9_-]+)?$|(^|/)id_(rsa|ecdsa|ed25519)$' | grep -viE '\.(example|sample|template)$' || ! git ls-files | grep -E '(^|/)(node_modules|\.venv|venv|__pycache__|\.terraform)/'
 ---
 # Основа: работа с git в проекте
@@ -49,6 +49,7 @@ id: git
 - `.gitignore` добавлен после коммита — на отслеживаемый файл правило не действует: `git rm --cached <путь>`.
 - `.env*` в `.gitignore` скрыл и `.env.example` — верни строкой `!.env.example` (не сработает, если игнорируется вся папка).
 - `.sh` с CRLF не запускается в Linux — `*.sh text eol=lf`.
+- Несколько агентов в одной рабочей папке делят **один индекс**: `git add` одного попадает в коммит другого. Каждому — своя копия (`git worktree add`), а в общей папке — только `git commit -- <свои файлы>`, без `add -A`, `commit -a`, `stash`, смены ветки (ночь 14.12).
 
 ## Готово, когда
 
