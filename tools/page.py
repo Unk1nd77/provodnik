@@ -14,8 +14,9 @@
 проектов, текста дел и строк бюджета.
 
 Ещё на странице:
-  - ночные прогоны — строки docs/runs/night.jsonl из main и с веток origin/night/* (git show, без fetch);
-  - цели Ц1–Ц5 из docs/ROADMAP.md, одна строка на цель: что уже посчитано по данным репозитория.
+  - ночные прогоны — строки docs/runs/night.jsonl из main и с веток night/*, origin/night/* (git show, без fetch);
+  - цели Ц1–Ц5 из docs/ROADMAP.md, одна строка на цель: Ц1 — autonomy.streaks (как `autonomy.py streak`),
+    Ц2 — price.check, Ц3 — night.runs (как `night.py runs`, но без fetch: только ветки, что уже есть локально).
 Страница — один файл HTML без сети: ничего не загружает (ни скриптов, ни стилей, ни шрифтов, ни картинок);
 ссылки на отчёты ночей — обычные ссылки. Ничего в проектах не меняет.
 """
@@ -28,14 +29,18 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
+import autonomy  # noqa: E402
 import defects  # noqa: E402
 import price  # noqa: E402
 import rules  # noqa: E402
 
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+import night  # noqa: E402
+
 LEDGER = os.path.join("docs", "runs", "night.jsonl")
 V1 = os.path.join("docs", "runs", "v1-results.jsonl")
 CHARTER = "factory.json"
-C1_NEED, C3_NEED = 59, 10
+C1_NEED, C3_NEED, C4_LAST = 59, 10, 5
 
 NUMBER = r"(\d+(?:[.,]\d+)?)"
 NO_CLASS = "без класса"
@@ -113,9 +118,11 @@ def jsonl(text):
 
 
 def night_runs(root=ROOT):
-    """Ночные прогоны: журнал в main и на ветках origin/night/* (там строка своей ночи). Повтор id — одна строка."""
+    """Ночные прогоны: журнал в main и на ветках night/* и origin/night/* (там строка своей ночи). Повтор id — одна
+    строка. Без fetch: что не скачано, того на странице нет."""
     texts = [rules.read(os.path.join(root, LEDGER))]
-    refs = rules.git(root, "for-each-ref", "--format=%(refname)", "refs/remotes/origin/night/") or ""
+    refs = rules.git(root, "for-each-ref", "--format=%(refname)", "refs/heads/night/",
+                     "refs/remotes/origin/night/") or ""
     for ref in refs.split():
         texts.append(rules.git(root, "show", f"{ref}:{LEDGER}") or "")
     runs = {}
@@ -131,35 +138,29 @@ def run_link(run):
 
 
 def visible(run):
-    """Ц4: у прогона есть ссылка, шаг, расход и оценка."""
+    """Ц4: у прогона есть ссылка (report_url или run_url из tools/night.py), шаг, расход и оценка."""
     return bool(run_link(run) and run.get("step") and isinstance(run.get("usd"), (int, float)) and run.get("score"))
 
 
-def goals(runs, v1_rows, projects, root=ROOT):
-    """Ц1–Ц5 одной строкой каждая: (номер, признак, состояние, достигнута ли)."""
-    streak = best = 0
-    for row in v1_rows:  # Ц1: принятые подряд без находок теневого аудита в классе В1
-        if row.get("verdict") != "принять":
-            continue
-        streak = streak + 1 if row.get("audit") == "чисто" else 0
-        best = max(best, streak)
+def goals(runs, records, projects, root=ROOT):
+    """Ц1–Ц5 одной строкой каждая: (номер, признак, состояние, достигнута ли).
+    records — записи задач и ночей для Ц1 (autonomy.load), runs — строки ночных прогонов."""
+    classes = autonomy.streaks(records, C1_NEED)
+    top = max(classes, key=lambda c: (c["streak"], c["recorded"]), default=None)
     priced = price.check(price.load_rows(runs))
-    reached = 0  # Ц3: прогоны подряд с конца, дошедшие до итога, с отчётом и расходом
-    for run in reversed(runs):
-        if not (run.get("verdict") and (run_link(run) or run.get("branch")) and isinstance(run.get("usd"), (int, float))):
-            break
-        reached += 1
-    seen = sum(1 for r in runs if visible(r))
+    found, reached = night.runs(root)
+    recent = runs[-C4_LAST:]  # тест приёмки В3: «у 5 ночных прогонов»; старые строки без полей не поправить
+    seen = sum(1 for r in recent if visible(r))
     charters = [p for p in [root] + [p["path"] for p in projects] if os.path.exists(os.path.join(p, CHARTER))]
     return [
-        ("Ц1", "Брак измерен", f"подряд без находок аудита: сейчас {streak}, лучший ряд {best} из {C1_NEED} "
-         f"(класс В1, {V1})", best >= C1_NEED),
+        ("Ц1", "Брак измерен", (f"класс «{top['class']}»: подряд без находок {top['streak']} из {C1_NEED} по аудитам "
+         f"с разбором, {top['recorded']} по записи" if top else "записей задач нет"), bool(top and top["done"])),
         ("Ц2", "Цена держится", f"внутри названной вилки {priced['inside']} из последних {priced['total']} ночных "
          f"задач, нужно {priced['need']} из {price.LAST}", priced["inside"] >= priced["need"]),
-        ("Ц3", "Цех работает без сессии", f"ночных прогонов подряд до итога с расходом: {reached} из {C3_NEED} "
-         f"(всего прогонов {len(runs)})", reached >= C3_NEED),
-        ("Ц4", "Цех виден", f"у {seen} из {len(runs)} прогонов есть ссылка, шаг, расход и оценка; страница есть, "
-         "«меньше минуты» меряет человек", bool(runs) and seen == len(runs)),
+        ("Ц3", "Цех работает без сессии", f"ночных прогонов подряд до итога с отчётом и расходом: {reached} из "
+         f"{C3_NEED} (веток ночей {len(found)})", reached >= C3_NEED),
+        ("Ц4", "Цех виден", f"у {seen} из последних {len(recent)} прогонов (нужно {C4_LAST}) есть ссылка, шаг, расход "
+         "и оценка; «меньше минуты» меряет человек", len(recent) == C4_LAST and seen == C4_LAST),
         ("Ц5", "Фабрика — это код", f"файлов устава ({CHARTER}): {len(charters)}, нужно 2 — videogen и третья фабрика",
          len(charters) >= 2),
     ]
@@ -171,7 +172,15 @@ def collect(projects=None, root=ROOT):
     runs = night_runs(root)
     return {"made": datetime.datetime.now().strftime("%Y-%m-%d %H:%M"), "projects": rows,
             "waiting": sum(len(p["waiting"]) for p in rows), "runs": runs,
-            "goals": goals(runs, jsonl(rules.read(os.path.join(root, V1))), rows, root)}
+            "goals": goals(runs, records(root), rows, root)}
+
+
+def records(root=ROOT):
+    """Записи для Ц1 — те же файлы, что у autonomy.py по умолчанию, но от корня root."""
+    out = []
+    for rel in (V1, LEDGER):
+        out += jsonl(rules.read(os.path.join(root, rel)))
+    return out
 
 
 def num(value):

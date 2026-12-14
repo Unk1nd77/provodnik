@@ -221,18 +221,21 @@ class PageTest(unittest.TestCase):
                "score": "принять, пройдено 8 из 8", "report_url": "https://github.com/o/r/blob/night/n2/x.md",
                "forecast": {"low": 0.5, "high": 1.0, "named": "2026-12-13T03:00"}}
         self.put(repo, page.LEDGER, json.dumps(old) + "\n" + json.dumps(new) + "\n")
+        os.makedirs(os.path.join(repo, "docs", "runs", "night"))
+        self.put(repo, os.path.join("docs", "runs", "night", "n2.md"), "# Ночь n2\n")
         self.commit(repo, "ночь n2")
         self.git(repo, "update-ref", "refs/remotes/origin/night/n2", "HEAD")
         self.git(repo, "checkout", "-q", "main")
         self.put(repo, page.CHARTER, "{}")
         runs = page.night_runs(repo)
         self.assertEqual([r["id"] for r in runs], ["n1", "n2"])  # n1 с ветки не задвоился
-        got = {g[0]: (g[2], g[3]) for g in page.goals(runs, page.jsonl(page.rules.read(os.path.join(repo, page.V1))),
-                                                   [], repo)}
-        self.assertIn("сейчас 1, лучший ряд 3 из 59", got["Ц1"][0])
+        got = {g[0]: (g[2], g[3]) for g in page.goals(runs, page.records(repo), [], repo)}
+        # Ц1 — как autonomy.streaks: «чисто» без разбора в серию не идёт, «брак» сбрасывает запись
+        self.assertIn("подряд без находок 0 из 59 по аудитам с разбором, 1 по записи", got["Ц1"][0])
         self.assertIn("внутри названной вилки 1 из последних 2", got["Ц2"][0])
-        self.assertIn("подряд до итога с расходом: 1 из 10", got["Ц3"][0])  # у n1 нет расхода — ряд с конца = 1
-        self.assertIn("у 1 из 2 прогонов", got["Ц4"][0])
+        # Ц3 — как night.runs: ветка night/n2 с отчётом и расходом (локальная и origin — одна ветка)
+        self.assertIn("с отчётом и расходом: 1 из 10 (веток ночей 1)", got["Ц3"][0])
+        self.assertIn("у 1 из последних 2 прогонов", got["Ц4"][0])
         self.assertIn("файлов устава (factory.json): 1", got["Ц5"][0])
         self.assertEqual({k: v[1] for k, v in got.items()}, dict.fromkeys(got, False))
         text = page.render(page.collect([self.gamma], root=repo))
@@ -261,6 +264,18 @@ class PageTest(unittest.TestCase):
         with redirect_stdout(io.StringIO()) as said:
             page.main(["--project", self.alpha, "--public", "--json"])
         self.assertNotIn(home, said.getvalue())
+
+    def test_c4_counts_last_five_runs_only(self):
+        full = {"verdict": "принять", "usd": 0.5, "step": "приёмка, круг 1", "score": "принять",
+                "run_url": "https://claude.ai/code/session_x"}
+        old = [{"id": "o", "date": "2026-12-12", "verdict": "принять"}]
+        fresh = [dict(full, id=f"n{i}", date=f"2026-12-14T0{i}") for i in range(5)]
+        c4 = lambda runs: [g for g in page.goals(runs, [], [], self.alpha) if g[0] == "Ц4"][0]  # noqa: E731
+        self.assertEqual(c4(old + fresh)[2:], ("у 5 из последних 5 прогонов (нужно 5) есть ссылка, шаг, расход и "
+                                               "оценка; «меньше минуты» меряет человек", True))
+        self.assertFalse(c4(old + fresh[:4])[3])  # старый прогон без полей попал в последние пять
+        self.assertFalse(c4(fresh[:4])[3])  # прогонов меньше пяти
+        self.assertFalse(c4(fresh[:4] + [dict(fresh[4], score="")])[3])
 
     def test_inline_markdown_after_escaping(self):
         self.assertEqual(page.inline("**Утвердить** `docs/a.md` <b>"),
