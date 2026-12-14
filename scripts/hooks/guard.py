@@ -17,6 +17,9 @@
   5. Личное человека — история браузера и оболочки, cookie, пароли, связка ключей, почта,
      `.env` чужих проектов, остановка Docker-контейнеров — только с его подтверждением
      в окне Claude Code («ask»): согласие на одно не распространяется на соседнее.
+  6. В папке самого Проводника — команды git, которые трогают общий индекс или чужие правки:
+     stash (любой), add -A / . / -u, commit -a, reset --hard, checkout <ветка>, switch.
+     Папку делят несколько сессий: файлы добавляются поимённо, замеры — во временной копии.
 
 Что НЕ делает: ничего не пишет, не ходит в сеть. Сбой самого сторожа — запись в журнал и вопрос
 человеку («ask»): ограда, которая молча пропускает при ошибке, не ограда.
@@ -209,6 +212,92 @@ def destroyed(command, cwd):
     return out
 
 
+SHARED_HINT = ("папку делят несколько сессий: добавляй файлы поимённо (git add <файл>), для замеров бери "
+               "временную копию (git worktree add --detach <папка>) и убери её после (git worktree remove).")
+HEREDOC = re.compile(r"(<<-?\s*(['\"]?)(\w+)\2[^\n]*\n)(?:.*?\n)??[ \t]*\3[ \t]*(?=\n|$)", re.S)
+GIT_OPTS_WITH_VALUE = {"-C", "-c", "--git-dir", "--work-tree", "--namespace"}
+
+
+def inside(path, root):
+    path, root = os.path.realpath(path), os.path.realpath(root)
+    return path == root or path.startswith(root + os.sep)
+
+
+def commit_all(args):
+    """git commit -a / --all / -am «…»: короткие флаги склеиваются, у -m, -F, -C, -c дальше идёт значение."""
+    skip = False
+    for arg in args:
+        if skip:
+            skip = False
+            continue
+        if arg in ("--all", "-a"):
+            return True
+        if arg.startswith("-") and not arg.startswith("--"):
+            for char in arg[1:]:
+                if char == "a":
+                    return True
+                if char in "mFCct":
+                    skip = arg.endswith(char)
+                    break
+    return False
+
+
+def git_calls(args):
+    """Аргументы каждого вызова git в сегменте: git словом команды (после VAR=…) или внутри $(git …) / `git …`."""
+    starts = [i + 1 for i, a in enumerate(args) if re.search(r"(\$\(|`)git$", a)]
+    for i, arg in enumerate(args):
+        if re.match(r"^\w+=", arg):
+            continue
+        if arg == "git":
+            starts.append(i + 1)
+        break
+    return [[a.rstrip(")`") for a in args[i:]] for i in sorted(starts)]
+
+
+def shared_index(command, cwd, root=ROOT):
+    """Что из команды тронет общий индекс или чужие правки в папке Проводника; None — ничего."""
+    where = cwd
+    command = HEREDOC.sub(r"\1", command)  # текст в <<EOF … EOF — данные, а не команды
+    for segment in SEGMENTS.split(command):
+        args = words(segment)
+        if args[:1] == ["cd"] and len(args) > 1:
+            where = os.path.join(where, os.path.expanduser(args[1]))
+            continue
+        for call in git_calls(args):
+            hit = shared_git(call, where, root)
+            if hit:
+                return hit
+    return None
+
+
+def shared_git(args, where, root):
+    """Один вызов git (аргументы после «git»): что он тронет в общей папке; None — ничего."""
+    repo = where
+    while args and args[0].startswith("-"):
+        option = args.pop(0)
+        if option in GIT_OPTS_WITH_VALUE and args:
+            value = args.pop(0)
+            if option == "-C":
+                repo = os.path.join(repo, os.path.expanduser(value))
+    if not args or not inside(repo, root):
+        return None
+    verb, rest = args[0], args[1:]
+    if verb == "stash":
+        return "git stash"
+    if verb == "add" and any(a in ("-A", "--all", ".", "-u", "--update", ":/") for a in rest):
+        return "git add -A / . / -u"
+    if verb == "commit" and commit_all(rest):
+        return "git commit -a"
+    if verb == "reset" and "--hard" in rest:
+        return "git reset --hard"
+    if verb == "switch":
+        return "git switch"
+    if verb == "checkout" and "--" not in rest and any(not a.startswith("-") or a in ("-b", "-B", "--detach")
+                                                     for a in rest):
+        return "git checkout <ветка>"
+    return None
+
+
 def check_bash(command, cwd):
     targets = destroyed(command, cwd)
     for target in targets:
@@ -294,6 +383,9 @@ def main():
                      "Решение человека после эскалации — steps.py … приёмка --by человек --note \"его слова\".")
         if "gates.json" in command and re.search(r">|\btee\b|sed\s+-i|perl\s+-p|open\(|json\.dump|write", command):
             deny("route/gates.json пишет только steps.py (через sign.py и holdout.py), не команда оболочки.")
+        hit = shared_index(command, cwd)
+        if hit:
+            deny(f"{hit} в папке Проводника не делается: {SHARED_HINT}")
         if role != "приёмщик":
             check_bash(command, cwd)
         else:

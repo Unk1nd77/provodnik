@@ -546,5 +546,91 @@ class GuardShlexRegression(Hooks):
         self.assertFalse(os.path.exists(log), "сторож упал — см. журнал сбоев в HOME теста")
 
 
+class GuardSharedIndexTests(unittest.TestCase):
+    """Ночь 14.12: четыре сессии в одной папке и одном индексе — чужой файл дважды ушёл в чужой коммит.
+
+    В папке Проводника сторож отказывает командам, которые трогают общий индекс или чужие правки;
+    чтение и git add <файл> проходят; вне папки (временная копия, свой проект) — всё как было.
+    """
+
+    def setUp(self):
+        sys.path.insert(0, os.path.join(ROOT, "scripts", "hooks"))
+        import guard
+        self.guard = guard
+        self.tmp = tempfile.TemporaryDirectory()
+        self.home = self.tmp.name
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def hook(self, command, cwd=ROOT):
+        env = {k: v for k, v in os.environ.items() if not k.startswith("PROVODNIK_")}
+        env["HOME"] = self.home
+        stdin = json.dumps({"tool_name": "Bash", "tool_input": {"command": command}, "cwd": cwd})
+        out = subprocess.run([sys.executable, GUARD], input=stdin, capture_output=True, text=True, env=env,
+                             timeout=20)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        if not out.stdout.strip():
+            return "allow", ""
+        answer = json.loads(out.stdout)["hookSpecificOutput"]
+        return answer["permissionDecision"], answer["permissionDecisionReason"]
+
+    DENIED = {
+        "git stash": "git stash", "git stash create": "git stash", "git stash push -m x": "git stash",
+        "REV=$(git stash create); echo $REV": "git stash",
+        "git add -A": "git add -A / . / -u", "git add .": "git add -A / . / -u", "git add --all": "git add -A / . / -u",
+        "git add -u": "git add -A / . / -u", "git add tests/x.py .": "git add -A / . / -u",
+        "git commit -a -m x": "git commit -a", "git commit -am 'x'": "git commit -a", "git commit --all": "git commit -a",
+        "git -c user.name=U commit -qam x": "git commit -a",
+        "git reset --hard": "git reset --hard", "git reset --hard HEAD~1": "git reset --hard",
+        "git checkout main": "git checkout <ветка>", "git checkout -b feature/x": "git checkout <ветка>",
+        "git checkout --detach": "git checkout <ветка>", "git switch main": "git switch",
+        "git switch -c x": "git switch", "ls && git stash": "git stash",
+        "cat > m.txt <<'EOF'\nтекст\nEOF\ngit add -A": "git add -A / . / -u",
+    }
+    ALLOWED = (
+        "git status -s", "git diff --staged", "git log --oneline -3", "git show HEAD --stat",
+        "git add scripts/a.py tests/test_a.py", "git commit -q -F msg.txt -- a.py", "git commit -m 'add all'",
+        "git commit -m -a", "git commit -F -a", "git checkout -- a.py", "git checkout HEAD -- a.py",
+        "git reset -q HEAD a.py", "git worktree add --detach /tmp/x", "git fetch -q", "git pull --ff-only",
+        "echo git stash", "grep -n 'git stash' README.md",
+        "cat > m.txt <<'EOF'\ngit stash (любой), add -A\ngit commit -a\nEOF\ngit add m.txt",
+        "python3 - <<PY\ngit reset --hard\n  PY\n",
+    )
+
+    def test_each_shared_command_is_named(self):
+        for command, name in self.DENIED.items():
+            with self.subTest(command):
+                self.assertEqual(self.guard.shared_index(command, ROOT), name)
+
+    def test_ordinary_work_is_untouched(self):
+        for command in self.ALLOWED:
+            with self.subTest(command):
+                self.assertIsNone(self.guard.shared_index(command, ROOT))
+
+    def test_only_inside_the_provodnik_folder(self):
+        other = self.tmp.name
+        self.assertIsNone(self.guard.shared_index("git stash", other))
+        self.assertIsNone(self.guard.shared_index("git add -A", os.path.join(ROOT, "..")))
+        self.assertEqual(self.guard.shared_index("git add -A", os.path.join(ROOT, "scripts")), "git add -A / . / -u")
+        self.assertEqual(self.guard.shared_index(f"git -C {ROOT} stash", other), "git stash")
+        self.assertEqual(self.guard.shared_index(f"cd {ROOT} && git reset --hard", other), "git reset --hard")
+        self.assertIsNone(self.guard.shared_index(f"cd {other} && git reset --hard", ROOT))
+        self.assertIsNone(self.guard.shared_index(f"git -C {other} add -A", ROOT))
+
+    def test_hook_denies_with_the_hint_and_records_the_fence(self):
+        decision, reason = self.hook("git stash create")
+        self.assertEqual(decision, "deny")
+        self.assertIn("папку делят несколько сессий", reason)
+        self.assertIn("git worktree add --detach", reason)
+        self.assertIn("git add <файл>", reason)
+        self.assertEqual(self.hook("git add scripts/hooks/guard.py")[0], "allow")
+        self.assertEqual(self.hook("git stash", cwd=self.tmp.name)[0], "allow")
+        with open(os.path.join(self.home, ".claude", "provodnik", "fences.jsonl")) as handle:
+            rows = [json.loads(line) for line in handle]
+        self.assertEqual([(r["decision"], r["rule"]) for r in rows],
+                         [("deny", "общий-индекс"), ("pass", "—"), ("pass", "—")])
+
+
 if __name__ == "__main__":
     unittest.main()
