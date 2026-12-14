@@ -774,6 +774,39 @@ def night(cap=CAP, stop_at=STOP_AT, today=None, task=None, label=None, planted=F
     return log
 
 
+REPORT_AUDIT = 2500  # знаков слов аудитора в отчёте; полный текст — в строке журнала
+
+
+def done_lines(wt, log):
+    """Части отчёта для человека без знания кода: что сделано (коммиты строителя, файлы), чем проверено
+    (тесты в правке, приёмка), что сказал аудитор (его слова, без секретов)."""
+    base = log.get("base") or ""
+    commits = sh(["git", "log", "--reverse", "--format=%s", f"{base}..HEAD"], wt).stdout.splitlines() if base else []
+    files = sh(["git", "diff", "--name-status", base, "HEAD"], wt).stdout.splitlines() if base else []
+    files = [f.split("\t") for f in files if f.strip()]
+    files = [(kind[:1], path[-1]) for kind, *path in files if path and path[-1] not in BOOKKEEPING
+             and not path[-1].startswith(("route/", REPORTS + "/"))]
+    lines = ["", "## Что сделано", ""]
+    lines += [f"- {c}" for c in commits] or ["- коммитов строителя нет"]
+    if files:
+        word = {"A": "новый", "M": "изменён", "D": "удалён", "R": "переименован"}
+        lines.append("")
+        lines.append("Файлы: " + ", ".join(f"`{path}` ({word.get(kind, kind)})" for kind, path in files) + ".")
+    tests = [path for _, path in files if path.startswith("tests/")]
+    lines += ["", "## Чем проверено", ""]
+    lines.append(f"- тесты в правке: {', '.join(f'`{t}`' for t in tests)}" if tests else "- тестов в правке нет")
+    last = (log.get("rounds") or [{}])[-1]
+    if last.get("passed"):
+        lines.append(f"- приёмка по скрытым сценариям (их строитель не видел): {last['passed']}")
+    text = (log.get("audit_text") or "").strip()
+    if text:
+        if len(text) > REPORT_AUDIT:
+            text = "…\n" + text[-REPORT_AUDIT:]
+        lines += ["", "## Что сказал аудитор", "", f"Вердикт: **{log.get('audit')}**. Его слова (конец, без секретов):", ""]
+        lines += ["> " + line if line.strip() else ">" for line in text.splitlines()]
+    return lines
+
+
 def finish(wt, item, log):
     """Отчёт, строка журнала и галочка — одним коммитом на ветке ночи."""
     report = os.path.join(REPORTS, log["id"] + ".md")
@@ -799,6 +832,7 @@ def finish(wt, item, log):
     win = log.get("window") or {}
     if win:
         lines.append(f"Окно подписки после ночи: 5 ч — {win.get('five_hour')} %, 7 дн — {win.get('seven_day')} %.")
+    lines += done_lines(wt, log)
     lines += ["", f"Ветка `{log['branch']}`, база `{log['base'][:7]}`, {log['minutes']} мин.",
               "Ждёт человека: " + ("слить ветку после просмотра." if log["verdict"] == "принять"
                                   else "решить, что делать с задачей (повторить, переписать слова, снять).")]

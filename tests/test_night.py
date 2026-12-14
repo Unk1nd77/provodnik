@@ -772,6 +772,40 @@ class NightTest(unittest.TestCase):
         self.assertNotIn("ghp_abc", row["audit_text"])
         self.assertIn("GITHUB_TOKEN=[вычищено]", row["audit_text"])
 
+    def test_report_tells_a_person_what_was_done_checked_and_said(self):
+        """Девятая очередь 14.12: отчёт читается без знания кода — что сделано, чем проверено, слова аудитора."""
+        def builder(prompt, wt):
+            self.calls += 1
+            os.makedirs(os.path.join(wt, "tests"), exist_ok=True)
+            for path, text in (("tool.py", "x = 1\n"), ("tests/test_tool.py", "# тест\n"), ("route/words.md", "слова\n")):
+                os.makedirs(os.path.dirname(os.path.join(wt, path)) or wt, exist_ok=True)
+                with open(os.path.join(wt, path), "w") as handle:
+                    handle.write(text)
+            self.git(wt, "add", "tool.py", "tests/test_tool.py", "route/words.md")
+            self.git(wt, "commit", "-qm", "tool.py: опция с не-числом даёт код 2")
+            return {"total_cost_usd": 0.5}, {"five_hour": 20}
+        self.verdicts = [True]
+        self.audit_answer = ("чисто", "Проверил tool.py:1.\n\nGITHUB_TOKEN=" + "ghp" + "_" + "a" * 30 + "\nИТОГ: чисто", 0.1)
+        with mock.patch.object(night, "builder", builder):
+            log = night.night(today="2026-12-14")
+        text = self.branch_file(log, os.path.join(night.REPORTS, log["id"] + ".md"))
+        for part in ("## Что сделано", "- tool.py: опция с не-числом даёт код 2", "`tool.py` (новый)",
+                     "## Чем проверено", "- тесты в правке: `tests/test_tool.py`",
+                     "- приёмка по скрытым сценариям (их строитель не видел): Пройдено: 5 из 5",
+                     "## Что сказал аудитор", "Вердикт: **чисто**", "> Проверил tool.py:1.", "> ИТОГ: чисто"):
+            self.assertIn(part, text)
+        self.assertNotIn("route/words.md", text)
+        self.assertNotIn("ghp_", text)
+
+    def test_report_without_builder_work_says_so(self):
+        self.windows, self.verdicts = [20], [False, False, False]
+        self.windows = [20, 20, 20]
+        log = night.night(today="2026-12-14")
+        text = self.branch_file(log, os.path.join(night.REPORTS, log["id"] + ".md"))
+        self.assertIn("- коммитов строителя нет", text)
+        self.assertIn("- тестов в правке нет", text)
+        self.assertNotIn("## Что сказал аудитор", text)
+
     def test_same_branch_local_and_origin_is_one_run(self):
         self.windows, self.verdicts = [20], [True]
         log = night.night(today="2026-12-14")
