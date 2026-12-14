@@ -277,6 +277,81 @@ class RerunTest(unittest.TestCase):
         self.assertEqual(v1.latest()[0]["verdict"], "вернуть")
 
 
+class RehearsalTest(unittest.TestCase):
+    """Репетиция перегона шести задач В1 (docs/runs/v1-shortfall.md) на копии настоящего итога, без модели:
+    `run --again 5 7 8 11 14 16` берёт ровно эти шесть, пишет аудит с разбором в строку, старые строки целы."""
+    SIX = [5, 7, 8, 11, 14, 16]
+    REVIEW = "Проверил scripts/fresh.py:40 и tests/test_fresh.py — граница верна.\nИТОГ: чисто"
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.dir = os.path.realpath(self.tmp.name)
+        self.results = os.path.join(self.dir, "results.jsonl")
+        with open(os.path.join(ROOT, "docs", "runs", "v1-results.jsonl"), encoding="utf-8") as handle:
+            self.before = handle.read()
+        with open(self.results, "w", encoding="utf-8") as handle:
+            handle.write(self.before)
+        for name, value in (("RESULTS", self.results), ("WORK", self.dir)):
+            patcher = mock.patch.object(v1, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def fake_sh(self, args, cwd, timeout=3600, env=None):
+        if args[:2] == ["claude", "-p"]:  # теневой аудитор: два сообщения, последнее — ответ хуку
+            self.audits.append(cwd)
+            rows = [{"type": "assistant", "message": {"content": [{"type": "text", "text": self.REVIEW}]}},
+                    {"type": "assistant", "message": {"content": [{"type": "text", "text": "Понял, ROUTE.md не правлю."}]}},
+                    {"type": "result", "result": "Понял, ROUTE.md не правлю.", "total_cost_usd": 0.4}]
+            return subprocess.CompletedProcess(args, 0, "\n".join(json.dumps(r, ensure_ascii=False) for r in rows), "")
+        return subprocess.CompletedProcess(args, 0, "", "")
+
+    def test_again_six_reruns_exactly_them_with_reviewed_audit_and_keeps_old_lines(self):
+        self.audits, built = [], []
+        report = "# Приёмка\n\nПройдено: 10 из 10\nВердикт: принять\n"
+        accepted = subprocess.CompletedProcess([], 0, "", "")
+        plan = {"planted": sorted(__import__("random").Random(20261213).sample(range(1, 21), 4))}
+        with mock.patch.object(v1, "secret_plan", return_value=plan), \
+                mock.patch.object(v1, "worktree", side_effect=lambda n, words, base: built.append(n) or self.dir), \
+                mock.patch.object(v1, "sh", lambda args, cwd, timeout=3600: subprocess.CompletedProcess(args, 0, "", "")), \
+                mock.patch.object(v1.runner, "holdout", return_value=subprocess.CompletedProcess([], 0, "сценариев: 10", "")), \
+                mock.patch.object(v1.runner, "accept", return_value=(accepted, report, 0.1)), \
+                mock.patch.object(v1.runner, "sh", self.fake_sh), \
+                mock.patch.object(v1, "alarm_kinds", return_value=[]), \
+                mock.patch.object(v1, "claude", return_value={"total_cost_usd": 0.3}), \
+                mock.patch.object(v1, "forecast", return_value={"low": 0.46, "high": 0.99}), \
+                contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(v1.run(self.SIX, again=True), 0)
+        self.assertFalse(set(self.SIX) & set(plan["planted"]))  # подложек среди шести нет
+        self.assertEqual(built, self.SIX)
+        self.assertEqual(len(self.audits), 6)
+        with open(self.results, encoding="utf-8") as handle:
+            text = handle.read()
+        self.assertTrue(text.startswith(self.before))  # старые 20 строк не тронуты
+        new = [json.loads(line) for line in text[len(self.before):].splitlines()]
+        self.assertEqual([r["n"] for r in new], self.SIX)
+        for row in new:
+            self.assertEqual((row["verdict"], row["audit"], row["planted"]), ("принять", "чисто", False))
+            self.assertIn("scripts/fresh.py:40", row["audit_text"])  # разбор, а не только ответ хуку
+        self.assertEqual(sorted(r["n"] for r in v1.latest()), list(range(1, 21)))
+        self.assertTrue(all(r["n"] not in self.SIX or "audit_text" in r for r in v1.latest()))
+        sys.path.insert(0, os.path.join(ROOT, "scripts"))
+        import autonomy  # noqa: E402  Ц1 читает перегон как замену прогона, с разбором
+        rows = autonomy.load([self.results])
+        self.assertEqual(len(autonomy.last_runs(rows)), 20)
+        old, st = autonomy.state(autonomy.load([os.path.join(ROOT, "docs", "runs", "v1-results.jsonl")])), autonomy.state(rows)
+        self.assertEqual(st["findings"], old["findings"] - 1)  # брак задачи 5 (замечание закона 5) заменён перегоном
+        self.assertEqual(st["thin"], old["thin"] - 4)  # «чисто» без разбора у 8, 11, 14, 16 заменены разобранными
+
+    def test_command_line_takes_the_numbers(self):
+        with mock.patch.object(sys, "argv", ["v1.py", "run", "--again", "5", "7", "8", "11", "14", "16"]), \
+                mock.patch.object(v1, "run", return_value=0) as run, \
+                self.assertRaises(SystemExit):
+            exec(compile(open(v1.__file__, encoding="utf-8").read().split('if __name__ == "__main__":')[1]
+                         .replace("\n    ", "\n"), v1.__file__, "exec"), vars(v1))
+        run.assert_called_once_with(self.SIX, again=True)
+
+
 class AuditTest(unittest.TestCase):
     """Теневой аудит В1 — общим кодом с ночью (runner.audit_answer): разбор не теряется за лишним ходом хука."""
 

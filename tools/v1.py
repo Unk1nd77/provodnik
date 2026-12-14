@@ -187,6 +187,7 @@ MISS = {}
 
 
 AUDIT_USD = "1.5"
+AUDIT_KEEP = 8000  # знаков разбора в строке итога, как у ночи (tools/night.py)
 
 
 def audit(wt, base):
@@ -259,6 +260,8 @@ def run_one(n, words, planted, base):
     if verdict == "принять":
         log["audit"], text, cost = audit(wt, base)
         usd += cost
+        # разбор — в строке итога, как у ночи: его читает scripts/autonomy.py (Ц1), файл в WORK — копия
+        log["audit_text"] = text if len(text) <= AUDIT_KEEP else text[:AUDIT_KEEP - 600] + "\n…\n" + text[-500:]
         with open(os.path.join(WORK, f"audit-t{n:02d}.md"), "w") as handle:
             handle.write(text)
     log.update(usd=round(usd, 3), minutes=round((time.time() - t0) / 60, 1))

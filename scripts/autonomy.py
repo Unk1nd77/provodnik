@@ -108,9 +108,18 @@ def klass(record):
     return record.get("class") or DEFAULT_CLASS
 
 
+def last_runs(records):
+    """Перегон задачи (`v1.py run --again`) заменяет прежний прогон: из записей одной задачи (класс и `n`) с вердиктом
+    остаётся последняя по файлу (как у v1.latest), прежние строки в файле живут. Поздняя находка — запись
+    без вердикта — не прогон и остаётся. Ночи (без `n`) не трогаются: повторы отсеяны в night_rows."""
+    run = lambda r: isinstance(r.get("n"), int) and r.get("verdict")  # noqa: E731
+    last = {(klass(r), r["n"]): i for i, r in enumerate(records) if run(r)}
+    return [r for i, r in enumerate(records) if not run(r) or last[(klass(r), r["n"])] == i]
+
+
 def state(records, cls=DEFAULT_CLASS, need=NEED, every=EVERY):
     """Счёт подряд, режим контроля и нужно ли человеку читать следующую принятую задачу."""
-    mine = [r for r in records if klass(r) == cls and not r.get("planted")]
+    mine = [r for r in last_runs(records) if klass(r) == cls and not r.get("planted")]
     mine.sort(key=lambda r: (r.get("date") or "", r.get("n") if isinstance(r.get("n"), int) else 0))
     streak, recorded, thin, unaudited, findings, last = 0, 0, 0, 0, 0, None
     for r in mine:

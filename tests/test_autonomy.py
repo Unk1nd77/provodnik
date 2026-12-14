@@ -108,7 +108,7 @@ class StreakTest(unittest.TestCase):
         self.assertRegex(out.getvalue(), r"Ц1, класс «правка скрипта»: принято подряд без находок \d+ из 59 по записи, \d+ из 59 по аудитам с разбором — осталось \d+")
         out = io.StringIO()
         with redirect_stdout(out):
-            autonomy.main(["streak", "--json", "--need", "1"])
+            autonomy.main(["streak", "--json", "--need", "1", autonomy.RESULTS])  # данные В1, без живых веток ночей
         self.assertTrue(json.loads(out.getvalue())[0]["done"])
 
     def test_empty_file_says_so(self):
