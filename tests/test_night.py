@@ -484,6 +484,24 @@ class NightTest(unittest.TestCase):
         found, streak = night.runs(self.repo)
         self.assertEqual((streak, found[0]["why"]), (0, "нет отчёта"))
 
+    def test_runs_jsonl_feeds_price_check_without_probes(self):
+        """Ц2 одной командой: строки ночей с веток и из main, без проб; price.py читает их из stdin."""
+        self.windows, self.verdicts = [20, 21], [True, True]
+        night.night(today="2026-12-14")
+        night.night(today="2026-12-15", planted=True)  # подложка — не цена задачи
+        with open(os.path.join(self.repo, night.LEDGER), "w") as handle:  # старая строка в main и проба 13.12
+            handle.write(json.dumps({"id": "2026-12-12-1", "date": "2026-12-12T23:04", "verdict": "принять"}) + "\n")
+            handle.write(json.dumps({"id": "2026-12-13-cap-test", "date": "2026-12-13T15:54"}) + "\n")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(night.main(["runs", "--jsonl"]), 0)
+        rows = [json.loads(line) for line in out.getvalue().splitlines()]
+        self.assertEqual([r["id"] for r in rows], ["2026-12-12-1", "2026-12-14-2"])
+        done = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "price.py"), "check", "/dev/stdin"],
+                              input=out.getvalue(), capture_output=True, text=True, timeout=60)
+        self.assertNotIn("Traceback", done.stderr)
+        self.assertIn("Ц2: 1 из последних 2 внутри вилки", done.stdout)  # проба и подложка не в счёте
+
     def test_same_branch_local_and_origin_is_one_run(self):
         self.windows, self.verdicts = [20], [True]
         log = night.night(today="2026-12-14")

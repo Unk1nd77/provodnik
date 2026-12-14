@@ -5,6 +5,7 @@
   python3 tools/night.py queue          # что в очереди
   python3 tools/night.py run --tasks 3   # до трёх задач очереди подряд, потолок окна общий
   python3 tools/night.py runs           # Ц3: сколько прогонов подряд дошли до итога (по веткам night/*)
+  python3 tools/night.py runs --jsonl | python3 scripts/price.py check /dev/stdin   # Ц2 по всем ночам, без проб
 
 Берёт первую строку без галочки из docs/runs/night-queue.md, которую ещё не брала ветка night/*
 (кроме остановленных потолком), и делает её в worktree с веткой
@@ -147,6 +148,30 @@ def runs(root):
             break
         streak += 1
     return found, streak
+
+
+PROBES = ("cap-test", "plant-test")  # пробные ночи 13.12: проверяли потолок и сигнал, а не цену
+
+
+def ledger_rows(root):
+    """Строки ночей для Ц2 (scripts/price.py): журнал в main и последняя строка каждой ветки night/*
+    (своей и origin). Одна ночь — одна строка, по порядку начала. Пробы (cap-test, plant-test, --plant)
+    не в счёт: их расход — проверка судьи, а не цена задачи."""
+    rows = {}
+    path = os.path.join(root, LEDGER)
+    texts = [open(path).read()] if os.path.exists(path) else []
+    refs = sh(["git", "for-each-ref", "--format=%(refname)", "refs/heads/night/", "refs/remotes/"], root).stdout
+    texts += [sh(["git", "show", f"{ref}:{LEDGER}"], root).stdout for ref in refs.split() if "/night/" in ref]
+    for text in texts:
+        for line in text.splitlines():
+            try:
+                row = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(row, dict) and row.get("id") and not row.get("planted") \
+                    and not str(row["id"]).endswith(PROBES):
+                rows[row["id"]] = row
+    return sorted(rows.values(), key=lambda r: str(r.get("date") or ""))
 
 
 def tick(path, item, note):
@@ -478,7 +503,11 @@ def main(argv=None):
     if args[:1] == ["runs"]:
         missed = fetch_nights(ROOT)
         if missed:
-            print(missed)
+            print(missed, file=sys.stderr if "--jsonl" in args else sys.stdout)
+        if "--jsonl" in args:  # для Ц2: python3 tools/night.py runs --jsonl | python3 scripts/price.py check /dev/stdin
+            for row in ledger_rows(ROOT):
+                print(json.dumps(row, ensure_ascii=False))
+            return 0
         found, streak = runs(ROOT)
         for r in found:
             usd = f"${r['usd']:.2f}" if isinstance(r["usd"], (int, float)) else "—"
