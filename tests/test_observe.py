@@ -105,6 +105,11 @@ class ProposeTest(unittest.TestCase):
         self.assertEqual([(r["id"], r["verdict"]) for r in rows], [("2026-12-14-1", "принять")])
 
 
+def digest(path):
+    with open(path, "rb") as handle:
+        return hashlib.sha1(handle.read()).hexdigest()
+
+
 class MainTest(unittest.TestCase):
 
     def setUp(self):
@@ -128,14 +133,14 @@ class MainTest(unittest.TestCase):
 
     def test_print_does_not_write_and_charter_is_untouched(self):
         charter = os.path.join(ROOT, "factory.json")
-        before = hashlib.sha1(open(charter, "rb").read()).hexdigest()
+        before = digest(charter)
         code, out = self.call("--rows", self.rows, "--fences", self.fences, "--date", "2000-01-01", "--print")
         self.assertEqual(code, 0)
         self.assertTrue(out.startswith("# Наблюдатель 2000-01-01: предложения к уставу и очереди\n"))
         self.assertIn("1. **вилка (price.py spread)** — вилка занижена: 2 из 2 выше", out)
         self.assertIn("Принимает человек", out)
         self.assertFalse(os.path.exists(os.path.join(ROOT, "docs", "runs", "observer-2000-01-01.md")))
-        self.assertEqual(hashlib.sha1(open(charter, "rb").read()).hexdigest(), before)
+        self.assertEqual(digest(charter), before)
 
     def test_writes_the_dated_file(self):
         target = os.path.join(ROOT, "docs", "runs", "observer-2000-01-02.md")

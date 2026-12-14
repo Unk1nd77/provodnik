@@ -56,7 +56,8 @@ def main():
     if event.get("stop_hook_active"):
         return
     try:
-        found = re.search(r"Порог цены разговора:\**\s*\$?\s*(\d+(?:[.,]\d+)?)", open(os.path.join(project, "ROUTE.md")).read())
+        with open(os.path.join(project, "ROUTE.md")) as handle:
+            found = re.search(r"Порог цены разговора:\**\s*\$?\s*(\d+(?:[.,]\d+)?)", handle.read())
     except OSError:
         found = None
     limit = float(found.group(1).replace(",", ".")) if found else DEFAULT_LIMIT
@@ -65,7 +66,8 @@ def main():
         return
     state_path = os.path.join(trace.HOME, "trace-state.json")
     try:
-        state = json.load(open(state_path))
+        with open(state_path) as handle:
+            state = json.load(handle)
     except (OSError, ValueError):
         state = {}
     step = int(cost // limit)
@@ -73,7 +75,8 @@ def main():
         return
     state[path] = step
     os.makedirs(trace.HOME, exist_ok=True)
-    json.dump(state, open(state_path, "w"))
+    with open(state_path, "w") as handle:
+        json.dump(state, handle)
     reason = (f"Наблюдение Проводника: этот разговор уже стоит ≈${cost:.0f} по ценам API при пороге ${limit:.0f} "
               f"(на подписке это расход лимита, не деньги). Скажи это человеку одной строкой, назови, что осталось "
               f"до конца вехи, и спроси, продолжать ли здесь или начать следующую часть в новом разговоре. "

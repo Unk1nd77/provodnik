@@ -45,5 +45,35 @@ class TraceSendTest(unittest.TestCase):
             self.assertTrue(os.path.exists(os.path.join(home, "trace-send.log")))
 
 
+OWN = [os.path.join(ROOT, "scripts", name) for name in ("price.py", "factory.py", "observe.py", "sign.py",
+                                                         "decisions.py", "etalon.py", "library.py", "rules.py")]
+
+
+class OpenFilesTest(unittest.TestCase):
+    """Пятая очередь 14.12: open(…).read() без with держит файл до сборки мусора (ResourceWarning)."""
+
+    def test_every_open_is_a_with_in_hooks_and_own_scripts(self):
+        loose = []
+        for path in sorted(glob.glob(os.path.join(HOOKS, "*.py"))) + OWN:
+            with open(path, encoding="utf-8") as handle:
+                tree = ast.parse(handle.read())
+            held = {id(item.context_expr) for node in ast.walk(tree) if isinstance(node, ast.With)
+                    for item in node.items}
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Call) and getattr(node.func, "id", "") == "open" and id(node) not in held:
+                    loose.append(f"{os.path.relpath(path, ROOT)}:{node.lineno}")
+        self.assertEqual(loose, [])
+
+    def test_journal_recent_closes_the_log(self):
+        import journal
+        with tempfile.TemporaryDirectory() as home, warnings.catch_warnings():
+            warnings.simplefilter("error", ResourceWarning)
+            log = os.path.join(home, "hook-errors.log")
+            with open(log, "w") as handle:
+                handle.write("2999-01-01T00:00:00 guard: x @ y [r]\n")
+            with mock.patch.object(journal, "PATH", log):
+                self.assertEqual(journal.recent(root="r", hooks=home)[0], 1)
+
+
 if __name__ == "__main__":
     unittest.main()

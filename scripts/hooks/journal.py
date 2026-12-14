@@ -43,7 +43,8 @@ def recent(hours=24, root=ROOT, hooks=HOOKS):
     """Сколько сбоев этой копии оболочки за последние часы и последний из них (опыт 2, 13.12: SessionStart
     пересказывал агентам сбой из другой копии). root=None — все копии. Сбои уже исправленных хуков не в счёт."""
     try:
-        lines = open(PATH).read().splitlines()
+        with open(PATH) as handle:
+            lines = handle.read().splitlines()
     except OSError:
         return 0, ""
     edge = (datetime.datetime.now() - datetime.timedelta(hours=hours)).isoformat(timespec="seconds")
