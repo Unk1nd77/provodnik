@@ -8,6 +8,7 @@ import io
 import json
 import os
 import stat
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -326,6 +327,26 @@ class RadarTest(unittest.TestCase):
             gc.collect()
         leaks = [str(w.message) for w in caught if issubclass(w.category, ResourceWarning)]
         self.assertEqual(leaks, [])
+
+
+class OptionParsingTest(unittest.TestCase):
+    def run_radar(self, *args):
+        with tempfile.TemporaryDirectory() as home:
+            env = dict(os.environ, HOME=home)
+            return subprocess.run([sys.executable, os.path.join(REPO, "scripts", "radar.py"), *args],
+                                  capture_output=True, text=True, env=env, timeout=30)
+
+    def test_non_numeric_days_exits_2_without_traceback(self):
+        done = self.run_radar("digest", "--days", "abc")
+        self.assertEqual(done.returncode, 2)
+        self.assertIn("--days ждёт число", done.stderr)
+        self.assertNotIn("Traceback", done.stdout + done.stderr)
+
+    def test_days_without_value_exits_2_without_traceback(self):
+        done = self.run_radar("digest", "--days")
+        self.assertEqual(done.returncode, 2)
+        self.assertIn("--days ждёт число", done.stderr)
+        self.assertNotIn("Traceback", done.stdout + done.stderr)
 
 
 if __name__ == "__main__":
