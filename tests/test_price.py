@@ -171,5 +171,54 @@ class MainOutputTest(unittest.TestCase):
         self.assertEqual(price.check([task(1, 0.5, 0.5, 1.5)])["rows"][0][3], "внутри")
 
 
+class RoundsTest(unittest.TestCase):
+    """Вилка и круги приёмки (ночи 14-8 и 14-9: $1.21 и $1.34 за три круга при верхе $0.99)."""
+
+    def test_rounds_of_list_number_and_nothing(self):
+        self.assertEqual(price.rounds_of({"rounds": [{}, {}, {}]}), 3)
+        self.assertEqual(price.rounds_of({"rounds": 2}), 2)
+        self.assertIsNone(price.rounds_of({"rounds": []}))
+        self.assertIsNone(price.rounds_of({"rounds": 0}))
+        self.assertIsNone(price.rounds_of({"rounds": "3"}))
+        self.assertIsNone(price.rounds_of({}))
+
+    def test_by_rounds_groups_last_facts(self):
+        rows = [{"usd": 9, "rounds": 1}, {"usd": 0.7, "rounds": [{}]}, {"usd": 0.5, "rounds": [{}]},
+                {"usd": 1.3, "rounds": [{}, {}, {}]}, {"usd": None, "rounds": 1}, {"usd": 0.6}]
+        self.assertEqual(price.by_rounds(rows, last=5), {1: [0.5, 0.7], 3: [1.3], None: [0.6]})
+
+    def test_line_says_when_returns_break_the_fork(self):
+        rows = [{"usd": 0.5 + i / 100, "rounds": 1} for i in range(3)] + [{"usd": 1.3, "rounds": 3}]
+        self.assertEqual(price.rounds_line(rows, 4, 3),
+                         "по кругам: 1 круг — 3: $0.50–$0.52; 3 круга — 1: $1.30–$1.30. Больше одного круга — 1 "
+                         "из 4; вилка на 3 из 4 держится, только если таких не больше 1.")
+        rows.append({"usd": 1.0, "rounds": 2})
+        self.assertTrue(price.rounds_line(rows, 5, 4).endswith("не больше 1 — сейчас больше: дробить задачи, а не "
+                                                               "раздувать вилку."), price.rounds_line(rows, 5, 4))
+        self.assertIn("5 кругов — 1", price.rounds_line([{"usd": 1, "rounds": 5}], 1, 1))
+        self.assertEqual(price.rounds_line([{"usd": 1}], 1, 1), "")
+
+    def test_planted_tasks_do_not_shape_the_fork(self):
+        rows = [{"usd": u, "rounds": 1} for u in (0.6, 0.7, 0.8)] + [{"usd": 0.1, "rounds": 1, "planted": True}]
+        self.assertEqual(price.spread(rows, last=4, need=3)[:2], (0.6, 0.8))
+        self.assertEqual(price.by_rounds(rows, last=4), {1: [0.6, 0.7, 0.8]})
+        self.assertEqual(len(price.real(rows + [{"usd": 1, "planted": False}])), 4)
+
+    def test_spread_prints_rounds_and_the_fork_is_not_widened(self):
+        import contextlib
+        import io
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "t.jsonl")
+            with open(path, "w") as handle:
+                for n, (usd, rounds) in enumerate([(0.5, 1), (0.6, 1), (0.7, 1), (1.4, 3)], 1):
+                    handle.write(json.dumps({"n": n, "usd": usd, "rounds": [{}] * rounds}) + "\n")
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                self.assertEqual(price.main(["spread", path, "--last", "4", "--need", "3"]), 0)
+        lines = out.getvalue().splitlines()
+        self.assertTrue(lines[0].startswith("по 4 последним задачам 3 уложились бы в $0.50–$0.70;"), lines[0])
+        self.assertTrue(lines[1].startswith("по кругам: 1 круг — 3: $0.50–$0.70; 3 круга — 1"), lines[1])
+
+
 if __name__ == "__main__":
     unittest.main()

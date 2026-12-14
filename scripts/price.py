@@ -2,7 +2,8 @@
 """Цель Ц2 «Цена держится»: на последних N задачах факт расхода внутри названной до работы вилки.
 
   price.py check <задачи.jsonl> [--last 20] [--need 16]   сколько из последних N внутри вилки
-  price.py spread <задачи.jsonl> [--last 20] [--need 16]  какая вилка удержала бы need из N (подсказка, не цель)
+  price.py spread <задачи.jsonl> [--last 20] [--need 16]  какая вилка удержала бы need из N (подсказка, не цель;
+                                                          без planted, с разбором по кругам)
 
 Задача — строка JSON: usd (факт, доллары по ценам API), date (для порядка) и вилка, названная ДО работы:
   "forecast": {"low": 0.5, "high": 2.0, "named": "2026-12-14T10:00"}
@@ -65,13 +66,53 @@ def check(rows, last=LAST, need=NEED):
     return {"inside": inside, "total": len(out), "need": need, "rows": out}
 
 
+def real(rows):
+    """Без подложенных задач (planted: обрываются сигналом на первом круге и тянут вилку вниз)."""
+    return [r for r in rows if not r.get("planted")]
+
+
 def spread(rows, last=LAST, need=NEED):
     """Самая узкая вилка из фактов, которая накрыла бы need из последних last задач (по прошлому, не обещание)."""
-    facts = sorted(r["usd"] for r in rows[-last:] if isinstance(r.get("usd"), (int, float)))
+    facts = sorted(r["usd"] for r in real(rows)[-last:] if isinstance(r.get("usd"), (int, float)))
     if len(facts) < need:
         return None
     best = min(range(len(facts) - need + 1), key=lambda i: facts[i + need - 1] - facts[i])
     return facts[best], facts[best + need - 1], facts
+
+
+def rounds_of(row):
+    """Кругов приёмки у задачи: длина списка rounds (как пишут night.py и v1.py) или число; нет — None."""
+    value = row.get("rounds")
+    if isinstance(value, list):
+        return len(value) or None
+    return value if isinstance(value, int) and value > 0 else None
+
+
+def by_rounds(rows, last=LAST):
+    """Факты расхода последних last задач по числу кругов: {круги: [usd…]} (круги неизвестны — ключ None)."""
+    out = {}
+    for row in real(rows)[-last:]:
+        if isinstance(row.get("usd"), (int, float)):
+            out.setdefault(rounds_of(row), []).append(row["usd"])
+    return {k: sorted(v) for k, v in out.items()}
+
+
+def rounds_line(rows, last, need):
+    """Почему вилка не держится: расход по кругам и сколько задач ушли больше чем в один круг.
+
+    Круги до работы неизвестны, поэтому вилку по ним не делят: это была бы вилка, названная задним числом."""
+    groups = by_rounds(rows, last)
+    known = {k: v for k, v in groups.items() if k}
+    if not known:
+        return ""
+    total = sum(len(v) for v in groups.values())
+    extra = sum(len(v) for k, v in known.items() if k > 1)
+    parts = [f"{k} {'круг' if k == 1 else 'круга' if k < 5 else 'кругов'} — {len(v)}: ${v[0]:.2f}–${v[-1]:.2f}"
+             for k, v in sorted(known.items())]
+    allowed = total - need
+    return (f"по кругам: {'; '.join(parts)}. Больше одного круга — {extra} из {total}; вилка на {need} из {total} "
+            f"держится, только если таких не больше {allowed}" + (" — сейчас больше: дробить задачи, а не раздувать "
+                                                                 "вилку." if extra > allowed else "."))
 
 
 def options(args):
@@ -106,6 +147,9 @@ def main(argv):
         low, high, facts = found
         print(f"по {len(facts)} последним задачам {opts['need']} уложились бы в ${low:.2f}–${high:.2f}; "
               f"медиана ${facts[len(facts) // 2]:.2f}. Это прошлое, а не вилка: вилку называют до работы.")
+        line = rounds_line(rows, opts["last"], opts["need"])
+        if line:
+            print(line)
         return 0
     result = check(rows, opts["last"], opts["need"])
     for name, usd, bounds, verdict in result["rows"]:
