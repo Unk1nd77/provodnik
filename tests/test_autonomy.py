@@ -103,8 +103,8 @@ class StreakTest(unittest.TestCase):
 
     def test_cli_on_v1_data(self):
         out = io.StringIO()
-        with redirect_stdout(out):
-            self.assertEqual(autonomy.main(["streak"]), 0)
+        with redirect_stdout(out), unittest.mock.patch.object(autonomy, "night_rows", return_value=[]):
+            self.assertEqual(autonomy.main(["streak"]), 0)  # CLI по умолчанию; живые ветки ночей не читаем
         self.assertRegex(out.getvalue(), r"Ц1, класс «правка скрипта»: принято подряд без находок \d+ из 59 по записи, \d+ из 59 по аудитам с разбором — осталось \d+")
         out = io.StringIO()
         with redirect_stdout(out):
