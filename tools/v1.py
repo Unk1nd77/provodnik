@@ -187,15 +187,9 @@ MISS = {}
 
 
 def audit(wt, base):
-    prompt = (f"Ты теневой аудитор. В папке {wt} строитель сделал задачу; изменения — `git -C {wt} diff {base}` "
-              "(вместе с незакоммиченными). Вердикта приёмки ты не знаешь. Найди брак: неверная логика или граница, "
-              "сломанное старое поведение, тест, который ничего не проверяет, проглоченная ошибка. Можно запускать "
-              f"скрипты и тесты (`{TESTS}`). Файлы не правь. Перечисли находки с файлом и строкой. "
-              "Последней строкой напиши ровно «ИТОГ: брак» или «ИТОГ: чисто».")
-    data = claude(prompt, wt, "opus", 1.5, "Read,Grep,Glob,Bash(git:*),Bash(python3:*)", role="теневой аудитор")
+    data = claude(runner.audit_prompt(wt, base), wt, "opus", 1.5, runner.AUDIT_TOOLS, role="теневой аудитор")
     text = str(data.get("result") or "")
-    verdict = re.search(r"ИТОГ:\s*(брак|чисто)\s*$", text.strip())
-    return (verdict.group(1) if verdict else "не ответил"), text, float(data.get("total_cost_usd") or 0)
+    return runner.audit_verdict(text), text, float(data.get("total_cost_usd") or 0)
 
 
 def alarm_kinds(wt, base):

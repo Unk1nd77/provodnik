@@ -8,7 +8,8 @@
 Берёт первую строку без галочки из docs/runs/night-queue.md, которую ещё не брала ветка night/*
 (кроме остановленных потолком), и делает её в worktree с веткой
 night/<дата>-<n>: сценарист (holdout.py write) → строитель (claude -p, до 3 кругов) → тревожные
-сигналы (scripts/alarms.py) → приёмка (holdout.py accept).
+сигналы (scripts/alarms.py) → приёмка (holdout.py accept) → теневой аудит принятого (claude -p opus,
+без вердикта приёмки, до $1.5): поле audit «чисто»/«брак» идёт в счёт Ц1 (scripts/autonomy.py).
 
 Потолок — доля 5-часового окна подписки, не доллары: каждый вызов строителя идёт с stream-json,
 из строки rate_limit_event берётся five_hour.utilization. Точка отсчёта — короткий замер (probe) до
@@ -42,6 +43,8 @@ REPORTS = os.path.join("docs", "runs", "night")
 WORK = os.environ.get("NIGHT_WORK") or os.path.expanduser("~/night-work")
 TESTS = runner.TESTS
 ROUNDS, BUILDER_USD = 3, "3"
+AUDIT_USD = "1.5"  # потолок теневого аудитора, как в В1 (tools/v1.py)
+AUDIT_KEEP = 8000  # знаков текста аудита в строке журнала: разбор читает scripts/autonomy.py
 V1_RESULTS = os.path.join("docs", "runs", "v1-results.jsonl")  # задачи того же класса: из них вилка Ц2
 FORK = (0.5, 3.0)  # вилка $, пока прошлых задач меньше 16: строитель до 3 кругов по $3 + сценарист и приёмка
 RUNS_GOAL = 10  # Ц3: прогонов подряд без сессии
@@ -204,6 +207,21 @@ def builder(prompt, wt):
     return result_of(out.stdout), window(out.stdout)
 
 
+def audit(wt, base):
+    """Теневой аудит принятой работы (Ц1): opus, без вердикта приёмщика, с потолком AUDIT_USD.
+    (вердикт, текст, расход $)."""
+    out = sh(["claude", "-p", runner.audit_prompt(wt, base), "--model", "opus", "--output-format", "json",
+              "--max-budget-usd", AUDIT_USD, "--allowedTools", runner.AUDIT_TOOLS], wt,
+             env=runner.role_env("теневой аудитор"))
+    try:
+        data = json.loads(out.stdout)
+    except ValueError:
+        return "не ответил", (out.stderr or out.stdout)[-500:], 0.0
+    data = data if isinstance(data, dict) else {}
+    text = str(data.get("result") or "")
+    return runner.audit_verdict(text), text, float(data.get("total_cost_usd") or 0)
+
+
 def scenarios(wt):
     out = runner.scenarios(ROOT, wt, run=sh)
     return out.returncode == 0, out.stdout.strip()[-300:]
@@ -256,6 +274,8 @@ def score(log):
         parts.append(last.lower())
     if log.get("rounds"):
         parts.append(f"кругов {len(log['rounds'])}")
+    if log.get("audit"):
+        parts.append(f"аудит: {log['audit']}")
     fork = log.get("forecast") or {}
     if fork and isinstance(log.get("usd"), (int, float)):
         usd = log["usd"]
@@ -367,6 +387,15 @@ def night(cap=CAP, stop_at=STOP_AT, today=None, task=None, label=None, planted=F
         if passed:
             break
         returned = report.split("=== ДЛЯ СТРОИТЕЛЯ ===")[-1].strip() if report else "приёмка без отчёта"
+    if verdict == "принять":  # Ц1: принятое идёт в счёт, только пройдя теневой аудит
+        why = over(log, start, cap, stop_at)
+        if why:
+            log["audit_skipped"] = "потолок: " + why
+        else:
+            log["step"] = "теневой аудит"
+            log["audit"], text, cost = audit(wt, base)
+            log["usd"] += cost
+            log["audit_text"] = text if len(text) <= AUDIT_KEEP else text[:AUDIT_KEEP - 600] + "\n…\n" + text[-500:]
     log.update(verdict=verdict, usd=round(log["usd"], 3), minutes=round((time.time() - t0) / 60, 1))
     log["run_url"] = log["run_url"] or session_url(wt, base)
     log["score"] = score(log)
@@ -388,6 +417,8 @@ def finish(wt, item, log):
         lines.append(f"Остановка: {log['stop']}")
     if log.get("error"):
         lines.append(f"Сбой: {log['error']}")
+    if log.get("audit") or log.get("audit_skipped"):
+        lines.append(f"Теневой аудит: {log.get('audit') or 'не было — ' + log['audit_skipped']}")
     for n, r in enumerate(log["rounds"], 1):
         lines.append(f"- круг {n}: {r['verdict']} {r['passed']}".rstrip())
     fork = log.get("forecast") or {}

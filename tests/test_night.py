@@ -51,9 +51,12 @@ class NightTest(unittest.TestCase):
         self.found = []     # сигналы alarms по кругам
         self.calls = 0
         self.real_alarms = night.alarms
+        self.real_audit = night.audit
         self.start = []     # занятость окна по замеру до строителя
+        self.audits = []    # вызовы теневого аудитора: (wt, base)
+        self.audit_answer = ("чисто", "Проверил scripts/a.py:3 и tests/test_a.py — находок нет.\nИТОГ: чисто", 0.0)
         for name, fake in (("builder", self.fake_builder), ("scenarios", lambda wt: (True, "Сценариев: 5")),
-                           ("accept", self.fake_accept),
+                           ("accept", self.fake_accept), ("audit", self.fake_audit),
                            ("probe", lambda wt: {"five_hour": self.start.pop(0)} if self.start else {}), ("alarms", lambda wt, base: self.found.pop(0) if self.found else [])):
             patcher = mock.patch.object(night, name, fake)
             patcher.start()
@@ -69,6 +72,10 @@ class NightTest(unittest.TestCase):
         self.calls += 1
         out = stream(self.windows.pop(0)) if self.windows else ""
         return night.result_of(out), night.window(out)
+
+    def fake_audit(self, wt, base):
+        self.audits.append((wt, base))
+        return self.audit_answer
 
     def fake_accept(self, wt):
         verdict = self.verdicts.pop(0)
@@ -276,10 +283,10 @@ class NightTest(unittest.TestCase):
         self.assertEqual(row["report_url"],
                          f"https://github.com/owner/prov/blob/{log['branch']}/docs/runs/night/{log['id']}.md")
         self.assertEqual(row["run_url"], "https://claude.ai/code/session_x")
-        self.assertEqual(row["step"], "приёмка, круг 2")
-        self.assertEqual(row["score"], "принять, пройдено: 5 из 5, кругов 2, расход в вилке")
+        self.assertEqual(row["step"], "теневой аудит")  # после принятия — аудит
+        self.assertEqual(row["score"], "принять, пройдено: 5 из 5, кругов 2, аудит: чисто, расход в вилке")
         text = self.branch_file(log, f"docs/runs/night/{log['id']}.md")
-        for line in ("Оценка: принять, пройдено: 5 из 5", "Последний шаг: приёмка, круг 2", "Расход: $1.50",
+        for line in ("Оценка: принять, пройдено: 5 из 5", "Последний шаг: теневой аудит", "Расход: $1.50",
                      "Прогон: https://claude.ai/code/session_x", "Отчёт на GitHub: https://github.com/owner/prov/"):
             self.assertIn(line, text)
 
@@ -296,6 +303,58 @@ class NightTest(unittest.TestCase):
             row = self.ledger_row(night.night(today="2026-12-14"))
         self.assertEqual(row["run_url"], "https://claude.ai/code/session_01AB")
         self.assertIn("Прогон: https://claude.ai/code/session_01AB", self.branch_file(row, f"docs/runs/night/{row['id']}.md"))
+
+    def test_accepted_night_gets_shadow_audit_for_c1(self):
+        """Ц1: принятая ночь проходит теневой аудит; поле audit и текст — в формате scripts/autonomy.py."""
+        self.windows, self.verdicts = [20], [True]
+        self.audit_answer = ("брак", "scripts/a.py:7 граница <= вместо <.\nИТОГ: брак", 0.9)
+        log = night.night(today="2026-12-14")
+        self.assertEqual(len(self.audits), 1)
+        self.assertEqual(self.audits[0][1], log["base"])  # аудитор видит работу от базы ночи
+        row = self.ledger_row(log)
+        self.assertEqual((row["verdict"], row["audit"], row["step"]), ("принять", "брак", "теневой аудит"))
+        self.assertIn("ИТОГ: брак", row["audit_text"])
+        self.assertAlmostEqual(row["usd"], 1.65)  # строитель 0.5 + приёмка 0.25 + аудит 0.9
+        self.assertIn("Теневой аудит: брак", self.branch_file(log, f"docs/runs/night/{log['id']}.md"))
+        sys.path.insert(0, os.path.join(ROOT, "scripts"))
+        import autonomy  # noqa: E402
+        self.assertEqual(autonomy.state([row])["findings"], 1)
+        clean = dict(row, audit="чисто", audit_text=self.audit_answer[1].replace("брак", "чисто"))
+        self.assertEqual(autonomy.state([clean])["streak"], 1)  # с разбором: назван файл кода
+
+    def test_returned_night_is_not_audited(self):
+        self.windows, self.verdicts = [20, 21, 22], [False, False, False]
+        row = self.ledger_row(night.night(today="2026-12-14"))
+        self.assertEqual((self.audits, "audit" in row), ([], False))
+
+    def test_audit_waits_for_the_window_cap(self):
+        """Аудит — тоже вызов модели: окно на пределе — не аудируем, пишем почему.
+        Проверки окна: до строителя, до приёмки, до аудита — третья говорит «потолок»."""
+        self.windows, self.verdicts = [20], [True]
+        answers = iter(["", "", "окно подписки занято на 86 % (предел 85 %)"])
+        with mock.patch.object(night, "over", lambda *a: next(answers)):
+            row = self.ledger_row(night.night(today="2026-12-14"))
+        self.assertEqual(row["verdict"], "принять")
+        self.assertEqual(self.audits, [])
+        self.assertIn("потолок", row["audit_skipped"])
+        self.assertNotIn("audit", row)
+
+    def test_audit_call_is_capped_and_runs_as_auditor(self):
+        seen = {}
+
+        def sh(args, cwd, timeout=3600, env=None):
+            seen.update(args=args, env=env)
+            return subprocess.CompletedProcess(args, 0, json.dumps({"result": "ок\nИТОГ: чисто", "total_cost_usd": 0.7}), "")
+        with mock.patch.object(night, "sh", sh):
+            answer = self.real_audit("/w", "abc")
+        self.assertEqual(answer, ("чисто", "ок\nИТОГ: чисто", 0.7))
+        args = seen["args"]
+        self.assertEqual(args[args.index("--max-budget-usd") + 1], night.AUDIT_USD)
+        self.assertEqual(args[args.index("--model") + 1], "opus")
+        self.assertIn("Вердикта приёмки ты не знаешь", args[2])
+        self.assertEqual(seen["env"][night.runner.ROLE_VAR], "теневой аудитор")
+        with mock.patch.object(night, "sh", lambda *a, **k: subprocess.CompletedProcess([], 1, "не json", "")):
+            self.assertEqual(self.real_audit("/w", "abc")[0], "не ответил")
 
     def test_step_shows_where_the_night_stopped(self):
         self.windows = [10]

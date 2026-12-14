@@ -96,6 +96,29 @@ def accept(root, wt, run=sh):
     return out, report, cost
 
 
+AUDIT_TOOLS = "Read,Grep,Glob,Bash(git:*),Bash(python3:*)"
+ROLE_VAR = "PROVODNIK_" + "ROLE"  # имя переменной роли; хуки молчат в роли, ответ читает программа
+
+
+def role_env(role, env=None):
+    return dict(env if env is not None else os.environ, **{ROLE_VAR: role})
+
+
+def audit_prompt(wt, base):
+    """Теневой аудитор: другая модель, вердикта приёмки не знает, файлы не правит."""
+    return (f"Ты теневой аудитор. В папке {wt} строитель сделал задачу; изменения — `git -C {wt} diff {base}` "
+            "(вместе с незакоммиченными). Вердикта приёмки ты не знаешь. Найди брак: неверная логика или граница, "
+            "сломанное старое поведение, тест, который ничего не проверяет, проглоченная ошибка. Можно запускать "
+            f"скрипты и тесты (`{TESTS}`). Файлы не правь. Перечисли находки с файлом и строкой. "
+            "Последней строкой напиши ровно «ИТОГ: брак» или «ИТОГ: чисто».")
+
+
+def audit_verdict(text):
+    """«брак», «чисто» или «не ответил» — по последней строке «ИТОГ: …»."""
+    found = re.search(r"ИТОГ:\s*(брак|чисто)\s*$", (text or "").strip())
+    return found.group(1) if found else "не ответил"
+
+
 def alarms(home, wt, base, run=sh):
     """Тревожные сигналы В2 (scripts/alarms.py --json) по работе от base; не прочитались — None и вывод."""
     out = run([sys.executable, os.path.join(home, "scripts", "alarms.py"), wt, "--base", base, "--json"], wt)
