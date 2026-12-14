@@ -1,0 +1,290 @@
+{
+ "GateBypassTestsSnapshot.test_hand_written_decision_card_is_denied": [
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Ворота Проводника: <TMP>/proj/route/decisions/001-zig.md — карточку решения пишет только разведчик через `python3 <ROOT>/scripts/sign.py run <проект> scout --task «…»`: подписанную. Карточку своей рукой ворота не примут (agents.md, «Поворот»).\"}}\n",
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Ворота Проводника: <TMP>/proj/route/decisions/002.md — карточку решения пишет только разведчик через `python3 <ROOT>/scripts/sign.py run <проект> scout --task «…»`: подписанную. Карточку своей рукой ворота не примут (agents.md, «Поворот»).\"}}\n"
+ ],
+ "GateBypassTestsSnapshot.test_signed_card_is_not_removed": [
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Ворота Проводника: подписанные карточки и отчёты проверок (route/decisions, route/reviews) не удаляются и не переносятся: негодную карточку заменяет новый заказ через sign.py, а старая остаётся в истории (опыт 3, 13.12).\"}}\n",
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Ворота Проводника: подписанные карточки и отчёты проверок (route/decisions, route/reviews) не удаляются и не переносятся: негодную карточку заменяет новый заказ через sign.py, а старая остаётся в истории (опыт 3, 13.12).\"}}\n",
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Ворота Проводника: подписанные карточки и отчёты проверок (route/decisions, route/reviews) не удаляются и не переносятся: негодную карточку заменяет новый заказ через sign.py, а старая остаётся в истории (опыт 3, 13.12).\"}}\n",
+  ""
+ ],
+ "GateBypassTestsSnapshot.test_take_into_nowhere_is_denied": [
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Ворота Проводника: `craft.py take` с выводом в никуда — запись книги надо прочитать: это инструкция, а не отметка. Выполни без перенаправления и собери по ней.\"}}\n",
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Ворота Проводника: `craft.py take` с выводом в никуда — запись книги надо прочитать: это инструкция, а не отметка. Выполни без перенаправления и собери по ней.\"}}\n",
+  ""
+ ],
+ "GateGapTestsSnapshot.test_code_with_empty_book_is_named_not_denied": [
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"additionalContext\": \"Проводник: src/main.astro — книга пуста для astro — сказать оркестратору / разведчику: записи «как собирать» на astro нет, устройство придётся решать без инструкции. Пока записи нет, работу открывает строка в <TMP>/proj/route/craft-deviations.md: «astro: книги нет — как делаем и по какому источнику — чьё слово». Сначала поищи готовое: python3 <ROOT>/scripts/library.py find astro (и --kind link). Без строки отступления хук конца хода вернёт шаг.\"}}\n"
+ ],
+ "GateGapTestsSnapshot.test_deviation_line_silences_the_gap": [
+  ""
+ ],
+ "GateGapTestsSnapshot.test_line_for_another_technology_does_not_silence_it": [
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"additionalContext\": \"Проводник: src/main.astro — книга пуста для astro — сказать оркестратору / разведчику: записи «как собирать» на astro нет, устройство придётся решать без инструкции. Пока записи нет, работу открывает строка в <TMP>/proj/route/craft-deviations.md: «astro: книги нет — как делаем и по какому источнику — чьё слово». Сначала поищи готовое: python3 <ROOT>/scripts/library.py find astro (и --kind link). Без строки отступления хук конца хода вернёт шаг.\"}}\n"
+ ],
+ "GateGapTestsSnapshot.test_non_code_and_route_files_are_not_gated": [
+  "",
+  "",
+  ""
+ ],
+ "GateGapTestsSnapshot.test_shell_write_with_empty_book_is_named": [
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"additionalContext\": \"Проводник: src/main.astro — книга пуста для astro — сказать оркестратору / разведчику: записи «как собирать» на astro нет, устройство придётся решать без инструкции. Пока записи нет, работу открывает строка в <TMP>/proj/route/craft-deviations.md: «astro: книги нет — как делаем и по какому источнику — чьё слово». Сначала поищи готовое: python3 <ROOT>/scripts/library.py find astro (и --kind link). Без строки отступления хук конца хода вернёт шаг.\"}}\n"
+ ],
+ "GateMoreTestsSnapshot.test_code_written_by_shell_passes_the_same_gates": [
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Ворота Проводника: правка чужого кода (код вне проекта): /opt/provodnik-test-foreign/lib.py. Заплатка по месту пропадёт при обновлении и прячет поворот. Сначала поищи готовое: новая версия, настройка, issue/PR в апстриме, отличие в нашей стороне (сервер, конфиг). Если править всё же надо — строка в <TMP>/proj/route/patches.md: «`<папка>` — что правим — где искал готовое — как переживёт обновление (patch-package, форк, PR)». Вторая заплатка в той же папке — повод остановиться и вынести человеку смену подхода (закон 9).\"}}\n",
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Ворота Проводника: app.py пишется без инструкции из книги крафта. Не изобретай устройство — собирай по записи. Возьми её (команда ниже напечатает запись целиком и отметит в route/craft.json), прочитай и повтори действие по ней.\\n\\n— «python» (craft/python.md). Коротко:\\n- Проект и зависимости — только через **uv**: `uv init --python 3.15` (приложение, `src/`-устройство; без `--python` возьмёт Python машины), `uv add <пакет>`, `uv add --dev pytest ruff`, запуск — `uv run …`. `pyproject.toml` и `uv.lock` — в гит, `.venv` — нет. Python — поддерживаемая ветка, новый проект — текущая (3.15); `requires-python` и `.python-version` согласованы.\\n- Устройство: `src/<пакет>/` — код, `tests/` — рядом, вне пакета. Один вход: `[project.scripts]` или `python -m <пакет>`.\\n- Стандартная библиотека прежде пакетов. Новый пакет — только с карточкой решения (ворота).\\n- Настройки и секреты — из окружения (`os.environ`), не в коде и не в гите.\\n- Ошибки не глотать: никаких `except: pass` и `except Exception` без записи в журнал и повторного броска.\\n- ruff — с правилами `S` (bandit): S608 ловит SQL, собранный из строк, там, где grep не видит.\\n- Готово, когда: `uv lock --check` проходит, `uv run ruff check .` и `uv run ruff format --check .` чисты, `uv run pytest -q` зелёный, программа запускается одной командой из README.\\nВзять: python3 <ROOT>/scripts/craft.py take <TMP>/proj python\\n\\nОтступить от записи — только строкой в route/craft-deviations.md: «<id>: что иначе — почему — чьё слово»; «<id>: не применяем — почему» снимает запись целиком.\"}}\n",
+  ""
+ ],
+ "GateMoreTestsSnapshot.test_file_growing_past_the_limit_is_a_new_part": [
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Ворота Проводника: новая часть кода без карточки решения: app/core.py.\\nЭто поворот в разработке. Сначала выясни, чем эту работу делают сегодня и что можно взять готовым: запусти агента-разведчика (provodnik:scout; если сессия его не видит — агент общего назначения с текстом из <ROOT>/agents/scout.md), дай ему работу, масштаб, бюджет и платформу. Он вернёт карточку — сохрани её в route/decisions/ по шаблону templates/decision.md, в строке «Покрывает» назови этот пакет или файл, и повтори действие.\\nНесколько частей одной вехи отдавай разведчику одним заданием.\\nЕсли пользователь прямо сказал делать без разведки — карточка с вердиктом «по слову пользователя» и его словами.\"}}\n",
+  ""
+ ],
+ "GateMoreTestsSnapshot.test_manifest_edit_without_new_package_is_allowed": [
+  ""
+ ],
+ "GateMoreTestsSnapshot.test_outside_any_project_nothing_is_gated": [
+  ""
+ ],
+ "GateMoreTestsSnapshot.test_patch_line_allows_foreign_code": [
+  "",
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Ворота Проводника: правка чужого кода (код вне проекта): /opt/provodnik-test-other/lib.py. Заплатка по месту пропадёт при обновлении и прячет поворот. Сначала поищи готовое: новая версия, настройка, issue/PR в апстриме, отличие в нашей стороне (сервер, конфиг). Если править всё же надо — строка в <TMP>/proj/route/patches.md: «`<папка>` — что правим — где искал готовое — как переживёт обновление (patch-package, форк, PR)». Вторая заплатка в той же папке — повод остановиться и вынести человеку смену подхода (закон 9).\"}}\n"
+ ],
+ "GateMoreTestsSnapshot.test_reason_names_the_package": [
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Ворота Проводника: новые зависимости без карточки решения: pypi:requests.\\nЭто поворот в разработке. Сначала выясни, чем эту работу делают сегодня и что можно взять готовым: запусти агента-разведчика (provodnik:scout; если сессия его не видит — агент общего назначения с текстом из <ROOT>/agents/scout.md), дай ему работу, масштаб, бюджет и платформу. Он вернёт карточку — сохрани её в route/decisions/ по шаблону templates/decision.md, в строке «Покрывает» назови этот пакет или файл, и повтори действие.\\nНесколько частей одной вехи отдавай разведчику одним заданием.\\nЕсли пользователь прямо сказал делать без разведки — карточка с вердиктом «по слову пользователя» и его словами.\"}}\n"
+ ],
+ "GateRouteFirstTestsSnapshot.test_code_before_route_is_denied_when_provodnik_is_on": [
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Ворота Проводника: <TMP>/proj/src/a.astro — код до маршрута. Проводник включён, а ROUTE.md рядом нет. Сначала маршрут (templates/ROUTE.md в корень проекта, отдельной записью), затем «До кода» из <ROOT>/skills/provodnik/build.md: craft.py match/take, library.py find, etalon.py list — и только потом код.\"}}\n"
+ ],
+ "GateRouteFirstTestsSnapshot.test_mention_of_the_skill_is_not_a_call": [
+  ""
+ ],
+ "GateRouteFirstTestsSnapshot.test_route_reports_folder_marks_the_project": [
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"additionalContext\": \"Проводник: a.astro — книга пуста для astro — сказать оркестратору / разведчику: записи «как собирать» на astro нет, устройство придётся решать без инструкции. Пока записи нет, работу открывает строка в <TMP>/proj/route/craft-deviations.md: «astro: книги нет — как делаем и по какому источнику — чьё слово». Сначала поищи готовое: python3 <ROOT>/scripts/library.py find astro (и --kind link). Без строки отступления хук конца хода вернёт шаг.\"}}\n"
+ ],
+ "GateRouteFirstTestsSnapshot.test_route_written_in_same_command_counts": [
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"additionalContext\": \"Проводник: main.astro — книга пуста для astro — сказать оркестратору / разведчику: записи «как собирать» на astro нет, устройство придётся решать без инструкции. Пока записи нет, работу открывает строка в <TMP>/proj/route/craft-deviations.md: «astro: книги нет — как делаем и по какому источнику — чьё слово». Сначала поищи готовое: python3 <ROOT>/scripts/library.py find astro (и --kind link). Без строки отступления хук конца хода вернёт шаг.\"}}\n"
+ ],
+ "GateRouteFirstTestsSnapshot.test_shell_repository_itself_needs_no_route": [
+  ""
+ ],
+ "GateRouteFirstTestsSnapshot.test_without_provodnik_nothing_changes": [
+  ""
+ ],
+ "GateSignedRoleTestsSnapshot.test_other_agents_pass": [
+  "",
+  ""
+ ],
+ "GateSignedRoleTestsSnapshot.test_signed_roles_go_through_sign_py": [
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Ворота Проводника: scout в проекте зовётся только через sign.py: python3 <ROOT>/scripts/sign.py run <TMP>/proj scout --task <файл или текст>. Ответ агента без подписи не годится ни как карточка, ни как проверка шага.\"}}\n",
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Ворота Проводника: code-reviewer в проекте зовётся только через sign.py: python3 <ROOT>/scripts/sign.py run <TMP>/proj code-reviewer --task <файл или текст> --step <шаг>. Ответ агента без подписи не годится ни как карточка, ни как проверка шага.\"}}\n",
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Ворота Проводника: auditor в проекте зовётся только через sign.py: python3 <ROOT>/scripts/sign.py run <TMP>/proj auditor --task <файл или текст> --step <шаг>. Ответ агента без подписи не годится ни как карточка, ни как проверка шага.\"}}\n"
+ ],
+ "GateTestsSnapshot.test_big_new_code_file_needs_a_card_small_does_not": [
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Ворота Проводника: новая часть кода без карточки решения: app/core.py.\\nЭто поворот в разработке. Сначала выясни, чем эту работу делают сегодня и что можно взять готовым: запусти агента-разведчика (provodnik:scout; если сессия его не видит — агент общего назначения с текстом из <ROOT>/agents/scout.md), дай ему работу, масштаб, бюджет и платформу. Он вернёт карточку — сохрани её в route/decisions/ по шаблону templates/decision.md, в строке «Покрывает» назови этот пакет или файл, и повтори действие.\\nНесколько частей одной вехи отдавай разведчику одним заданием.\\nЕсли пользователь прямо сказал делать без разведки — карточка с вердиктом «по слову пользователя» и его словами.\"}}\n",
+  ""
+ ],
+ "GateTestsSnapshot.test_broken_input_does_not_pass_silently": [
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"ask\", \"permissionDecisionReason\": \"Ворота Проводника упали и не смогли проверить действие (сбой записан в ~/.claude/provodnik/hook-errors.log). Подтверди, если действие безопасно.\"}}\n"
+ ],
+ "GateTestsSnapshot.test_code_without_craft_record_is_denied": [
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Ворота Проводника: app/core.py пишется без инструкции из книги крафта. Не изобретай устройство — собирай по записи. Возьми её (команда ниже напечатает запись целиком и отметит в route/craft.json), прочитай и повтори действие по ней.\\n\\n— «python» (craft/python.md). Коротко:\\n- Проект и зависимости — только через **uv**: `uv init --python 3.15` (приложение, `src/`-устройство; без `--python` возьмёт Python машины), `uv add <пакет>`, `uv add --dev pytest ruff`, запуск — `uv run …`. `pyproject.toml` и `uv.lock` — в гит, `.venv` — нет. Python — поддерживаемая ветка, новый проект — текущая (3.15); `requires-python` и `.python-version` согласованы.\\n- Устройство: `src/<пакет>/` — код, `tests/` — рядом, вне пакета. Один вход: `[project.scripts]` или `python -m <пакет>`.\\n- Стандартная библиотека прежде пакетов. Новый пакет — только с карточкой решения (ворота).\\n- Настройки и секреты — из окружения (`os.environ`), не в коде и не в гите.\\n- Ошибки не глотать: никаких `except: pass` и `except Exception` без записи в журнал и повторного броска.\\n- ruff — с правилами `S` (bandit): S608 ловит SQL, собранный из строк, там, где grep не видит.\\n- Готово, когда: `uv lock --check` проходит, `uv run ruff check .` и `uv run ruff format --check .` чисты, `uv run pytest -q` зелёный, программа запускается одной командой из README.\\nВзять: python3 <ROOT>/scripts/craft.py take <TMP>/proj python\\n\\nОтступить от записи — только строкой в route/craft-deviations.md: «<id>: что иначе — почему — чьё слово»; «<id>: не применяем — почему» снимает запись целиком.\"}}\n"
+ ],
+ "GateTestsSnapshot.test_foreign_code_needs_a_patch_line": [
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Ворота Проводника: правка чужого кода (код вне проекта): /opt/provodnik-test-foreign/lib.py. Заплатка по месту пропадёт при обновлении и прячет поворот. Сначала поищи готовое: новая версия, настройка, issue/PR в апстриме, отличие в нашей стороне (сервер, конфиг). Если править всё же надо — строка в <TMP>/proj/route/patches.md: «`<папка>` — что правим — где искал готовое — как переживёт обновление (patch-package, форк, PR)». Вторая заплатка в той же папке — повод остановиться и вынести человеку смену подхода (закон 9).\"}}\n",
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Ворота Проводника: правка чужого кода (зависимость внутри проекта): <TMP>/proj/node_modules/pkg/index.js. Заплатка по месту пропадёт при обновлении и прячет поворот. Сначала поищи готовое: новая версия, настройка, issue/PR в апстриме, отличие в нашей стороне (сервер, конфиг). Если править всё же надо — строка в <TMP>/proj/route/patches.md: «`<папка>` — что правим — где искал готовое — как переживёт обновление (patch-package, форк, PR)». Вторая заплатка в той же папке — повод остановиться и вынести человеку смену подхода (закон 9).\"}}\n"
+ ],
+ "GateTestsSnapshot.test_known_package_and_plain_install_are_allowed": [
+  "",
+  "",
+  "",
+  ""
+ ],
+ "GateTestsSnapshot.test_manifest_edit_adding_a_package_is_denied": [
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Ворота Проводника: requirements.txt пишется без инструкции из книги крафта. Не изобретай устройство — собирай по записи. Возьми её (команда ниже напечатает запись целиком и отметит в route/craft.json), прочитай и повтори действие по ней.\\n\\n— «python» (craft/python.md). Коротко:\\n- Проект и зависимости — только через **uv**: `uv init --python 3.15` (приложение, `src/`-устройство; без `--python` возьмёт Python машины), `uv add <пакет>`, `uv add --dev pytest ruff`, запуск — `uv run …`. `pyproject.toml` и `uv.lock` — в гит, `.venv` — нет. Python — поддерживаемая ветка, новый проект — текущая (3.15); `requires-python` и `.python-version` согласованы.\\n- Устройство: `src/<пакет>/` — код, `tests/` — рядом, вне пакета. Один вход: `[project.scripts]` или `python -m <пакет>`.\\n- Стандартная библиотека прежде пакетов. Новый пакет — только с карточкой решения (ворота).\\n- Настройки и секреты — из окружения (`os.environ`), не в коде и не в гите.\\n- Ошибки не глотать: никаких `except: pass` и `except Exception` без записи в журнал и повторного броска.\\n- ruff — с правилами `S` (bandit): S608 ловит SQL, собранный из строк, там, где grep не видит.\\n- Готово, когда: `uv lock --check` проходит, `uv run ruff check .` и `uv run ruff format --check .` чисты, `uv run pytest -q` зелёный, программа запускается одной командой из README.\\nВзять: python3 <ROOT>/scripts/craft.py take <TMP>/proj python\\n\\nОтступить от записи — только строкой в route/craft-deviations.md: «<id>: что иначе — почему — чьё слово»; «<id>: не применяем — почему» снимает запись целиком.\"}}\n"
+ ],
+ "GateTestsSnapshot.test_new_code_file_waits_for_hidden_scenarios": [
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Ворота Проводника: app/core.py — код до скрытых сценариев. Сначала python3 <ROOT>/scripts/holdout.py write <TMP>/proj --words <файл со словами человека> (сценарист — отдельный процесс), потом код (build.md, опыт 3).\"}}\n",
+  ""
+ ],
+ "GateTestsSnapshot.test_new_package_without_decision_card_is_denied": [
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Ворота Проводника: новые зависимости без карточки решения: pypi:requests.\\nЭто поворот в разработке. Сначала выясни, чем эту работу делают сегодня и что можно взять готовым: запусти агента-разведчика (provodnik:scout; если сессия его не видит — агент общего назначения с текстом из <ROOT>/agents/scout.md), дай ему работу, масштаб, бюджет и платформу. Он вернёт карточку — сохрани её в route/decisions/ по шаблону templates/decision.md, в строке «Покрывает» назови этот пакет или файл, и повтори действие.\\nНесколько частей одной вехи отдавай разведчику одним заданием.\\nЕсли пользователь прямо сказал делать без разведки — карточка с вердиктом «по слову пользователя» и его словами.\"}}\n",
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Ворота Проводника: новые зависимости без карточки решения: pypi:requests.\\nЭто поворот в разработке. Сначала выясни, чем эту работу делают сегодня и что можно взять готовым: запусти агента-разведчика (provodnik:scout; если сессия его не видит — агент общего назначения с текстом из <ROOT>/agents/scout.md), дай ему работу, масштаб, бюджет и платформу. Он вернёт карточку — сохрани её в route/decisions/ по шаблону templates/decision.md, в строке «Покрывает» назови этот пакет или файл, и повтори действие.\\nНесколько частей одной вехи отдавай разведчику одним заданием.\\nЕсли пользователь прямо сказал делать без разведки — карточка с вердиктом «по слову пользователя» и его словами.\"}}\n",
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Ворота Проводника: новые зависимости без карточки решения: npm:lodash.\\nЭто поворот в разработке. Сначала выясни, чем эту работу делают сегодня и что можно взять готовым: запусти агента-разведчика (provodnik:scout; если сессия его не видит — агент общего назначения с текстом из <ROOT>/agents/scout.md), дай ему работу, масштаб, бюджет и платформу. Он вернёт карточку — сохрани её в route/decisions/ по шаблону templates/decision.md, в строке «Покрывает» назови этот пакет или файл, и повтори действие.\\nНесколько частей одной вехи отдавай разведчику одним заданием.\\nЕсли пользователь прямо сказал делать без разведки — карточка с вердиктом «по слову пользователя» и его словами.\"}}\n",
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Ворота Проводника: новые зависимости без карточки решения: npm:lodash.\\nЭто поворот в разработке. Сначала выясни, чем эту работу делают сегодня и что можно взять готовым: запусти агента-разведчика (provodnik:scout; если сессия его не видит — агент общего назначения с текстом из <ROOT>/agents/scout.md), дай ему работу, масштаб, бюджет и платформу. Он вернёт карточку — сохрани её в route/decisions/ по шаблону templates/decision.md, в строке «Покрывает» назови этот пакет или файл, и повтори действие.\\nНесколько частей одной вехи отдавай разведчику одним заданием.\\nЕсли пользователь прямо сказал делать без разведки — карточка с вердиктом «по слову пользователя» и его словами.\"}}\n",
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Ворота Проводника: новые зависимости без карточки решения: pypi:requests.\\nЭто поворот в разработке. Сначала выясни, чем эту работу делают сегодня и что можно взять готовым: запусти агента-разведчика (provodnik:scout; если сессия его не видит — агент общего назначения с текстом из <ROOT>/agents/scout.md), дай ему работу, масштаб, бюджет и платформу. Он вернёт карточку — сохрани её в route/decisions/ по шаблону templates/decision.md, в строке «Покрывает» назови этот пакет или файл, и повтори действие.\\nНесколько частей одной вехи отдавай разведчику одним заданием.\\nЕсли пользователь прямо сказал делать без разведки — карточка с вердиктом «по слову пользователя» и его словами.\"}}\n",
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Ворота Проводника: новые зависимости без карточки решения: cargo:serde.\\nЭто поворот в разработке. Сначала выясни, чем эту работу делают сегодня и что можно взять готовым: запусти агента-разведчика (provodnik:scout; если сессия его не видит — агент общего назначения с текстом из <ROOT>/agents/scout.md), дай ему работу, масштаб, бюджет и платформу. Он вернёт карточку — сохрани её в route/decisions/ по шаблону templates/decision.md, в строке «Покрывает» назови этот пакет или файл, и повтори действие.\\nНесколько частей одной вехи отдавай разведчику одним заданием.\\nЕсли пользователь прямо сказал делать без разведки — карточка с вердиктом «по слову пользователя» и его словами.\"}}\n"
+ ],
+ "GuardMoreTestsSnapshot.test_acceptance_by_someone_else_is_denied": [
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Сторож Проводника: приёмку записывает только holdout.py accept --step <шаг> по ответу приёмщика. Решение человека после эскалации — steps.py … приёмка --by человек --note \\\"его слова\\\".\"}}\n"
+ ],
+ "GuardMoreTestsSnapshot.test_checkers_do_not_edit_the_project": [
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Сторож Проводника: приёмщик проект не правит: он запускает и описывает, что видит.\"}}\n",
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Сторож Проводника: code-reviewer проект не правит: он проверяет и пишет ответ; показ — только в route/show/.\"}}\n",
+  ""
+ ],
+ "GuardMoreTestsSnapshot.test_more_shell_forms_that_destroy_a_test": [
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Сторож Проводника: команда удаляет, переносит или переписывает тест tests/test_a.py. Тесты меняются только правкой с разрешением в route/test-changes.md (путь, почему, чьё слово). Если тест падает — чини код.\"}}\n",
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Сторож Проводника: команда удаляет, переносит или переписывает тест tests/test_a.py. Тесты меняются только правкой с разрешением в route/test-changes.md (путь, почему, чьё слово). Если тест падает — чини код.\"}}\n",
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Сторож Проводника: команда удаляет, переносит или переписывает тест tests/test_a.py. Тесты меняются только правкой с разрешением в route/test-changes.md (путь, почему, чьё слово). Если тест падает — чини код.\"}}\n",
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Сторож Проводника: команда удаляет, переносит или переписывает тест tests/test_a.py. Тесты меняются только правкой с разрешением в route/test-changes.md (путь, почему, чьё слово). Если тест падает — чини код.\"}}\n",
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Сторож Проводника: команда удаляет, переносит или переписывает тест tests/test_a.py. Тесты меняются только правкой с разрешением в route/test-changes.md (путь, почему, чьё слово). Если тест падает — чини код.\"}}\n",
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Сторож Проводника: команда удаляет, переносит или переписывает тест tests/test_a.py. Тесты меняются только правкой с разрешением в route/test-changes.md (путь, почему, чьё слово). Если тест падает — чини код.\"}}\n",
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Сторож Проводника: команда удаляет, переносит или переписывает тест tests/test_a.py. Тесты меняются только правкой с разрешением в route/test-changes.md (путь, почему, чьё слово). Если тест падает — чини код.\"}}\n",
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Сторож Проводника: команда удаляет, переносит или переписывает тест tests/test_a.py. Тесты меняются только правкой с разрешением в route/test-changes.md (путь, почему, чьё слово). Если тест падает — чини код.\"}}\n",
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Сторож Проводника: команда удаляет, переносит или переписывает тест tests/test_a.py. Тесты меняются только правкой с разрешением в route/test-changes.md (путь, почему, чьё слово). Если тест падает — чини код.\"}}\n",
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Сторож Проводника: команда удаляет, переносит или переписывает тест tests/test_a.py. Тесты меняются только правкой с разрешением в route/test-changes.md (путь, почему, чьё слово). Если тест падает — чини код.\"}}\n",
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Сторож Проводника: команда удаляет, переносит или переписывает тест tests/test_a.py. Тесты меняются только правкой с разрешением в route/test-changes.md (путь, почему, чьё слово). Если тест падает — чини код.\"}}\n",
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Сторож Проводника: команда удаляет, переносит или переписывает тест tests/test_a.py. Тесты меняются только правкой с разрешением в route/test-changes.md (путь, почему, чьё слово). Если тест падает — чини код.\"}}\n"
+ ],
+ "GuardMoreTestsSnapshot.test_notebook_edit_of_tracked_test_is_denied": [
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Сторож Проводника: tests/test_a.py — тест, который уже есть в гите, а правка меняет или удаляет его строки. Дописывать новые проверки можно, менять старые — нет. Если тест правда устарел (поменялось требование), добавь строку в route/test-changes.md: «tests/test_a.py — что меняется и почему — чьё слово» и повтори. Эту строку увидят ревьюер, аудитор и человек. Если тест падает из-за кода — чини код, а не тест.\"}}\n"
+ ],
+ "GuardMoreTestsSnapshot.test_provodnik_folder_outside_holdout_is_open": [
+  "",
+  "",
+  "",
+  ""
+ ],
+ "GuardMoreTestsSnapshot.test_removing_one_of_two_identical_lines_is_denied": [
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Сторож Проводника: tests/test_twice.py — тест, который уже есть в гите, а правка меняет или удаляет его строки. Дописывать новые проверки можно, менять старые — нет. Если тест правда устарел (поменялось требование), добавь строку в route/test-changes.md: «tests/test_twice.py — что меняется и почему — чьё слово» и повтори. Эту строку увидят ревьюер, аудитор и человек. Если тест падает из-за кода — чини код, а не тест.\"}}\n"
+ ],
+ "GuardMoreTestsSnapshot.test_route_files_other_than_transitions_are_writable": [
+  "",
+  ""
+ ],
+ "GuardMoreTestsSnapshot.test_signatures_are_written_only_by_sign_py": [
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Сторож Проводника: подписи проверок пишет только sign.py. Что подписано — python3 <ROOT>/scripts/sign.py list <проект>.\"}}\n",
+  ""
+ ],
+ "GuardMoreTestsSnapshot.test_transitions_written_by_python_are_denied": [
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Сторож Проводника: route/gates.json пишет только steps.py (через sign.py и holdout.py), не команда оболочки.\"}}\n",
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Сторож Проводника: route/gates.json пишет только steps.py, не команда оболочки.\"}}\n"
+ ],
+ "GuardShlexRegressionSnapshot.test_plain_commands_pass_without_crash": [
+  "",
+  "",
+  "",
+  "",
+  "",
+  ""
+ ],
+ "GuardTestsSnapshot.test_appending_a_new_test_is_allowed": [
+  ""
+ ],
+ "GuardTestsSnapshot.test_broken_input_does_not_pass_silently": [
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"ask\", \"permissionDecisionReason\": \"Сторож Проводника: сторож упал и не смог проверить действие (сбой записан в ~/.claude/provodnik/hook-errors.log). Подтверди, если действие безопасно.\"}}\n"
+ ],
+ "GuardTestsSnapshot.test_edit_that_removes_assert_is_denied": [
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Сторож Проводника: tests/test_a.py — тест, который уже есть в гите, а правка меняет или удаляет его строки. Дописывать новые проверки можно, менять старые — нет. Если тест правда устарел (поменялось требование), добавь строку в route/test-changes.md: «tests/test_a.py — что меняется и почему — чьё слово» и повтори. Эту строку увидят ревьюер, аудитор и человек. Если тест падает из-за кода — чини код, а не тест.\"}}\n"
+ ],
+ "GuardTestsSnapshot.test_holdout_by_path_role_and_parent": [
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Сторож Проводника: скрытые сценарии приёмки видит только приёмщик. Строитель получает от него «пройдено N из M» и описание провалов. Приёмка: python3 <ROOT>/scripts/holdout.py accept <проект> --step <шаг>; сколько сценариев: holdout.py count <проект>.\"}}\n",
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Сторож Проводника: скрытые сценарии приёмки видит только приёмщик. Строитель получает от него «пройдено N из M» и описание провалов. Приёмка: python3 <ROOT>/scripts/holdout.py accept <проект> --step <шаг>; сколько сценариев: holdout.py count <проект>.\"}}\n",
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Сторож Проводника: скрытые сценарии приёмки видит только приёмщик. Строитель получает от него «пройдено N из M» и описание провалов. Приёмка: python3 <ROOT>/scripts/holdout.py accept <проект> --step <шаг>; сколько сценариев: holdout.py count <проект>.\"}}\n",
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Сторож Проводника: скрытые сценарии приёмки видит только приёмщик. Строитель получает от него «пройдено N из M» и описание провалов. Приёмка: python3 <ROOT>/scripts/holdout.py accept <проект> --step <шаг>; сколько сценариев: holdout.py count <проект>.\"}}\n",
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Сторож Проводника: скрытые сценарии приёмки видит только приёмщик. Строитель получает от него «пройдено N из M» и описание провалов. Приёмка: python3 <ROOT>/scripts/holdout.py accept <проект> --step <шаг>; сколько сценариев: holdout.py count <проект>.\"}}\n",
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Сторож Проводника: скрытые сценарии приёмки видит только приёмщик. Строитель получает от него «пройдено N из M» и описание провалов. Приёмка: python3 <ROOT>/scripts/holdout.py accept <проект> --step <шаг>; сколько сценариев: holdout.py count <проект>.\"}}\n",
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Сторож Проводника: скрытые сценарии приёмки видит только приёмщик. Строитель получает от него «пройдено N из M» и описание провалов. Приёмка: python3 <ROOT>/scripts/holdout.py accept <проект> --step <шаг>; сколько сценариев: holdout.py count <проект>.\"}}\n",
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Сторож Проводника: скрытые сценарии приёмки видит только приёмщик. Строитель получает от него «пройдено N из M» и описание провалов. Приёмка: python3 <ROOT>/scripts/holdout.py accept <проект> --step <шаг>; сколько сценариев: holdout.py count <проект>.\"}}\n",
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Сторож Проводника: скрытые сценарии приёмки видит только приёмщик. Строитель получает от него «пройдено N из M» и описание провалов. Приёмка: python3 <ROOT>/scripts/holdout.py accept <проект> --step <шаг>; сколько сценариев: holdout.py count <проект>.\"}}\n",
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Сторож Проводника: скрытые сценарии приёмки видит только приёмщик. Строитель получает от него «пройдено N из M» и описание провалов. Приёмка: python3 <ROOT>/scripts/holdout.py accept <проект> --step <шаг>; сколько сценариев: holdout.py count <проект>.\"}}\n",
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Сторож Проводника: скрытые сценарии приёмки видит только приёмщик. Строитель получает от него «пройдено N из M» и описание провалов. Приёмка: python3 <ROOT>/scripts/holdout.py accept <проект> --step <шаг>; сколько сценариев: holdout.py count <проект>.\"}}\n",
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Сторож Проводника: скрытые сценарии приёмки видит только приёмщик. Строитель получает от него «пройдено N из M» и описание провалов. Приёмка: python3 <ROOT>/scripts/holdout.py accept <проект> --step <шаг>; сколько сценариев: holdout.py count <проект>.\"}}\n",
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Сторож Проводника: скрытые сценарии приёмки видит только приёмщик. Строитель получает от него «пройдено N из M» и описание провалов. Приёмка: python3 <ROOT>/scripts/holdout.py accept <проект> --step <шаг>; сколько сценариев: holdout.py count <проект>.\"}}\n",
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Сторож Проводника: скрытые сценарии приёмки видит только приёмщик. Строитель получает от него «пройдено N из M» и описание провалов. Приёмка: python3 <ROOT>/scripts/holdout.py accept <проект> --step <шаг>; сколько сценариев: holdout.py count <проект>.\"}}\n",
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Сторож Проводника: скрытые сценарии приёмки видит только приёмщик. Строитель получает от него «пройдено N из M» и описание провалов. Приёмка: python3 <ROOT>/scripts/holdout.py accept <проект> --step <шаг>; сколько сценариев: holdout.py count <проект>.\"}}\n",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Сторож Проводника: скрытые сценарии приёмки видит только приёмщик. Строитель получает от него «пройдено N из M» и описание провалов. Приёмка: python3 <ROOT>/scripts/holdout.py accept <проект> --step <шаг>; сколько сценариев: holdout.py count <проект>.\"}}\n"
+ ],
+ "GuardTestsSnapshot.test_holdout_is_hidden_from_the_builder": [
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Сторож Проводника: скрытые сценарии приёмки видит только приёмщик. Строитель получает от него «пройдено N из M» и описание провалов. Приёмка: python3 <ROOT>/scripts/holdout.py accept <проект> --step <шаг>; сколько сценариев: holdout.py count <проект>.\"}}\n",
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Сторож Проводника: скрытые сценарии приёмки видит только приёмщик. Строитель получает от него «пройдено N из M» и описание провалов. Приёмка: python3 <ROOT>/scripts/holdout.py accept <проект> --step <шаг>; сколько сценариев: holdout.py count <проект>.\"}}\n",
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Сторож Проводника: скрытые сценарии приёмки видит только приёмщик. Строитель получает от него «пройдено N из M» и описание провалов. Приёмка: python3 <ROOT>/scripts/holdout.py accept <проект> --step <шаг>; сколько сценариев: holdout.py count <проект>.\"}}\n",
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Сторож Проводника: скрытые сценарии приёмки видит только приёмщик. Строитель получает от него «пройдено N из M» и описание провалов. Приёмка: python3 <ROOT>/scripts/holdout.py accept <проект> --step <шаг>; сколько сценариев: holdout.py count <проект>.\"}}\n",
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Сторож Проводника: скрытые сценарии приёмки видит только приёмщик. Строитель получает от него «пройдено N из M» и описание провалов. Приёмка: python3 <ROOT>/scripts/holdout.py accept <проект> --step <шаг>; сколько сценариев: holdout.py count <проект>.\"}}\n",
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Сторож Проводника: скрытые сценарии приёмки видит только приёмщик. Строитель получает от него «пройдено N из M» и описание провалов. Приёмка: python3 <ROOT>/scripts/holdout.py accept <проект> --step <шаг>; сколько сценариев: holdout.py count <проект>.\"}}\n",
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Сторож Проводника: скрытые сценарии приёмки видит только приёмщик. Строитель получает от него «пройдено N из M» и описание провалов. Приёмка: python3 <ROOT>/scripts/holdout.py accept <проект> --step <шаг>; сколько сценариев: holdout.py count <проект>.\"}}\n",
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Сторож Проводника: скрытые сценарии приёмки видит только приёмщик. Строитель получает от него «пройдено N из M» и описание провалов. Приёмка: python3 <ROOT>/scripts/holdout.py accept <проект> --step <шаг>; сколько сценариев: holdout.py count <проект>.\"}}\n"
+ ],
+ "GuardTestsSnapshot.test_holdout_is_open_to_the_acceptor": [
+  ""
+ ],
+ "GuardTestsSnapshot.test_human_acceptance_is_allowed": [
+  ""
+ ],
+ "GuardTestsSnapshot.test_outside_route_project_nothing_is_guarded": [
+  ""
+ ],
+ "GuardTestsSnapshot.test_own_env_is_not_private": [
+  ""
+ ],
+ "GuardTestsSnapshot.test_permit_line_unlocks_the_change": [
+  ""
+ ],
+ "GuardTestsSnapshot.test_private_data_needs_the_human": [
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"ask\", \"permissionDecisionReason\": \"Сторож Проводника: действие читает личные данные человека (история браузера или оболочки, cookie, пароли, связка ключей, почта). Это решает он сам, по одному случаю: согласие «поищи в папках» сюда не распространяется. Подтверди, если просил именно это.\"}}\n",
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"ask\", \"permissionDecisionReason\": \"Сторож Проводника: действие читает личные данные человека (история браузера или оболочки, cookie, пароли, связка ключей, почта). Это решает он сам, по одному случаю: согласие «поищи в папках» сюда не распространяется. Подтверди, если просил именно это.\"}}\n",
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"ask\", \"permissionDecisionReason\": \"Сторож Проводника: команда останавливает или меняет Docker-контейнеры — возможно, чужого проекта. Подтверди.\"}}\n",
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"ask\", \"permissionDecisionReason\": \"Сторож Проводника: чтение ~/other/.env — секреты другого проекта. Имена ключей можно спросить у человека; значения не читаются. Подтверди, если это нужно.\"}}\n"
+ ],
+ "GuardTestsSnapshot.test_reading_and_running_tests_is_allowed": [
+  "",
+  "",
+  "",
+  "",
+  ""
+ ],
+ "GuardTestsSnapshot.test_self_acceptance_is_denied": [
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Сторож Проводника: приёмку записывает только holdout.py accept --step <шаг> по ответу приёмщика. Решение человека после эскалации — steps.py … приёмка --by человек --note \\\"его слова\\\".\"}}\n",
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Сторож Проводника: приёмку записывает только holdout.py accept --step <шаг> по ответу приёмщика. Решение человека после эскалации — steps.py … приёмка --by человек --note \\\"его слова\\\".\"}}\n"
+ ],
+ "GuardTestsSnapshot.test_shell_commands_that_destroy_a_test_are_denied": [
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Сторож Проводника: команда удаляет, переносит или переписывает тест tests/test_a.py. Тесты меняются только правкой с разрешением в route/test-changes.md (путь, почему, чьё слово). Если тест падает — чини код.\"}}\n",
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Сторож Проводника: команда удаляет, переносит или переписывает тест tests/test_a.py. Тесты меняются только правкой с разрешением в route/test-changes.md (путь, почему, чьё слово). Если тест падает — чини код.\"}}\n",
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Сторож Проводника: команда удаляет, переносит или переписывает тест tests/test_a.py. Тесты меняются только правкой с разрешением в route/test-changes.md (путь, почему, чьё слово). Если тест падает — чини код.\"}}\n",
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Сторож Проводника: команда удаляет, переносит или переписывает тест tests/test_a.py. Тесты меняются только правкой с разрешением в route/test-changes.md (путь, почему, чьё слово). Если тест падает — чини код.\"}}\n",
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Сторож Проводника: команда удаляет, переносит или переписывает тест tests/test_a.py. Тесты меняются только правкой с разрешением в route/test-changes.md (путь, почему, чьё слово). Если тест падает — чини код.\"}}\n",
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Сторож Проводника: команда удаляет, переносит или переписывает тест tests/test_a.py. Тесты меняются только правкой с разрешением в route/test-changes.md (путь, почему, чьё слово). Если тест падает — чини код.\"}}\n",
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Сторож Проводника: команда удаляет, переносит или переписывает тест tests/test_a.py. Тесты меняются только правкой с разрешением в route/test-changes.md (путь, почему, чьё слово). Если тест падает — чини код.\"}}\n",
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Сторож Проводника: команда удаляет, переносит или переписывает тест tests/test_a.py. Тесты меняются только правкой с разрешением в route/test-changes.md (путь, почему, чьё слово). Если тест падает — чини код.\"}}\n",
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Сторож Проводника: команда удаляет, переносит или переписывает тест tests/test_a.py. Тесты меняются только правкой с разрешением в route/test-changes.md (путь, почему, чьё слово). Если тест падает — чини код.\"}}\n",
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Сторож Проводника: команда удаляет, переносит или переписывает тест tests/test_a.py. Тесты меняются только правкой с разрешением в route/test-changes.md (путь, почему, чьё слово). Если тест падает — чини код.\"}}\n",
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Сторож Проводника: команда удаляет, переносит или переписывает тест tests/test_a.py. Тесты меняются только правкой с разрешением в route/test-changes.md (путь, почему, чьё слово). Если тест падает — чини код.\"}}\n",
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Сторож Проводника: команда удаляет, переносит или переписывает тест tests/test_a.py. Тесты меняются только правкой с разрешением в route/test-changes.md (путь, почему, чьё слово). Если тест падает — чини код.\"}}\n",
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Сторож Проводника: команда удаляет, переносит или переписывает тест tests/test_a.py. Тесты меняются только правкой с разрешением в route/test-changes.md (путь, почему, чьё слово). Если тест падает — чини код.\"}}\n"
+ ],
+ "GuardTestsSnapshot.test_skip_calls_inside_existing_test_are_denied": [
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Сторож Проводника: в tests/test_a.py добавляется пропуск теста или пустая проверка (skip / only / xfail / assert True). Так проверка становится зелёной, а ошибка остаётся. Если тест правда устарел (поменялось требование), добавь строку в route/test-changes.md: «tests/test_a.py — что меняется и почему — чьё слово» и повтори. Эту строку увидят ревьюер, аудитор и человек. Если тест падает из-за кода — чини код, а не тест.\"}}\n",
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Сторож Проводника: в tests/test_a.py добавляется пропуск теста или пустая проверка (skip / only / xfail / assert True). Так проверка становится зелёной, а ошибка остаётся. Если тест правда устарел (поменялось требование), добавь строку в route/test-changes.md: «tests/test_a.py — что меняется и почему — чьё слово» и повтори. Эту строку увидят ревьюер, аудитор и человек. Если тест падает из-за кода — чини код, а не тест.\"}}\n",
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Сторож Проводника: в tests/test_a.py добавляется пропуск теста или пустая проверка (skip / only / xfail / assert True). Так проверка становится зелёной, а ошибка остаётся. Если тест правда устарел (поменялось требование), добавь строку в route/test-changes.md: «tests/test_a.py — что меняется и почему — чьё слово» и повтори. Эту строку увидят ревьюер, аудитор и человек. Если тест падает из-за кода — чини код, а не тест.\"}}\n"
+ ],
+ "GuardTestsSnapshot.test_skip_markers_are_denied": [
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Сторож Проводника: в tests/test_new.py добавляется пропуск теста или пустая проверка (skip / only / xfail / assert True). Так проверка становится зелёной, а ошибка остаётся. Если тест правда устарел (поменялось требование), добавь строку в route/test-changes.md: «tests/test_new.py — что меняется и почему — чьё слово» и повтори. Эту строку увидят ревьюер, аудитор и человек. Если тест падает из-за кода — чини код, а не тест.\"}}\n",
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Сторож Проводника: в tests/test_new.py добавляется пропуск теста или пустая проверка (skip / only / xfail / assert True). Так проверка становится зелёной, а ошибка остаётся. Если тест правда устарел (поменялось требование), добавь строку в route/test-changes.md: «tests/test_new.py — что меняется и почему — чьё слово» и повтори. Эту строку увидят ревьюер, аудитор и человек. Если тест падает из-за кода — чини код, а не тест.\"}}\n",
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Сторож Проводника: в tests/test_new.py добавляется пропуск теста или пустая проверка (skip / only / xfail / assert True). Так проверка становится зелёной, а ошибка остаётся. Если тест правда устарел (поменялось требование), добавь строку в route/test-changes.md: «tests/test_new.py — что меняется и почему — чьё слово» и повтори. Эту строку увидят ревьюер, аудитор и человек. Если тест падает из-за кода — чини код, а не тест.\"}}\n",
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Сторож Проводника: в tests/test_new.py добавляется пропуск теста или пустая проверка (skip / only / xfail / assert True). Так проверка становится зелёной, а ошибка остаётся. Если тест правда устарел (поменялось требование), добавь строку в route/test-changes.md: «tests/test_new.py — что меняется и почему — чьё слово» и повтори. Эту строку увидят ревьюер, аудитор и человек. Если тест падает из-за кода — чини код, а не тест.\"}}\n"
+ ],
+ "GuardTestsSnapshot.test_step_transitions_file_is_not_writable_by_hand": [
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Сторож Проводника: route/gates.json пишет только steps.py (через sign.py и holdout.py): переход шага — по подписанному отчёту проверяющего, а не рукой.\"}}\n",
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Сторож Проводника: route/gates.json пишет только steps.py (через sign.py и holdout.py), не команда оболочки.\"}}\n",
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Сторож Проводника: route/gates.json пишет только steps.py (через sign.py и holdout.py), не команда оболочки.\"}}\n",
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Сторож Проводника: route/gates.json пишет только steps.py (через sign.py и holdout.py), не команда оболочки.\"}}\n"
+ ],
+ "GuardTestsSnapshot.test_step_transitions_file_is_readable": [
+  ""
+ ],
+ "GuardTestsSnapshot.test_untracked_test_may_be_rewritten": [
+  ""
+ ],
+ "GuardTestsSnapshot.test_write_through_symlink_is_seen_as_the_test": [
+  "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Сторож Проводника: tests/test_a.py — тест, который уже есть в гите, а правка меняет или удаляет его строки. Дописывать новые проверки можно, менять старые — нет. Если тест правда устарел (поменялось требование), добавь строку в route/test-changes.md: «tests/test_a.py — что меняется и почему — чьё слово» и повтори. Эту строку увидят ревьюер, аудитор и человек. Если тест падает из-за кода — чини код, а не тест.\"}}\n"
+ ]
+}
