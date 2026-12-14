@@ -182,10 +182,17 @@ def main(argv=None):
     limit, base = LIMIT, None
     if "--limit" in args:
         i = args.index("--limit")
-        limit = int(args[i + 1])
+        try:
+            limit = int(args[i + 1])
+        except (IndexError, ValueError):
+            print(__doc__.strip().splitlines()[2].strip())
+            return 2
         del args[i:i + 2]
     if "--base" in args:
         i = args.index("--base")
+        if i + 1 >= len(args):
+            print(__doc__.strip().splitlines()[2].strip())
+            return 2
         base = args[i + 1]
         del args[i:i + 2]
     if len(args) != 1 or not base:
