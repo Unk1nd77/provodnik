@@ -194,11 +194,9 @@ def collect(projects=None, root=ROOT):
 
 
 def records(root=ROOT):
-    """Записи для Ц1 — те же файлы, что у autonomy.py по умолчанию, но от корня root."""
-    out = []
-    for rel in (V1, LEDGER):
-        out += jsonl(rules.read(os.path.join(root, rel)))
-    return out
+    """Записи для Ц1 — как autonomy.default_records, но от корня root: задачи В1 из рабочей папки и ночи
+    autonomy.night_rows (main и ветки night/*: строка ночи с теневым аудитом живёт на ветке до слияния)."""
+    return jsonl(rules.read(os.path.join(root, V1))) + autonomy.night_rows(root)
 
 
 def num(value):

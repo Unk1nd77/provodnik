@@ -221,7 +221,8 @@ class PageTest(unittest.TestCase):
         self.git(repo, "checkout", "-q", "-b", "night/n2")
         new = {"id": "n2", "date": "2026-12-13T03:09", "verdict": "принять", "usd": 0.65, "step": "приёмка",
                "score": "принять, пройдено 8 из 8", "report_url": "https://github.com/o/r/blob/night/n2/x.md",
-               "forecast": {"low": 0.5, "high": 1.0, "named": "2026-12-13T03:00"}}
+               "forecast": {"low": 0.5, "high": 1.0, "named": "2026-12-13T03:00"},
+               "audit": "брак"}  # теневой аудит нашёл брак — строка только на ветке ночи
         self.put(repo, page.LEDGER, json.dumps(old) + "\n" + json.dumps(new) + "\n")
         os.makedirs(os.path.join(repo, "docs", "runs", "night"))
         self.put(repo, os.path.join("docs", "runs", "night", "n2.md"), "# Ночь n2\n")
@@ -236,8 +237,9 @@ class PageTest(unittest.TestCase):
         got = {g[0]: (g[2], g[3]) for g in page.goals(runs, page.records(repo), [{"path": self.beta}], repo)}
         self.assertIn("фабрик с уставом (factory.json): 0 из 2", got["Ц5"][0])  # корень оболочки не в счёт
         got = {g[0]: (g[2], g[3]) for g in page.goals(runs, page.records(repo), [{"path": self.gamma}], repo)}
-        # Ц1 — как autonomy.streaks: «чисто» без разбора в серию не идёт, «брак» сбрасывает запись
-        self.assertIn("подряд без находок 0 из 59 по аудитам с разбором, 1 по записи", got["Ц1"][0])
+        # Ц1 — как autonomy.streaks по autonomy.night_rows: брак ночи n2 с ветки сбрасывает и запись
+        self.assertIn("подряд без находок 0 из 59 по аудитам с разбором, 0 по записи", got["Ц1"][0])
+        self.assertEqual([r.get("audit") for r in page.records(repo)][-1], "брак")
         self.assertIn("внутри названной вилки 1 из последних 2", got["Ц2"][0])
         # Ц3 — как night.runs: ветка night/n2 с отчётом и расходом (локальная и origin — одна ветка)
         self.assertIn("с отчётом и расходом: 1 из 10 (веток ночей 1)", got["Ц3"][0])
