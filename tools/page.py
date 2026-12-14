@@ -10,7 +10,11 @@
   - бюджет — строка «Бюджет» в ROUTE.md: потолок N заходов и «Израсходовано N» (если записано);
   - брак — defects.journal (приёмки из файла проверок route/ и история git после них);
     класс задачи — колонка «Класс» таблицы шагов; нет колонки — «без класса».
-Страница — один файл HTML без сети, внешних скриптов и шрифтов. Ничего в проектах не меняет.
+Ещё на странице:
+  - ночные прогоны — строки docs/runs/night.jsonl из main и с веток origin/night/* (git show, без fetch);
+  - цели Ц1–Ц5 из docs/ROADMAP.md, одна строка на цель: что уже посчитано по данным репозитория.
+Страница — один файл HTML без сети: ничего не загружает (ни скриптов, ни стилей, ни шрифтов, ни картинок);
+ссылки на отчёты ночей — обычные ссылки. Ничего в проектах не меняет.
 """
 import datetime
 import html
@@ -22,7 +26,13 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 import defects  # noqa: E402
+import price  # noqa: E402
 import rules  # noqa: E402
+
+LEDGER = os.path.join("docs", "runs", "night.jsonl")
+V1 = os.path.join("docs", "runs", "v1-results.jsonl")
+CHARTER = "factory.json"
+C1_NEED, C3_NEED = 59, 10
 
 NUMBER = r"(\d+(?:[.,]\d+)?)"
 NO_CLASS = "без класса"
@@ -87,11 +97,78 @@ def project_data(project):
                         "unmarked": journal["unmarked"], "classes": per_class, "broken": broken}}
 
 
-def collect(projects=None):
+def jsonl(text):
+    rows = []
+    for line in text.splitlines():
+        try:
+            row = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(row, dict):
+            rows.append(row)
+    return rows
+
+
+def night_runs(root=ROOT):
+    """Ночные прогоны: журнал в main и на ветках origin/night/* (там строка своей ночи). Повтор id — одна строка."""
+    texts = [rules.read(os.path.join(root, LEDGER))]
+    refs = rules.git(root, "for-each-ref", "--format=%(refname)", "refs/remotes/origin/night/") or ""
+    for ref in refs.split():
+        texts.append(rules.git(root, "show", f"{ref}:{LEDGER}") or "")
+    runs = {}
+    for text in texts:
+        for row in jsonl(text):
+            if row.get("id"):
+                runs[row["id"]] = row
+    return sorted(runs.values(), key=lambda r: str(r.get("date") or ""))
+
+
+def run_link(run):
+    return run.get("report_url") or run.get("run_url") or ""
+
+
+def visible(run):
+    """Ц4: у прогона есть ссылка, шаг, расход и оценка."""
+    return bool(run_link(run) and run.get("step") and isinstance(run.get("usd"), (int, float)) and run.get("score"))
+
+
+def goals(runs, v1_rows, projects, root=ROOT):
+    """Ц1–Ц5 одной строкой каждая: (номер, признак, состояние, достигнута ли)."""
+    streak = best = 0
+    for row in v1_rows:  # Ц1: принятые подряд без находок теневого аудита в классе В1
+        if row.get("verdict") != "принять":
+            continue
+        streak = streak + 1 if row.get("audit") == "чисто" else 0
+        best = max(best, streak)
+    priced = price.check(price.load_rows(runs))
+    reached = 0  # Ц3: прогоны подряд с конца, дошедшие до итога, с отчётом и расходом
+    for run in reversed(runs):
+        if not (run.get("verdict") and (run_link(run) or run.get("branch")) and isinstance(run.get("usd"), (int, float))):
+            break
+        reached += 1
+    seen = sum(1 for r in runs if visible(r))
+    charters = [p for p in [root] + [p["path"] for p in projects] if os.path.exists(os.path.join(p, CHARTER))]
+    return [
+        ("Ц1", "Брак измерен", f"подряд без находок аудита: сейчас {streak}, лучший ряд {best} из {C1_NEED} "
+         f"(класс В1, {V1})", best >= C1_NEED),
+        ("Ц2", "Цена держится", f"внутри названной вилки {priced['inside']} из последних {priced['total']} ночных "
+         f"задач, нужно {priced['need']} из {price.LAST}", priced["inside"] >= priced["need"]),
+        ("Ц3", "Цех работает без сессии", f"ночных прогонов подряд до итога с расходом: {reached} из {C3_NEED} "
+         f"(всего прогонов {len(runs)})", reached >= C3_NEED),
+        ("Ц4", "Цех виден", f"у {seen} из {len(runs)} прогонов есть ссылка, шаг, расход и оценка; страница есть, "
+         "«меньше минуты» меряет человек", bool(runs) and seen == len(runs)),
+        ("Ц5", "Фабрика — это код", f"файлов устава ({CHARTER}): {len(charters)}, нужно 2 — videogen и третья фабрика",
+         len(charters) >= 2),
+    ]
+
+
+def collect(projects=None, root=ROOT):
     known = sorted(os.path.realpath(os.path.expanduser(p)) for p in (projects or rules.projects()))
     rows = [d for d in (project_data(p) for p in known) if d is not None]
+    runs = night_runs(root)
     return {"made": datetime.datetime.now().strftime("%Y-%m-%d %H:%M"), "projects": rows,
-            "waiting": sum(len(p["waiting"]) for p in rows)}
+            "waiting": sum(len(p["waiting"]) for p in rows), "runs": runs,
+            "goals": goals(runs, jsonl(rules.read(os.path.join(root, V1))), rows, root)}
 
 
 def num(value):
@@ -125,15 +202,41 @@ def render(data):
            f'Проектов: <b data-k="projects">{len(data["projects"])}</b>. '
            f'Ждёт твоего слова: <b data-k="waiting-total">{data["waiting"]}</b>.</p>']
 
-    out.append("<h2>Ждёт твоего слова</h2>")
-    waiting = [p for p in data["projects"] if p["waiting"]]
+    out.append(f'<h2>Что от меня нужно — <span data-k="need-total">{data["waiting"]}</span></h2>')
+    waiting = sorted((p for p in data["projects"] if p["waiting"]), key=lambda p: -len(p["waiting"]))
     if not waiting:
-        out.append("<p>Ничего не ждёт.</p>")
+        out.append("<p>Ничего: ни один проект не ждёт твоего слова.</p>")
     for p in waiting:
         out.append(f'<div class="wait" data-project="{e(p["name"])}"><b>{e(p["name"])}</b> '
                    f'<small>{e(p["path"])}</small> — <span data-k="waiting">{len(p["waiting"])}</span><ul>')
         out += [f"<li>{e(item)}</li>" for item in p["waiting"]]
         out.append("</ul></div>")
+
+    out.append("<h2>Цели Ц1–Ц5</h2><table><tr><th>№</th><th>Признак</th><th>Сейчас</th><th>Итог</th></tr>")
+    for number, name, now, done in data.get("goals", []):
+        out.append(f'<tr data-goal="{e(number)}"><td>{e(number)}</td><td>{e(name)}</td>' + cell("goal", now)
+                   + cell("done", "достигнута" if done else "нет") + "</tr>")
+    out.append("</table>")
+
+    runs = data.get("runs", [])
+    out.append(f'<h2>Ночные прогоны — <span data-k="runs-total">{len(runs)}</span></h2>')
+    if not runs:
+        out.append("<p>Прогонов не записано.</p>")
+    else:
+        out.append('<table><tr><th>Прогон</th><th>Начало</th><th>Итог</th><th>Оценка</th><th>Шаг</th>'
+                   '<th class="n">Расход, $</th><th class="n">Минут</th><th>Отчёт</th></tr>')
+        for run in reversed(runs):
+            usd = run.get("usd")
+            link = run_link(run)
+            ref = (f'<a href="{e(link)}">отчёт</a>' if link.startswith("https://")
+                   else e(run.get("branch") or "—"))
+            out.append(f'<tr data-run="{e(run["id"])}"><td>{e(run["id"])}</td>'
+                       + cell("date", str(run.get("date") or "")[:16].replace("T", " "))
+                       + cell("verdict", run.get("verdict") or "—") + cell("score", run.get("score") or "—")
+                       + cell("step", run.get("step") or "—")
+                       + cell("usd", f"{usd:.2f}" if isinstance(usd, (int, float)) else "—", ' class="n"')
+                       + cell("minutes", num(run.get("minutes")), ' class="n"') + f"<td>{ref}</td></tr>")
+        out.append("</table>")
 
     out.append("<h2>Что идёт и расход против бюджета</h2><table><tr><th>Проект</th><th>Режим</th><th>Сейчас</th>"
                '<th class="n">Шагов</th><th class="n">Потолок, заходов</th><th class="n">Израсходовано</th>'

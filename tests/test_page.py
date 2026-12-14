@@ -1,5 +1,6 @@
 """Страница tools/page.py: цифры совпадают с ROUTE.md, файлом проверок и журналом брака (тест приёмки В3)."""
 import io
+import json
 import os
 import subprocess
 import sys
@@ -137,13 +138,14 @@ class PageTest(unittest.TestCase):
 
     def cells(self):
         parser = Cells()
-        parser.feed(page.render(page.collect([self.alpha, self.beta, self.gamma])))
+        parser.feed(page.render(page.collect([self.alpha, self.beta, self.gamma], root=self.alpha)))
         return parser
 
     def test_numbers_match_route_checks_and_defect_journal_on_three_projects(self):
         got = self.cells()
         rows = got.rows
-        self.assertEqual(got.top, {"projects": "3", "waiting-total": "3"})
+        self.assertEqual({k: got.top[k] for k in ("projects", "waiting-total", "need-total", "runs-total")},
+                         {"projects": "3", "waiting-total": "3", "need-total": "3", "runs-total": "0"})
         # что ждёт слова — столько же, сколько у rules.waiting (основа steps.py need)
         for p, name, n in ((self.alpha, "alpha", 2), (self.gamma, "gamma", 1)):
             self.assertEqual(len(rules.waiting(p)), n)
@@ -174,7 +176,7 @@ class PageTest(unittest.TestCase):
         text = page.render(page.collect([self.alpha, self.beta, self.gamma]))
         self.assertTrue(text.startswith("<!DOCTYPE html>"))
         self.assertNotIn("<script", text)
-        self.assertNotRegex(text, r"(?i)(src|href)\s*=|@import|url\(|https?://")
+        self.assertNotRegex(text, r"(?i)\bsrc\s*=|<link|@import|url\(")  # ничего не загружает
         self.assertIn("&lt;script&gt;", text)
 
     def test_broken_checks_file_is_shown_not_zero(self):
@@ -199,6 +201,41 @@ class PageTest(unittest.TestCase):
             page.budget_of = real
         self.assertEqual([len(i["diffs"]) for i in broken["projects"]], [1, 1, 1])
         self.assertIn("spent", broken["projects"][0]["diffs"][0])
+
+    def test_night_runs_from_main_and_night_branches_and_goals(self):
+        repo = os.path.join(os.path.realpath(self.tmp.name), "factory")
+        os.makedirs(os.path.join(repo, "docs", "runs"))
+        self.git(repo, "init", "-q", "-b", "main")
+        old = {"id": "n1", "date": "2026-12-12T23:00", "verdict": "принять", "branch": "night/n1"}
+        self.put(repo, page.LEDGER, json.dumps(old) + "\n")
+        v1 = [{"verdict": "принять", "audit": "чисто"}] * 3 + [{"verdict": "принять", "audit": "брак"},
+                                                              {"verdict": "вернуть"}, {"verdict": "принять", "audit": "чисто"}]
+        self.put(repo, page.V1, "".join(json.dumps(r) + "\n" for r in v1))
+        self.commit(repo, "main")
+        self.git(repo, "checkout", "-q", "-b", "night/n2")
+        new = {"id": "n2", "date": "2026-12-13T03:09", "verdict": "принять", "usd": 0.65, "step": "приёмка",
+               "score": "принять, пройдено 8 из 8", "report_url": "https://github.com/o/r/blob/night/n2/x.md",
+               "forecast": {"low": 0.5, "high": 1.0, "named": "2026-12-13T03:00"}}
+        self.put(repo, page.LEDGER, json.dumps(old) + "\n" + json.dumps(new) + "\n")
+        self.commit(repo, "ночь n2")
+        self.git(repo, "update-ref", "refs/remotes/origin/night/n2", "HEAD")
+        self.git(repo, "checkout", "-q", "main")
+        self.put(repo, page.CHARTER, "{}")
+        runs = page.night_runs(repo)
+        self.assertEqual([r["id"] for r in runs], ["n1", "n2"])  # n1 с ветки не задвоился
+        got = {g[0]: (g[2], g[3]) for g in page.goals(runs, page.jsonl(page.rules.read(os.path.join(repo, page.V1))),
+                                                   [], repo)}
+        self.assertIn("сейчас 1, лучший ряд 3 из 59", got["Ц1"][0])
+        self.assertIn("внутри названной вилки 1 из последних 2", got["Ц2"][0])
+        self.assertIn("подряд до итога с расходом: 1 из 10", got["Ц3"][0])  # у n1 нет расхода — ряд с конца = 1
+        self.assertIn("у 1 из 2 прогонов", got["Ц4"][0])
+        self.assertIn("файлов устава (factory.json): 1", got["Ц5"][0])
+        self.assertEqual({k: v[1] for k, v in got.items()}, dict.fromkeys(got, False))
+        text = page.render(page.collect([self.gamma], root=repo))
+        self.assertIn('data-k="runs-total">2<', text)
+        self.assertIn('<a href="https://github.com/o/r/blob/night/n2/x.md">отчёт</a>', text)
+        self.assertLess(text.index("Что от меня нужно"), text.index("Цели Ц1–Ц5"))
+        self.assertIn('data-k="need-total">1<', text)
 
     def test_budget_line_parsing(self):
         cases = {"потолок ~10 заходов. Израсходовано ≈7": (10, 7), "потолок **6 заходов**": (6, None),
