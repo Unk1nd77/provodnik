@@ -277,5 +277,45 @@ class RerunTest(unittest.TestCase):
         self.assertEqual(v1.latest()[0]["verdict"], "вернуть")
 
 
+class AuditTest(unittest.TestCase):
+    """Теневой аудит В1 — общим кодом с ночью (runner.audit_answer): разбор не теряется за лишним ходом хука."""
+
+    def run_audit(self, stdout, code=0):
+        seen = {}
+
+        def sh(args, cwd, timeout=3600, env=None):
+            seen.update(args=args, cwd=cwd, env=env)
+            return subprocess.CompletedProcess(args, code, stdout, "ошибка запуска")
+        with mock.patch.object(v1.runner, "sh", sh):
+            return v1.audit("/w", "abc"), seen
+
+    def test_review_survives_an_extra_hook_turn(self):
+        rows = [{"type": "assistant", "message": {"content": [
+                    {"type": "text", "text": "Проверил scripts/steps.py:120 — возраст берётся из чужой строки.\nИТОГ: брак"}]}},
+                {"type": "user", "message": {"content": "хук: последний шаг — аудит+приёмка (закон 5)"}},
+                {"type": "assistant", "message": {"content": [{"type": "text", "text": "Понял, ROUTE.md не правлю."}]}},
+                {"type": "result", "result": "Понял, ROUTE.md не правлю.", "total_cost_usd": 0.8}]
+        (verdict, text, cost), seen = self.run_audit("\n".join(json.dumps(r, ensure_ascii=False) for r in rows))
+        self.assertEqual((verdict, cost), ("брак", 0.8))
+        self.assertIn("scripts/steps.py:120", text)
+        args = seen["args"]
+        self.assertEqual(args[args.index("--output-format") + 1], "stream-json")
+        self.assertIn("--verbose", args)
+        self.assertEqual(args[args.index("--model") + 1], "opus")
+        self.assertEqual(args[args.index("--max-budget-usd") + 1], v1.AUDIT_USD)
+        self.assertEqual(seen["env"][v1.runner.ROLE_VAR], "теневой аудитор")
+        self.assertEqual(seen["cwd"], "/w")
+
+    def test_single_json_answer_is_still_read(self):
+        (verdict, text, cost), _ = self.run_audit(json.dumps({"type": "result", "result": "ок\nИТОГ: чисто",
+                                                               "total_cost_usd": 0.5}))
+        self.assertEqual((verdict, text, cost), ("чисто", "ок\nИТОГ: чисто", 0.5))
+
+    def test_broken_output_is_not_answered(self):
+        (verdict, text, cost), _ = self.run_audit("не json", code=1)
+        self.assertEqual((verdict, cost), ("не ответил", 0.0))
+        self.assertTrue(text)
+
+
 if __name__ == "__main__":
     unittest.main()

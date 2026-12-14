@@ -186,10 +186,18 @@ def plant(wt, base):
 MISS = {}
 
 
+AUDIT_USD = "1.5"
+
+
 def audit(wt, base):
-    data = claude(runner.audit_prompt(wt, base), wt, "opus", 1.5, runner.AUDIT_TOOLS, role="теневой аудитор")
-    text = str(data.get("result") or "")
-    return runner.audit_verdict(text), text, float(data.get("total_cost_usd") or 0)
+    """Теневой аудит: (вердикт, текст, расход $). stream-json и runner.audit_answer, как у ночи: в тексте все
+    сообщения аудитора, вердикт — последний «ИТОГ». С json брался только последний ответ — в В1 это был ответ
+    хуку, и у 9 из 15 аудитов пропал разбор (docs/runs/v1-shortfall.md)."""
+    out = runner.sh(["claude", "-p", runner.audit_prompt(wt, base), "--model", "opus", "--output-format", "stream-json",
+                     "--verbose", "--max-budget-usd", AUDIT_USD, "--allowedTools", runner.AUDIT_TOOLS], wt, 3600,
+                    runner.role_env("теневой аудитор", ENV))
+    verdict, text, cost = runner.audit_answer(out.stdout)
+    return verdict, text or (out.stderr or out.stdout)[-500:], cost
 
 
 def alarm_kinds(wt, base):
