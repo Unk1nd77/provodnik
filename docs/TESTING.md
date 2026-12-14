@@ -300,16 +300,18 @@ RSS. `--old` — прежний счёт через `trace.parse`. Запись 
 | `scripts/price.py` | 97 % (175 из 180) | — |
 | `scripts/factory.py` | 93 % (412 из 443) | — |
 | `scripts/hooks/fences.py` | 97 % (381 из 392) | — |
-| `scripts/steps.py` | 94 % после `13a442f` (до — 56 %) | — |
+| `scripts/steps.py` | 94 % (254 из 270) после `13a442f` (до — 56 %) | — |
+| `scripts/holdout.py` | 95 % (241 из 254) после `13a442f` (до — 54 %) | — |
+| `scripts/sign.py` | 89 % (274 из 308) после `13a442f` (до — 59 %) | — |
 | `scripts/alarms.py` | 91 % (267 из 293) после `bd4d2e8` (до — 72 %) | — |
 | `scripts/rules.py` | 87 %, проверено 177 из 507 | — (оценка) |
 | `tools/v1.py` | 100 %, проверено 309 из 556 | — (оценка) |
-| `scripts/sign.py` | 59 % до `13a442f`, проверено 144 из 308 | перемерить после `13a442f` |
-| `scripts/holdout.py` | 54 % до `13a442f`, проверено 138 из 238 | перемерить после `13a442f` |
 | `scripts/cost.py` | 47 % (162 из 344) | 114 |
 | `tools/runner.py` | 39 % (59 из 153) | 64 |
 | `scripts/hooks/gate.py`, `guard.py` | мерит «Библиотека» | — |
 | `scripts/hooks/stop_check.py`, `tools/night.py` | не мерились: тест дольше 60 с | — |
+
+Следующие к добивке тестами — ниже порога: `scripts/cost.py` 47 % и `tools/runner.py` 39 %.
 
 ## Быстрый прогон и проверка перед push
 
