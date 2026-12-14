@@ -89,5 +89,34 @@ class StateTest(unittest.TestCase):
         self.assertGreater(st["findings"], 0)
 
 
+class StreakTest(unittest.TestCase):
+    def test_counts_every_class_and_what_is_left(self):
+        records = ([clean(i, cls="а") for i in range(59)] + [clean(100, cls="б", audit="брак")]
+                   + [clean(101 + i, cls="б") for i in range(4)] + [clean(200, cls="в", planted=True)])
+        rows = {r["class"]: r for r in autonomy.streaks(records)}
+        self.assertEqual(set(rows), {"а", "б"})
+        self.assertEqual((rows["а"]["streak"], rows["а"]["left"], rows["а"]["done"]), (59, 0, True))
+        self.assertEqual((rows["б"]["streak"], rows["б"]["left"], rows["б"]["done"]), (4, 55, False))
+
+    def test_cli_on_v1_data(self):
+        out = io.StringIO()
+        with redirect_stdout(out):
+            self.assertEqual(autonomy.main(["streak"]), 0)
+        self.assertRegex(out.getvalue(), r"Ц1, класс «правка скрипта»: принято подряд без находок \d+ из 59 — осталось \d+")
+        out = io.StringIO()
+        with redirect_stdout(out):
+            autonomy.main(["streak", "--json", "--need", "1"])
+        self.assertTrue(json.loads(out.getvalue())[0]["done"])
+
+    def test_empty_file_says_so(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "r.jsonl")
+            open(path, "w").close()
+            out = io.StringIO()
+            with redirect_stdout(out):
+                autonomy.main(["streak", path])
+            self.assertEqual(out.getvalue().strip(), "Ц1: записей нет.")
+
+
 if __name__ == "__main__":
     unittest.main()

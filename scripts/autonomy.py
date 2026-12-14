@@ -2,6 +2,7 @@
 """Калибровка автономии: сколько контроля человека нужно классу задач.
 
   autonomy.py state [--class К] [--need 59] [--every 10] [--json] [файл.jsonl ...]
+  autonomy.py streak [--need 59] [--json] [файл.jsonl ...]   — счётчик Ц1 по всем классам
 
 Источник — записи прогонов в формате docs/runs/v1-results.jsonl (по умолчанию он): у записи
 `verdict` («принять» / «вернуть»), `audit` теневого аудита («чисто» / «брак»), `date`, `n`,
@@ -80,6 +81,26 @@ def say(st):
     return "\n".join(lines)
 
 
+def streaks(records, need=NEED):
+    """Счётчик Ц1: для каждого класса — принятые подряд без находок и сколько осталось до need."""
+    out = []
+    for cls in sorted({klass(r) for r in records if not r.get("planted")}):
+        st = state(records, cls, need)
+        out.append({"class": cls, "streak": st["streak"], "need": need,
+                    "left": max(0, need - st["streak"]), "done": st["streak"] >= need})
+    return out
+
+
+def say_streaks(rows):
+    if not rows:
+        return "Ц1: записей нет."
+    lines = []
+    for r in rows:
+        tail = "Ц1 выполнен" if r["done"] else f"осталось {r['left']}"
+        lines.append(f"Ц1, класс «{r['class']}»: принято подряд без находок {r['streak']} из {r['need']} — {tail}.")
+    return "\n".join(lines)
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(prog="autonomy.py", description="Калибровка автономии класса задач")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -89,7 +110,15 @@ def main(argv=None):
     s.add_argument("--need", type=int, default=NEED)
     s.add_argument("--every", type=int, default=EVERY)
     s.add_argument("--json", action="store_true")
+    c = sub.add_parser("streak", help="счётчик Ц1 по всем классам")
+    c.add_argument("files", nargs="*", default=[RESULTS])
+    c.add_argument("--need", type=int, default=NEED)
+    c.add_argument("--json", action="store_true")
     a = p.parse_args(argv)
+    if a.cmd == "streak":
+        rows = streaks(load(a.files), a.need)
+        print(json.dumps(rows, ensure_ascii=False) if a.json else say_streaks(rows))
+        return 0
     st = state(load(a.files), a.cls, a.need, a.every)
     print(json.dumps(st, ensure_ascii=False) if a.json else say(st))
     return 0
