@@ -157,6 +157,9 @@ def find(name):
 
 def main():
     args = sys.argv[1:]
+    if {"--help", "-h"} & set(args):  # справка по просьбе — не ошибка
+        print(__doc__)
+        return 0
     command = args[0] if args else ""
 
     if command == "check":
