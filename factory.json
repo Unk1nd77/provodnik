@@ -33,6 +33,19 @@
     {"what": "слияние, выкладка, push", "who": ["человек"], "how": "только по его слову"},
     {"what": "правка устава", "who": ["человек"], "how": "наблюдатель предлагает, человек принимает (ROADMAP, В6)"}
   ],
+  "night": {
+    "runner": "tools/night.py",
+    "queue": "docs/runs/night-queue.md",
+    "queue_by": "человек",
+    "journal": "docs/runs/night.jsonl",
+    "reports": "docs/runs/night",
+    "cap": {"window_points": 50, "stop_at_percent": 85, "rounds": 3, "builder_usd": 3},
+    "signals": "scripts/alarms.py",
+    "on_signal": "стоп: работа не принимается",
+    "branch": "night/<дата>-<n>",
+    "pushes": "облачная задача — свою ветку night/*; в main — только по слову человека",
+    "goals": ["Ц2", "Ц3"]
+  },
   "fences": {
     "hooks": "hooks/hooks.json",
     "journal": "scripts/hooks/fences.py",

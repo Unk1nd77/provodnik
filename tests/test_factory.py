@@ -64,6 +64,35 @@ class OwnCharterTest(unittest.TestCase):
         self.assertEqual(factory.check([]), ["устав — не объект JSON"])
 
 
+class NightSectionTest(unittest.TestCase):
+    """Раздел «ночь»: очередь, потолок, сигналы, кто пушит — и потолок совпадает с tools/night.py."""
+
+    setUp = OwnCharterTest.setUp
+    broken = OwnCharterTest.broken
+
+    def test_night_section_is_present_and_whole(self):
+        self.assertIn("night", self.data)
+        self.assertEqual(factory.check_night(self.data["night"], factory.ROOT, {"человек"}), [])
+
+    def test_cap_must_match_the_runner(self):
+        def raise_cap(d):
+            d["night"]["cap"]["window_points"] = 500
+        self.assertTrue(any("CAP = 50" in p for p in self.broken(raise_cap)))
+
+    def test_night_never_targets_main_and_names_who_pushes(self):
+        def to_main(d):
+            d["night"]["branch"] = "main"
+            del d["night"]["pushes"]
+        problems = self.broken(to_main)
+        self.assertTrue(any("не main" in p for p in problems))
+        self.assertTrue(any("нет поля pushes" in p for p in problems))
+
+    def test_queue_writer_is_known(self):
+        def stranger(d):
+            d["night"]["queue_by"] = "робот"
+        self.assertTrue(any("очередь пишет робот" in p for p in self.broken(stranger)))
+
+
 class ThirdFactoryTest(unittest.TestCase):
     """Третья фабрика — свой устав той же схемы в своей папке; роли кода оболочки к нему не применяются."""
 

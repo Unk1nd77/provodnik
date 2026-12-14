@@ -55,6 +55,63 @@ def code_roles(base):
     return set(sign.ROLES), set(holdout.ROLES)
 
 
+NIGHT_NEED = ("runner", "queue", "queue_by", "journal", "cap", "signals", "on_signal", "branch", "pushes")
+NIGHT_CAP = {"window_points": "CAP", "stop_at_percent": "STOP_AT", "rounds": "ROUNDS", "builder_usd": "BUILDER_USD"}
+
+
+def constants(path):
+    """Числа верхнего уровня модуля (CAP = 50, ROUNDS, X = 3, "3") — чтением, без импорта."""
+    import ast
+    try:
+        with open(path, encoding="utf-8") as handle:
+            tree = ast.parse(handle.read())
+    except (OSError, SyntaxError):
+        return {}
+    out = {}
+    for node in tree.body:
+        if not isinstance(node, ast.Assign):
+            continue
+        targets = node.targets[0].elts if isinstance(node.targets[0], ast.Tuple) else node.targets
+        values = node.value.elts if isinstance(node.value, ast.Tuple) else [node.value]
+        for target, value in zip(targets, values):
+            if isinstance(target, ast.Name) and isinstance(value, ast.Constant):
+                try:
+                    out[target.id] = float(value.value)
+                except (TypeError, ValueError):
+                    pass
+    return out
+
+
+def check_night(night, base, known_people):
+    """Раздел «ночь»: очередь, потолок, сигналы, кто пушит; потолок — как в коде прогонщика."""
+    found = []
+    if not isinstance(night, dict):
+        return ["night: не объект"]
+    for key in NIGHT_NEED:
+        if not night.get(key):
+            found.append(f"night: нет поля {key}")
+    for key in ("runner", "queue", "journal", "reports", "signals"):
+        if night.get(key) and not os.path.exists(os.path.join(base, night[key])):
+            found.append(f"night: {key} {night[key]} — файла нет")
+    if night.get("queue_by") and night["queue_by"] not in known_people:
+        found.append(f"night: очередь пишет {night['queue_by']} — не агент, не роль и не человек")
+    cap = night.get("cap")
+    if cap is not None:
+        if not isinstance(cap, dict) or not all(isinstance(v, (int, float)) and v > 0 for v in cap.values()):
+            found.append("night: cap — числа больше нуля")
+        elif night.get("runner"):
+            code = constants(os.path.join(base, night["runner"]))
+            for key, name in NIGHT_CAP.items():
+                if key in cap and name in code and float(cap[key]) != code[name]:
+                    found.append(f"night: cap.{key} = {cap[key]}, а в {night['runner']} {name} = {code[name]:g}")
+    if night.get("branch") and not str(night["branch"]).startswith("night/"):
+        found.append("night: ветка ночи — night/…, не main")
+    for goal in night.get("goals") or []:
+        if goal not in GOALS:
+            found.append(f"night: цель {goal} — не из {', '.join(GOALS)}")
+    return found
+
+
 def check(data, base=ROOT):
     """Список замечаний; пустой — устав цел."""
     found = []
@@ -122,6 +179,8 @@ def check(data, base=ROOT):
         script = re.search(r"\S+\.py\b", command or "")
         if script and not os.path.exists(os.path.join(base, script.group(0))):
             found.append(f"evaluation:{goal['goal']}: {script.group(0)} — файла нет")
+    if "night" in data:
+        found += check_night(data["night"], base, set(agents) | roles | set(PEOPLE))
     fences = data.get("fences")
     if fences is not None:
         if not isinstance(fences, dict):
@@ -147,6 +206,13 @@ def show(data):
     for rule in data["approval"]:
         who = rule["who"] if isinstance(rule["who"], list) else [rule["who"]]
         print(f"  {rule['what']:26} {', '.join(who)}")
+    night = data.get("night")
+    if isinstance(night, dict):
+        cap = night.get("cap") or {}
+        print(f"Ночь: {night.get('runner')} по {night.get('queue')} (пишет {night.get('queue_by')}); потолок "
+              f"{cap.get('window_points')} пунктов окна, стоп при {cap.get('stop_at_percent')} %, "
+              f"{cap.get('rounds')} круга по ${cap.get('builder_usd')}; сигнал — {night.get('on_signal')}; "
+              f"пушит: {night.get('pushes')}")
     print("Меряем:")
     for goal in data["evaluation"]:
         print(f"  {goal['goal']} {goal['name']:26} {goal['command'] or '— ' + goal.get('note', '')}")
