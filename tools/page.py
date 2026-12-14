@@ -16,7 +16,9 @@
 Ещё на странице:
   - ночные прогоны — строки docs/runs/night.jsonl из main и с веток night/*, origin/night/* (git show, без fetch);
   - цели Ц1–Ц5 из docs/ROADMAP.md, одна строка на цель: Ц1 — autonomy.streaks (как `autonomy.py streak`),
-    Ц2 — price.check, Ц3 — night.runs (как `night.py runs`, но без fetch: только ветки, что уже есть локально).
+    Ц2 — price.check по night.ledger_rows (как `night.py runs --jsonl`: без проб и повторов), Ц3 — night.runs
+    (как `night.py runs`, но без fetch: только ветки, что уже есть локально), Ц5 — уставы factory.json в папках
+    проектов, кроме устава самой оболочки.
 Страница — один файл HTML без сети: ничего не загружает (ни скриптов, ни стилей, ни шрифтов, ни картинок);
 ссылки на отчёты ночей — обычные ссылки. Ничего в проектах не меняет.
 """
@@ -137,6 +139,22 @@ def run_link(run):
     return run.get("report_url") or run.get("run_url") or ""
 
 
+SHELL = "provodnik"  # устав самой оболочки: цех, в котором заводятся фабрики, а не фабрика (docs/runs/c5-2026-12-14.md)
+
+
+def charter_name(folder):
+    """name из factory.json папки; нет файла — None, файл не читается — ""."""
+    path = os.path.join(folder, CHARTER)
+    if not os.path.exists(path):
+        return None
+    try:
+        with open(path) as handle:
+            data = json.load(handle)
+    except (OSError, ValueError):
+        return ""
+    return str(data.get("name", "")) if isinstance(data, dict) else ""
+
+
 def visible(run):
     """Ц4: у прогона есть ссылка (report_url или run_url из tools/night.py), шаг, расход и оценка."""
     return bool(run_link(run) and run.get("step") and isinstance(run.get("usd"), (int, float)) and run.get("score"))
@@ -147,11 +165,11 @@ def goals(runs, records, projects, root=ROOT):
     records — записи задач и ночей для Ц1 (autonomy.load), runs — строки ночных прогонов."""
     classes = autonomy.streaks(records, C1_NEED)
     top = max(classes, key=lambda c: (c["streak"], c["recorded"]), default=None)
-    priced = price.check(price.load_rows(runs))
+    priced = price.check(price.load_rows(night.ledger_rows(root)))  # как `night.py runs --jsonl`: без проб и повторов
     found, reached = night.runs(root)
     recent = runs[-C4_LAST:]  # тест приёмки В3: «у 5 ночных прогонов»; старые строки без полей не поправить
     seen = sum(1 for r in recent if visible(r))
-    charters = [p for p in [root] + [p["path"] for p in projects] if os.path.exists(os.path.join(p, CHARTER))]
+    charters = [p["path"] for p in projects if charter_name(p["path"]) not in (None, SHELL)]
     return [
         ("Ц1", "Брак измерен", (f"класс «{top['class']}»: подряд без находок {top['streak']} из {C1_NEED} по аудитам "
          f"с разбором, {top['recorded']} по записи" if top else "записей задач нет"), bool(top and top["done"])),
@@ -161,8 +179,8 @@ def goals(runs, records, projects, root=ROOT):
          f"{C3_NEED} (веток ночей {len(found)})", reached >= C3_NEED),
         ("Ц4", "Цех виден", f"у {seen} из последних {len(recent)} прогонов (нужно {C4_LAST}) есть ссылка, шаг, расход "
          "и оценка; «меньше минуты» меряет человек", len(recent) == C4_LAST and seen == C4_LAST),
-        ("Ц5", "Фабрика — это код", f"файлов устава ({CHARTER}): {len(charters)}, нужно 2 — videogen и третья фабрика",
-         len(charters) >= 2),
+        ("Ц5", "Фабрика — это код", f"фабрик с уставом ({CHARTER}): {len(charters)} из 2 — videogen и третья; "
+         "устав самой оболочки не в счёт", len(charters) >= 2),
     ]
 
 

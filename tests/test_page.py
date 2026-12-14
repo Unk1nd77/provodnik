@@ -211,7 +211,9 @@ class PageTest(unittest.TestCase):
         os.makedirs(os.path.join(repo, "docs", "runs"))
         self.git(repo, "init", "-q", "-b", "main")
         old = {"id": "n1", "date": "2026-12-12T23:00", "verdict": "принять", "branch": "night/n1"}
-        self.put(repo, page.LEDGER, json.dumps(old) + "\n")
+        probe = {"id": "2026-12-13-plant-test", "date": "2026-12-13T01:00", "verdict": "сигнал", "usd": 0.7,
+                 "forecast": {"low": 0.5, "high": 1.0, "named": "2026-12-13T00:59"}}  # проба: не в счёт Ц2
+        self.put(repo, page.LEDGER, json.dumps(old) + "\n" + json.dumps(probe) + "\n")
         v1 = [{"verdict": "принять", "audit": "чисто"}] * 3 + [{"verdict": "принять", "audit": "брак"},
                                                               {"verdict": "вернуть"}, {"verdict": "принять", "audit": "чисто"}]
         self.put(repo, page.V1, "".join(json.dumps(r) + "\n" for r in v1))
@@ -226,20 +228,24 @@ class PageTest(unittest.TestCase):
         self.commit(repo, "ночь n2")
         self.git(repo, "update-ref", "refs/remotes/origin/night/n2", "HEAD")
         self.git(repo, "checkout", "-q", "main")
-        self.put(repo, page.CHARTER, "{}")
+        self.put(repo, page.CHARTER, '{"name": "provodnik"}')  # устав самой оболочки — не фабрика
+        self.put(self.gamma, page.CHARTER, '{"name": "videogen"}')
         runs = page.night_runs(repo)
-        self.assertEqual([r["id"] for r in runs], ["n1", "n2"])  # n1 с ветки не задвоился
-        got = {g[0]: (g[2], g[3]) for g in page.goals(runs, page.records(repo), [], repo)}
+        # n1 с ветки не задвоился; проба — тоже прогон (в таблице и в Ц4), но не задача для Ц2
+        self.assertEqual([r["id"] for r in runs], ["n1", "2026-12-13-plant-test", "n2"])
+        got = {g[0]: (g[2], g[3]) for g in page.goals(runs, page.records(repo), [{"path": self.beta}], repo)}
+        self.assertIn("фабрик с уставом (factory.json): 0 из 2", got["Ц5"][0])  # корень оболочки не в счёт
+        got = {g[0]: (g[2], g[3]) for g in page.goals(runs, page.records(repo), [{"path": self.gamma}], repo)}
         # Ц1 — как autonomy.streaks: «чисто» без разбора в серию не идёт, «брак» сбрасывает запись
         self.assertIn("подряд без находок 0 из 59 по аудитам с разбором, 1 по записи", got["Ц1"][0])
         self.assertIn("внутри названной вилки 1 из последних 2", got["Ц2"][0])
         # Ц3 — как night.runs: ветка night/n2 с отчётом и расходом (локальная и origin — одна ветка)
         self.assertIn("с отчётом и расходом: 1 из 10 (веток ночей 1)", got["Ц3"][0])
-        self.assertIn("у 1 из последних 2 прогонов", got["Ц4"][0])
-        self.assertIn("файлов устава (factory.json): 1", got["Ц5"][0])
+        self.assertIn("у 1 из последних 3 прогонов", got["Ц4"][0])
+        self.assertIn("фабрик с уставом (factory.json): 1 из 2", got["Ц5"][0])
         self.assertEqual({k: v[1] for k, v in got.items()}, dict.fromkeys(got, False))
         text = page.render(page.collect([self.gamma], root=repo))
-        self.assertIn('data-k="runs-total">2<', text)
+        self.assertIn('data-k="runs-total">3<', text)
         self.assertIn('<a href="https://github.com/o/r/blob/night/n2/x.md">отчёт</a>', text)
         self.assertLess(text.index("Что от меня нужно"), text.index("Цели Ц1–Ц5"))
         self.assertIn('data-k="need-total">1<', text)
