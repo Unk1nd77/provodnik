@@ -18,7 +18,8 @@
      `.env` чужих проектов, остановка Docker-контейнеров — только с его подтверждением
      в окне Claude Code («ask»): согласие на одно не распространяется на соседнее.
   6. В папке самого Проводника — команды git, которые трогают общий индекс или чужие правки:
-     stash (любой), add -A / . / -u, commit -a, reset --hard, checkout <ветка>, switch.
+     stash (кроме list/show), add -A / . / -u, commit -a, reset --hard и reset без файлов,
+     checkout <ветка> и checkout -- ., restore ., clean, switch.
      Папку делят несколько сессий: файлы добавляются поимённо, замеры — во временной копии.
 
 Что НЕ делает: ничего не пишет, не ходит в сеть. Сбой самого сторожа — запись в журнал и вопрос
@@ -254,20 +255,38 @@ def git_calls(args):
     return [[a.rstrip(")`") for a in args[i:]] for i in sorted(starts)]
 
 
+def move(base, path):
+    """Папка после cd / -C. Путь с переменной, которую не раскрыть ($S из той же команды), — неизвестен: None."""
+    path = os.path.expandvars(os.path.expanduser(path))
+    if base is None and not os.path.isabs(path) or "$" in path or "`" in path:
+        return None
+    return os.path.normpath(os.path.join(base or "", path))
+
+
 def shared_index(command, cwd, root=ROOT):
-    """Что из команды тронет общий индекс или чужие правки в папке Проводника; None — ничего."""
+    """Что из команды тронет общий индекс или чужие правки в папке Проводника; None — ничего.
+
+    Ограда ловит случайность, а не умысел: папка, которую не узнать (cd "$S"), считается чужой."""
     where = cwd
     command = HEREDOC.sub(r"\1", command)  # текст в <<EOF … EOF — данные, а не команды
     for segment in SEGMENTS.split(command):
         args = words(segment)
         if args[:1] == ["cd"] and len(args) > 1:
-            where = os.path.join(where, os.path.expanduser(args[1]))
+            where = move(where, args[1])
             continue
         for call in git_calls(args):
             hit = shared_git(call, where, root)
             if hit:
                 return hit
     return None
+
+
+WIDE = {".", "./", ":/", "*", ":"}
+
+
+def by_name(paths, repo):
+    """Поимённо: есть хотя бы один путь, и ни один не «вся папка» (., :/, *)."""
+    return bool(paths) and not any(p in WIDE or p.rstrip("/") in ("", ".") for p in paths)
 
 
 def shared_git(args, where, root):
@@ -278,25 +297,39 @@ def shared_git(args, where, root):
         if option in GIT_OPTS_WITH_VALUE and args:
             value = args.pop(0)
             if option == "-C":
-                repo = os.path.join(repo, os.path.expanduser(value))
-    if not args or not inside(repo, root):
+                repo = move(repo, value)
+    if not args or repo is None or not inside(repo, root):
         return None
     verb, rest = args[0], args[1:]
+    plain = [a for a in rest if not a.startswith("-")]
+    after = rest[rest.index("--") + 1:] if "--" in rest else None
     if verb == "stash":
-        return "git stash"
-    if verb == "add" and any(a in ("-A", "--all", ".", "-u", "--update", ":/") for a in rest):
+        return None if plain[:1] in (["list"], ["show"]) else "git stash"
+    if verb == "add" and any(a in ("-A", "--all", "-u", "--update") or a in WIDE for a in rest):
         return "git add -A / . / -u"
     if verb == "commit" and commit_all(rest):
         return "git commit -a"
-    if verb == "reset" and "--hard" in rest:
-        return "git reset --hard"
+    if verb == "reset":
+        if any(a in ("--hard", "--keep", "--merge") for a in rest):
+            return "git reset --hard"
+        paths = after if after is not None else plain[1:] if len(plain) > 1 else \
+            [p for p in plain if os.path.exists(os.path.join(repo, p))]
+        return None if by_name(paths, repo) else "git reset без файлов (снимает из индекса чужое)"
     if verb == "switch":
         return "git switch"
-    if verb == "checkout" and "--" not in rest and any(not a.startswith("-") or a in ("-b", "-B", "--detach")
-                                                     for a in rest):
-        return "git checkout <ветка>"
+    if verb == "checkout":
+        if after is not None:
+            return None if by_name(after, repo) else "git checkout -- . (сбрасывает правки всей папки)"
+        if any(a in ("-b", "-B", "--detach") for a in rest) or plain:
+            exists = all(os.path.exists(os.path.join(repo, p)) for p in plain)
+            return None if plain and exists and by_name(plain, repo) and "-b" not in rest and "-B" not in rest \
+                else "git checkout <ветка>"
+    if verb == "restore" and not by_name(after if after is not None else plain, repo):
+        return "git restore . (сбрасывает правки всей папки)"
+    if verb == "clean" and not any(a in ("-n", "--dry-run") or a.startswith("-") and not a.startswith("--")
+                                   and "n" in a for a in rest):
+        return "git clean (удаляет чужие новые файлы)"
     return None
-
 
 def check_bash(command, cwd):
     targets = destroyed(command, cwd)

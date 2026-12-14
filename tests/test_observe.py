@@ -74,10 +74,15 @@ class ProposeTest(unittest.TestCase):
         found = observe.propose(rows, [], CHARTER)
         self.assertEqual(where(found), ["очередь", "factory.json → night.cap", "factory.json → night.signals",
                                         "очередь", "очередь"])
-        self.assertIn("потолок окна остановил 1 из 4", texts(found))
         self.assertIn("сигнал «проглоченная ошибка» в настоящих прогонах: 1", texts(found))
         self.assertIn("аудит нашёл брак в 1 из 1", texts(found))
         self.assertIn("задача шла 2 раза", texts(found))
+        self.assertIn("потолок окна остановил 1 из 3", texts(found))  # повтор — не прогон
+        self.assertEqual(found[-1][2], "2026-12-14-2, 2026-12-14-4")
+
+    def test_repeat_after_cap_is_not_a_repeat(self):
+        rows = [run(1, verdict="потолок", usd=None), dict(run(2), task="задача 1")]
+        self.assertNotIn("задача шла", texts(observe.propose(rows, [], CHARTER)))
 
     def test_probes_are_not_runs(self):
         rows = [run(1), dict(run(2, verdict="сигнал", alarms=[{"kind": "x"}]), id="2026-12-13-plant-test"),
@@ -156,6 +161,8 @@ class MainTest(unittest.TestCase):
         code, out = self.call("--rows", self.rows, "--print")
         self.assertEqual((code, out.startswith("Не сделано: ") and ":3: не JSON" in out), (2, True))
         self.assertEqual(self.call("--help")[0], 0)
+        code, out = self.call("--rows", self.rows, "--date", "../../x")
+        self.assertEqual((code, out.strip()), (2, "Не сделано: --date ждёт ГГГГ-ММ-ДД, а не ../../x"))
 
 
 if __name__ == "__main__":

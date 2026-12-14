@@ -618,6 +618,34 @@ class GuardSharedIndexTests(unittest.TestCase):
         self.assertIsNone(self.guard.shared_index(f"cd {other} && git reset --hard", ROOT))
         self.assertIsNone(self.guard.shared_index(f"git -C {other} add -A", ROOT))
 
+    def test_review_2026_12_14_temp_copy_and_holes(self):
+        """Ревью aa11f6f, п. 9: временная копия по переменной — пропуск; сброс всей папки — отказ."""
+        g = self.guard.shared_index
+        self.assertIsNone(g('S=$(mktemp -d) && cd "$S" && git init -q && git add -A', ROOT))
+        self.assertIsNone(g('git -C "$S" add -A', ROOT))
+        self.assertIsNone(g("cd `mktemp -d` && git stash", ROOT))
+        self.assertIsNone(g("git stash list", ROOT))
+        self.assertIsNone(g("git stash show -p", ROOT))
+        self.assertEqual(g("git checkout -- .", ROOT), "git checkout -- . (сбрасывает правки всей папки)")
+        self.assertEqual(g("git checkout -- ", ROOT), "git checkout -- . (сбрасывает правки всей папки)")
+        self.assertIsNone(g("git checkout -- tests/a.py", ROOT))
+        self.assertIsNone(g("git checkout README.md", ROOT))
+        self.assertEqual(g("git checkout нет-такого.py", ROOT), "git checkout <ветка>")
+        self.assertEqual(g("git checkout -b README.md", ROOT), "git checkout <ветка>")
+        self.assertEqual(g("git restore .", ROOT), "git restore . (сбрасывает правки всей папки)")
+        self.assertEqual(g("git restore --staged :/", ROOT), "git restore . (сбрасывает правки всей папки)")
+        self.assertIsNone(g("git restore --staged tests/a.py", ROOT))
+        self.assertEqual(g("git clean -fd", ROOT), "git clean (удаляет чужие новые файлы)")
+        self.assertIsNone(g("git clean -nd", ROOT))
+        self.assertIsNone(g("git clean --dry-run", ROOT))
+        self.assertEqual(g("git reset", ROOT), "git reset без файлов (снимает из индекса чужое)")
+        self.assertEqual(g("git reset HEAD~1", ROOT), "git reset без файлов (снимает из индекса чужое)")
+        self.assertEqual(g("git reset HEAD .", ROOT), "git reset без файлов (снимает из индекса чужое)")
+        self.assertEqual(g("git reset --keep HEAD", ROOT), "git reset --hard")
+        self.assertIsNone(g("git reset README.md", ROOT))
+        self.assertIsNone(g("git reset -- tests/a.py", ROOT))
+        self.assertEqual(g(f"cd $HOME && cd {ROOT} && git stash", ROOT), "git stash")
+
     def test_hook_denies_with_the_hint_and_records_the_fence(self):
         decision, reason = self.hook("git stash create")
         self.assertEqual(decision, "deny")

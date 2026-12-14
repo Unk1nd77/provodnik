@@ -68,6 +68,21 @@ def branch_rows(root=ROOT):
     return last_per_id(rows)
 
 
+def mark_repeats(rows):
+    """То же правило, что tools/night.py mark_repeats: вторая строка с той же задачей — повтор (repeat = id первой),
+    «потолок» и «очередь пуста» не в счёт. Повтор не считается прогоном, но сам — повод для предложения."""
+    first = {}
+    for row in rows:
+        task = row.get("task")
+        if not task or row.get("verdict") in ("потолок", "очередь пуста"):
+            continue
+        if task in first:
+            row["repeat"] = first[task]
+        else:
+            first[task] = row.get("id", "")
+    return rows
+
+
 def is_probe(row):
     return str(row.get("id", "")).endswith("-test") or bool(row.get("planted"))
 
@@ -97,7 +112,8 @@ def plural(n, one, few, many):
 def propose(rows, fence_rows, data):
     """Предложения: (куда, что предложить, довод). Ничего не меняет."""
     out = []
-    runs = [r for r in rows if not is_probe(r)]
+    every = mark_repeats([dict(r) for r in rows if not is_probe(r)])
+    runs = [r for r in every if not r.get("repeat")]
     n = len(runs)
     night = data.get("night") if isinstance(data.get("night"), dict) else {}
     cap = night.get("cap") if isinstance(night.get("cap"), dict) else {}
@@ -153,13 +169,13 @@ def propose(rows, fence_rows, data):
         out.append(("очередь", f"аудит нашёл брак в {len(defect)} из {len(audited)} — задача на починку в очередь "
                     "и сценарий приёмки на этот случай", ", ".join(r["id"] for r in defect)))
 
-    tasks = {}
-    for r in runs:
-        tasks.setdefault(str(r.get("task", "")).strip(), []).append(r["id"])
-    for task, ids in tasks.items():
-        if task and len(ids) > 1:
-            out.append(("очередь", f"задача шла {len(ids)} {plural(len(ids), 'раз', 'раза', 'раз')} — вычеркнуть "
-                        "сделанное из очереди до запуска", ", ".join(ids)))
+    repeats = {}
+    for r in every:
+        if r.get("repeat"):
+            repeats.setdefault(r["repeat"], [r["repeat"]]).append(r["id"])
+    for ids in repeats.values():
+        out.append(("очередь", f"задача шла {len(ids)} {plural(len(ids), 'раз', 'раза', 'раз')} — вычеркнуть "
+                    "сделанное из очереди до запуска", ", ".join(ids)))
 
     out += propose_fences(fence_rows, n)
     return out
@@ -189,9 +205,11 @@ def propose_fences(fence_rows, runs):
 
 
 def render(found, day, rows, fence_rows):
-    runs = [r for r in rows if not is_probe(r)]
+    every = mark_repeats([dict(r) for r in rows if not is_probe(r)])
+    runs = [r for r in every if not r.get("repeat")]
     lines = [f"# Наблюдатель {day}: предложения к уставу и очереди", "",
-             f"Прогонов ночи: {len(runs)} (проб не считали: {len(rows) - len(runs)}); решений оград: {len(fence_rows)}.",
+             f"Прогонов ночи: {len(runs)} (проб не считали: {len(rows) - len(every)}, повторов: "
+             f"{len(every) - len(runs)}); решений оград: {len(fence_rows)}.",
              "Это предложения: устав (factory.json) и очередь не правились. Принимает человек.", ""]
     if not found:
         lines.append("Предложений нет: данные не дают довода менять устав или очередь.")
@@ -213,6 +231,11 @@ def main(argv):
             print(f"Не сделано: непонятный ключ {key}" if key not in opts else f"Не сделано: {key} ждёт значение")
             return 2
         opts[key] = args.pop(0)
+    try:
+        datetime.date.fromisoformat(opts["--date"])
+    except ValueError:
+        print(f"Не сделано: --date ждёт ГГГГ-ММ-ДД, а не {opts['--date']}")
+        return 2
     try:
         rows = last_per_id(read_jsonl(opts["--rows"])) if opts["--rows"] else branch_rows()
         if opts["--fences"]:
