@@ -84,6 +84,20 @@ def read_queue(path):
     return items
 
 
+def fetch_nights(root):
+    """Облачный клон приходит с одной веткой main (и часто неглубоким): веток прошлых ночей в нём нет,
+    и taken() их не видит — ночь 2026-12-14-6 взяла ту же задачу, что 2026-12-13-6. Поэтому до выбора
+    задачи ветки night/* явно забираются с origin. Неглубокий клон остаётся неглубоким (--depth=1:
+    нужен только последний коммит ветки с журналом). Возвращает пустую строку или причину сбоя."""
+    if "origin" not in sh(["git", "remote"], root).stdout.split():
+        return ""
+    args = ["git", "fetch", "-q", "--no-tags", "origin", "+refs/heads/night/*:refs/remotes/origin/night/*"]
+    if sh(["git", "rev-parse", "--is-shallow-repository"], root).stdout.strip() == "true":
+        args.insert(3, "--depth=1")
+    done = sh(args, root, timeout=180)
+    return "" if done.returncode == 0 else "ветки прошлых ночей не забраны: " + (done.stderr or "").strip()[-200:]
+
+
 def taken(root):
     """Задачи, которые уже брала прошлая ночь: галочка ставится на ветке ночи, а не в main, поэтому
     без этого каждая ночь до слияния брала бы ту же первую задачу. Смотрим последнюю строку журнала
@@ -325,6 +339,9 @@ def night(cap=CAP, stop_at=STOP_AT, today=None, task=None, label=None, planted=F
     if task:
         item = {"n": label or "task", "text": task.strip(), "lines": None}
     else:
+        missed = fetch_nights(ROOT)
+        if missed:  # без веток прошлых ночей можно взять уже сделанную задачу — лучше не брать ничего
+            return {"verdict": "сбой", "error": missed}
         busy = taken(ROOT)
         items = [i for i in read_queue(os.path.join(ROOT, QUEUE)) if not i["done"] and i["text"] not in busy]
         if not items:
@@ -435,6 +452,9 @@ def main(argv=None):
             print(("[x] " if item["done"] else "[ ] ") + item["text"][:120])
         return 0
     if args[:1] == ["runs"]:
+        missed = fetch_nights(ROOT)
+        if missed:
+            print(missed)
         found, streak = runs(ROOT)
         for r in found:
             usd = f"${r['usd']:.2f}" if isinstance(r["usd"], (int, float)) else "—"

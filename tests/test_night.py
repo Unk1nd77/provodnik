@@ -190,6 +190,34 @@ class NightTest(unittest.TestCase):
         self.git(self.repo, "update-ref", "-d", "refs/heads/" + first["branch"])  # своей ветки нет, только origin
         self.assertIn("первая задача с продолжением", night.taken(self.repo))
 
+    def single_branch_clone(self):
+        """Как в облаке: удалённый репозиторий с ветками ночей, а клон — одна ветка main, неглубокий."""
+        base = os.path.dirname(self.repo)
+        remote, clone = os.path.join(base, "remote.git"), os.path.join(base, "clone")
+        subprocess.run(GIT + ["clone", "-q", "--bare", self.repo, remote], check=True, capture_output=True)
+        subprocess.run(GIT + ["clone", "-q", "--single-branch", "-b", "main", "--depth", "1", "file://" + remote,
+                              clone], check=True, capture_output=True)
+        return clone
+
+    def test_cloud_clone_without_night_branches_still_skips_taken_task(self):
+        """Ночь 2026-12-14-6 в облаке взяла задачу ночи 2026-12-13-6: в клоне не было веток night/*."""
+        self.windows, self.verdicts = [20, 21], [True, True]
+        first = night.night(today="2026-12-13")
+        clone = self.single_branch_clone()
+        self.assertEqual(self.git(clone, "for-each-ref", "refs/remotes/origin/night/"), "")  # воспроизведено
+        with mock.patch.object(night, "ROOT", clone):
+            second = night.night(today="2026-12-14")
+        self.assertNotEqual(second["task"], first["task"])
+        self.assertEqual(second["task"], "вторая задача")
+        self.assertEqual(self.git(clone, "rev-parse", "--is-shallow-repository").strip(), "true")
+
+    def test_night_refuses_to_pick_when_past_nights_cannot_be_fetched(self):
+        self.git(self.repo, "remote", "add", "origin", os.path.join(os.path.dirname(self.repo), "нет такого"))
+        log = night.night(today="2026-12-14")
+        self.assertEqual(log["verdict"], "сбой")
+        self.assertIn("ветки прошлых ночей не забраны", log["error"])
+        self.assertEqual(self.calls, 0)
+
     def test_task_stopped_by_the_cap_is_taken_again(self):
         self.start, self.windows, self.verdicts = [10], [14], [True]
         self.assertEqual(night.night(cap=1, today="2026-12-14")["verdict"], "потолок")
@@ -241,7 +269,8 @@ class NightTest(unittest.TestCase):
         """В3: у каждого прогона в отчёте и в журнале — ссылка, шаг, расход и оценка."""
         self.git(self.repo, "remote", "add", "origin", "https://github.com/owner/prov.git")
         self.windows, self.verdicts = [20, 30], [False, True]
-        with mock.patch.dict(os.environ, {"NIGHT_RUN_URL": "https://claude.ai/code/session_x"}):
+        with mock.patch.dict(os.environ, {"NIGHT_RUN_URL": "https://claude.ai/code/session_x"}), \
+                mock.patch.object(night, "fetch_nights", lambda root: ""):  # origin выдуманный: забирать нечего
             log = night.night(today="2026-12-14")
         row = self.ledger_row(log)
         self.assertEqual(row["report_url"],
