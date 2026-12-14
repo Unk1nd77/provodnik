@@ -75,6 +75,22 @@ class MutantsTest(unittest.TestCase):
         # цикл по флагам тест не трогает, а «return False → None» assertFalse не отличает
         self.assertEqual(survived, ["call", "continue", "not", "return"])
         self.assertEqual(result["убито"], 8)
+        self.assertTrue(result["досчитан"])
+
+    def test_budget_stops_early_and_says_so(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = os.path.join(tmp, "repo")
+            os.makedirs(repo)
+            for name, text in (("lib.py", LIB), ("test_lib.py", GOOD_TEST)):
+                with open(os.path.join(repo, name), "w") as handle:
+                    handle.write(text)
+            git = ["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false",
+                   "-c", "core.hooksPath=/dev/null", "-C", repo]
+            subprocess.run(git + ["init", "-q"], check=True)
+            subprocess.run(git + ["add", "."], check=True)
+            subprocess.run(git + ["commit", "-q", "-m", "x"], check=True)
+            result = measure_mutants.measure("lib.py", ["test_lib.py"], jobs=1, timeout=60, root=repo, budget=0)
+        self.assertEqual((result["мутантов"], result["проверено"], result["досчитан"]), (12, 0, False))
 
 
 class StaleBytecodeTest(unittest.TestCase):
