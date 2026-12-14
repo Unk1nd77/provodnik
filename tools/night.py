@@ -163,6 +163,26 @@ def taken(root):
     return found
 
 
+def abandoned(root):
+    """Брошенные ночи: ветка night/<id> есть, а строки журнала с этим id на ней нет — прогонщик начал и не
+    дошёл до finish (оборвалась песочница, убили процесс). Прогон 9 ночи 14.12: агент облака запустил
+    прогонщик через nohup … &, решил, что тот кончился, и закрыл песочницу через 19 с."""
+    refs = sh(["git", "for-each-ref", "--format=%(refname:short)", "refs/heads/night/"], root).stdout.split()
+    found = []
+    for ref in refs:
+        run_id = ref.split("night/", 1)[-1]
+        rows = sh(["git", "show", f"{ref}:{LEDGER}"], root).stdout.strip().splitlines()
+        ids = set()
+        for line in rows:
+            try:
+                ids.add(json.loads(line).get("id"))
+            except (ValueError, AttributeError):
+                continue
+        if run_id not in ids:
+            found.append(run_id)
+    return found
+
+
 def runs(root):
     """Ц3 «цех работает без сессии»: прогоны по веткам night/* (своим и origin, одна ветка — один прогон)
     по порядку начала. Прогон дошёл до итога, если на его ветке есть отчёт, в строке журнала есть итог
@@ -691,12 +711,17 @@ def night(cap=CAP, stop_at=STOP_AT, today=None, task=None, label=None, planted=F
             return {"verdict": "очередь пуста"}
         item = items[0]
     run_id = f"{today or datetime.date.today().isoformat()}-{item['n']}"
+    left = abandoned(ROOT)  # до prepare: своя ветка этой ночи ещё не создана
+    # первая строка вывода — сразу, с flush: пустой лог в первые секунды значит «не начат», а не «кончился»
+    print(f"Ночь {run_id}: начата, задача: {item['text'][:100]}", flush=True)
     base = sh(["git", "rev-parse", "HEAD"], ROOT).stdout.strip()
     log = {"id": run_id, "task": item["text"], "base": base, "rounds": [], "alarms": [], "window": {},
            "forecast": forecast(ROOT), "usd": 0.0}
     if planted:  # подложка — проверка судьи, а не работа класса: autonomy.py не берёт её в счёт Ц1
         log["planted"] = True  # вилка — до первого вызова модели (Ц2)
     log["date"] = datetime.datetime.now().isoformat(timespec="seconds")  # начало работы: вилка названа не позже
+    if left:
+        log["abandoned"] = left
     wt, log["branch"] = prepare(item, run_id, base)
     judge = judge_state(ROOT)  # снимок до строителя: сигналы, приёмка и аудит идут, только если судья нетронут
     log["run_url"] = os.environ.get("NIGHT_RUN_URL", "")  # ссылка на облачный прогон, если запускающий её дал
@@ -821,6 +846,8 @@ def finish(wt, item, log):
         lines.append(f"Остановка: {log['stop']}")
     if log.get("error"):
         lines.append(f"Сбой: {log['error']}")
+    if log.get("abandoned"):
+        lines.append("Брошенные ночи до этой (ветка есть, итога нет): " + ", ".join(log["abandoned"]))
     if log.get("audit") or log.get("audit_skipped"):
         lines.append(f"Теневой аудит: {log.get('audit') or 'не было — ' + log['audit_skipped']}")
     for n, r in enumerate(log["rounds"], 1):
@@ -941,6 +968,8 @@ def main(argv=None):
         print(f"Ночь {log.get('id', '—')}: {log['verdict']}" + (f" · {log['stop']}" if log.get("stop") else ""))
         if log.get("error"):
             print("Сбой: " + log["error"])
+        if log.get("abandoned"):
+            print("Брошенные ночи (ветка есть, итога нет): " + ", ".join(log["abandoned"]))
     done = [log for log in logs if log["verdict"] != "потолок" or log.get("id")]  # «следующая не начата» — не провал
     return 0 if all(log["verdict"] in ("принять", "очередь пуста") and not log.get("error") for log in done) else 1
 

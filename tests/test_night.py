@@ -806,6 +806,28 @@ class NightTest(unittest.TestCase):
         self.assertIn("- тестов в правке нет", text)
         self.assertNotIn("## Что сказал аудитор", text)
 
+    def test_first_output_line_says_started_before_any_work(self):
+        """Прогон 9 ночи 14.12: агент облака принял пустой лог за конец. Первая строка — «начата», до сценариста."""
+        seen = []
+        def scenarios(wt):
+            seen.append(out.getvalue())
+            return True, "сценарии"
+        out = io.StringIO()
+        self.windows, self.verdicts = [20], [True]
+        with mock.patch.object(night, "scenarios", scenarios), contextlib.redirect_stdout(out):
+            night.night(today="2026-12-14")
+        self.assertRegex(seen[0], r"^Ночь 2026-12-14-\d+: начата, задача: первая задача")
+
+    def test_abandoned_night_is_seen_by_the_next_one(self):
+        """Ветка ночи есть, строки журнала с её id нет — следующая ночь называет её брошенной."""
+        self.git(self.repo, "branch", "night/2026-12-14-13")  # как после оборванной песочницы: ветка от main
+        self.windows, self.verdicts = [20], [True]
+        log = night.night(today="2026-12-14")
+        self.assertEqual(log["abandoned"], ["2026-12-14-13"])
+        report = self.branch_file(log, os.path.join(night.REPORTS, log["id"] + ".md"))
+        self.assertIn("Брошенные ночи до этой (ветка есть, итога нет): 2026-12-14-13", report)
+        self.assertEqual(night.abandoned(self.repo), ["2026-12-14-13"])  # законченная своя — не брошенная
+
     def test_same_branch_local_and_origin_is_one_run(self):
         self.windows, self.verdicts = [20], [True]
         log = night.night(today="2026-12-14")
