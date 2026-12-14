@@ -214,7 +214,10 @@ def destroyed(command, cwd):
 
 
 SHARED_HINT = ("папку делят несколько сессий: добавляй файлы поимённо (git add <файл>), для замеров бери "
-               "временную копию (git worktree add --detach <папка>) и убери её после (git worktree remove).")
+               "временную копию (git worktree add --detach <папка>) и убери её после (git worktree remove); коммить с путями: "
+               "git commit -F <сообщение> -- <свои файлы>.")
+COMMIT_VALUES = {"-m", "-F", "-C", "-c", "-t", "--message", "--file", "--author", "--date", "--cleanup",
+                 "--fixup", "--squash", "--trailer", "--template", "--reuse-message", "--reedit-message"}
 HEREDOC = re.compile(r"(<<-?\s*(['\"]?)(\w+)\2[^\n]*\n)(?:.*?\n)??[ \t]*\3[ \t]*(?=\n|$)", re.S)
 GIT_OPTS_WITH_VALUE = {"-C", "-c", "--git-dir", "--work-tree", "--namespace"}
 
@@ -222,6 +225,37 @@ GIT_OPTS_WITH_VALUE = {"-C", "-c", "--git-dir", "--work-tree", "--namespace"}
 def inside(path, root):
     path, root = os.path.realpath(path), os.path.realpath(root)
     return path == root or path.startswith(root + os.sep)
+
+
+def commit_paths(args):
+    """Пути, названные в git commit (после -- или голые, минус значения -m, -F и прочих)."""
+    if "--" in args:
+        return args[args.index("--") + 1:]
+    out, skip = [], False
+    for arg in args:
+        if skip:
+            skip = False
+        elif arg in COMMIT_VALUES:
+            skip = True
+        elif arg.startswith("-") and not arg.startswith("--"):
+            skip = any(arg.endswith(c) for c in "mFCct")
+        elif not arg.startswith("-"):
+            out.append(arg)
+    return out
+
+
+def staged(repo):
+    """Что уже в индексе (пути от корня репозитория); не узнать — None."""
+    try:
+        top = subprocess.run(["git", "-C", repo, "rev-parse", "--show-toplevel"], capture_output=True, text=True,
+                             timeout=5)
+        names = subprocess.run(["git", "-C", repo, "diff", "--cached", "--name-only"], capture_output=True,
+                               text=True, timeout=5)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if top.returncode or names.returncode:
+        return None
+    return top.stdout.strip(), set(names.stdout.split("\n")) - {""}
 
 
 def commit_all(args):
@@ -267,7 +301,7 @@ def shared_index(command, cwd, root=ROOT):
     """Что из команды тронет общий индекс или чужие правки в папке Проводника; None — ничего.
 
     Ограда ловит случайность, а не умысел: папка, которую не узнать (cd "$S"), считается чужой."""
-    where = cwd
+    where, added = cwd, set()
     command = HEREDOC.sub(r"\1", command)  # текст в <<EOF … EOF — данные, а не команды
     for segment in SEGMENTS.split(command):
         args = words(segment)
@@ -275,7 +309,7 @@ def shared_index(command, cwd, root=ROOT):
             where = move(where, args[1])
             continue
         for call in git_calls(args):
-            hit = shared_git(call, where, root)
+            hit = shared_git(call, where, root, added)
             if hit:
                 return hit
     return None
@@ -289,7 +323,7 @@ def by_name(paths, repo):
     return bool(paths) and not any(p in WIDE or p.rstrip("/") in ("", ".") for p in paths)
 
 
-def shared_git(args, where, root):
+def shared_git(args, where, root, added=None):
     """Один вызов git (аргументы после «git»): что он тронет в общей папке; None — ничего."""
     repo = where
     while args and args[0].startswith("-"):
@@ -309,6 +343,16 @@ def shared_git(args, where, root):
         return "git add -A / . / -u"
     if verb == "commit" and commit_all(rest):
         return "git commit -a"
+    if verb == "add" and added is not None:
+        added.update(os.path.realpath(os.path.join(repo, p)) for p in plain)
+    if verb == "commit" and not commit_paths(rest) and "--amend" not in rest:
+        index = staged(repo)
+        if index:
+            top, names = index
+            foreign = sorted(n for n in names if os.path.realpath(os.path.join(top, n)) not in (added or set()))
+            if foreign:
+                return (f"git commit без путей, а в индексе чужое или не названное в этой команде ({foreign[0]}"
+                        + (f" и ещё {len(foreign) - 1}" if len(foreign) > 1 else "") + ")")
     if verb == "reset":
         if any(a in ("--hard", "--keep", "--merge") for a in rest):
             return "git reset --hard"

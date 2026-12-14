@@ -646,6 +646,33 @@ class GuardSharedIndexTests(unittest.TestCase):
         self.assertIsNone(g("git reset -- tests/a.py", ROOT))
         self.assertEqual(g(f"cd $HOME && cd {ROOT} && git stash", ROOT), "git stash")
 
+    def test_commit_without_paths_only_with_own_index(self):
+        """Механизм ночи 14.12: git commit без путей уносит чужое из индекса. Свой git add … && git commit — можно."""
+        repo = os.path.realpath(self.tmp.name)
+        for args in (["init", "-q", "-b", "main"], ["commit", "-q", "--allow-empty", "-m", "0"]):
+            subprocess.run(GIT + ["-C", repo] + args, check=True, capture_output=True)
+        for name in ("mine.py", "theirs.py"):
+            with open(os.path.join(repo, name), "w") as handle:
+                handle.write("x = 1\n")
+        g = lambda command: self.guard.shared_index(command, repo, root=repo)  # noqa: E731
+        self.assertIsNone(g("git add mine.py && git commit -m x"))  # индекс пуст: только своё
+        subprocess.run(GIT + ["-C", repo, "add", "theirs.py"], check=True)  # чужая сессия добавила своё
+        self.assertEqual(g("git add mine.py && git commit -F msg.txt"),
+                         "git commit без путей, а в индексе чужое или не названное в этой команде (theirs.py)")
+        self.assertEqual(g("git commit -qm 'x y'"),
+                         "git commit без путей, а в индексе чужое или не названное в этой команде (theirs.py)")
+        self.assertIsNone(g("git add mine.py && git commit -F msg.txt -- mine.py"))
+        self.assertIsNone(g("git commit -m x mine.py"))
+        self.assertIsNone(g("git commit --only -m x mine.py"))
+        self.assertIsNone(g("git add theirs.py mine.py && git commit -m x"))  # всё в индексе названо здесь
+        self.assertIsNone(g("git commit --amend --no-edit -- mine.py"))
+        self.assertIsNone(g("git status && git diff --staged"))
+        self.assertIsNone(self.guard.shared_index("git commit -m x", self.tmp.name, root=os.path.join(repo, "нет")))
+        self.assertEqual(self.guard.commit_paths(["-m", "a b", "--author", "X", "-qF", "m", "f.py", "--", "g.py"]),
+                         ["g.py"])
+        self.assertEqual(self.guard.commit_paths(["-m", "a b", "--author", "X", "-qF", "m", "f.py"]), ["f.py"])
+        self.assertIsNone(self.guard.staged(os.path.join(repo, "нет")))
+
     def test_hook_denies_with_the_hint_and_records_the_fence(self):
         decision, reason = self.hook("git stash create")
         self.assertEqual(decision, "deny")
