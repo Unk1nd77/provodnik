@@ -243,5 +243,27 @@ class LeanParseTest(unittest.TestCase):
             self.assertNotIn("ВЫВОД", json.dumps(turns, ensure_ascii=False))
 
 
+class SinceFormatTest(unittest.TestCase):
+    def run_main(self, *argv):
+        import contextlib
+        import io
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = cost.main(list(argv))
+        return code, out.getvalue()
+
+    def test_not_iso_since_prints_help_and_fails(self):
+        for bad in ("вчера", "12.12", "2026-13-45"):
+            code, text = self.run_main("/nonexistent-project", "--since", bad)
+            self.assertEqual(code, 1, bad)
+            self.assertIn("cost.py", text)
+            self.assertNotIn("не найдено", text)
+
+    def test_iso_since_is_accepted(self):
+        for good in ("2026-12-01", "2026-12-01T10:00:00"):
+            code, _ = self.run_main("/nonexistent-project", "--since", good)
+            self.assertEqual(code, 0, good)
+
+
 if __name__ == "__main__":
     unittest.main()

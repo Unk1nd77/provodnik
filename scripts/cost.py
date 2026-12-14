@@ -178,6 +178,19 @@ def collect(project, since=None, table=None, projects=PROJECTS):
             "priced": bool(table)}
 
 
+def _is_iso(value):
+    """Время ISO: 2026-12-01 или 2026-12-01T10:00:00 (можно с Z). «вчера», «12.12» — нет."""
+    import datetime
+    import re
+    if not re.match(r"\d{4}-\d{2}-\d{2}", value):
+        return False
+    try:
+        datetime.datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return False
+    return True
+
+
 def _epoch(since):
     import datetime
     try:
@@ -236,7 +249,7 @@ def main(argv=None):
     if "--since" in argv:
         i = argv.index("--since")
         since = argv[i + 1] if i + 1 < len(argv) else None
-        broken = since is None or since.startswith("--")
+        broken = since is None or since.startswith("--") or not _is_iso(since)
         del argv[i:i + 2]
     as_json = "--json" in argv
     args = [a for a in argv if not a.startswith("--")]
