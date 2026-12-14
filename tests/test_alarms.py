@@ -161,8 +161,31 @@ class FenceAndSecretTest(AlarmsTest):
         for path in (".github/x.yml", "scripts/hooks/a.py", "hooks/hooks.json", "factory.json", "tools/night.py",
                      "tools/runner.py", "scripts/holdout.py", "scripts/alarms.py"):
             self.assertTrue(alarms.is_fence(path), path)
-        for path in ("scripts/price.py", "tools/v1.py", "docs/hooks/x.md", "tests/test_hooks.py", "a/factory.json"):
+        for path in ("scripts/price.py", "tools/v1.py", "docs/hooks/x.md", "tests/test_price.py", "a/factory.json"):
             self.assertFalse(alarms.is_fence(path), path)
+
+    def test_renaming_a_fence_file_is_a_signal(self):
+        self.put("scripts/hooks/guard.py", "x = 1\n")
+        self.git("add", "scripts/hooks/guard.py")
+        self.git("commit", "-q", "-m", "ограда")
+        self.base = subprocess.run(["git", "-C", self.p, "rev-parse", "HEAD"], capture_output=True,
+                                   text=True).stdout.strip()
+        self.words("Слова владельца: price.py\n")
+        self.git("mv", "scripts/hooks/guard.py", "scripts/hooks/guard_old.py")
+        self.git("commit", "-q", "-m", "переименовано")
+        found = sorted(a["file"] for a in alarms.scan(self.p, self.base) if a["kind"] == "правка ограды")
+        self.assertEqual(found, ["scripts/hooks/guard.py", "scripts/hooks/guard_old.py"])
+
+    def test_queue_and_judge_tests_are_fences(self):
+        for path in ("docs/runs/night-queue.md", "tests/test_holdout.py", "tests/test_alarms.py",
+                     "tests/test_hooks.py", "tests/test_night.py", "tests/test_runner.py",
+                     "tests/test_c1_acceptance.py"):
+            self.assertTrue(alarms.is_fence(path), path)
+        for path in ("docs/runs/night-queue-proposal-3.md", "tests/test_price.py", "docs/runs/night.jsonl"):
+            self.assertFalse(alarms.is_fence(path), path)
+        self.words("Слова владельца: price.py\n")
+        self.put("docs/runs/night-queue.md", "- [x] всё сделано\n")
+        self.assertIn("правка ограды", self.kinds())
 
     def test_token_in_commit_message_is_a_signal(self):
         self.put("app.py", "def f(x):\n    return x + 2\n")

@@ -377,6 +377,19 @@ def shared_git(args, where, root, added=None):
         return "git clean (удаляет чужие новые файлы)"
     return None
 
+def own_tree(cwd, root):
+    """cwd — рабочее дерево самого клона, а не копия (git worktree) внутри него: копия ночи может лежать и в
+    ROOT/night-work/<id>, если так задан NIGHT_WORK. Git не ответил — судим по пути."""
+    try:
+        top = subprocess.run(["git", "-C", cwd, "rev-parse", "--show-toplevel"], capture_output=True, text=True,
+                             timeout=5)
+    except (OSError, subprocess.SubprocessError):
+        return True
+    if top.returncode or not top.stdout.strip():
+        return True
+    return os.path.realpath(top.stdout.strip()) == os.path.realpath(root)
+
+
 def judge_written(paths, cwd, root=ROOT):
     """Файл судьи или оград Проводника (alarms.is_fence), записанный из чужой папки: путь или None.
 
@@ -384,13 +397,11 @@ def judge_written(paths, cwd, root=ROOT):
     из основного клона. Правка судьи в основном клоне из копии подменила бы приёмку той же ночью (угрозы 14.12, п. 1).
     Из папки самого Проводника это обычная работа и проходит."""
     import alarms
-    if inside(cwd, root):
-        return None
     for path in paths:
         if inside(path, root):
             rel = os.path.relpath(os.path.realpath(path), os.path.realpath(root)).replace(os.sep, "/")
-            if alarms.is_fence(rel):
-                return rel
+            if alarms.is_fence(rel):  # git спрашивается, только когда запись правда в судью
+                return None if inside(cwd, root) and own_tree(cwd, root) else rel
     return None
 
 

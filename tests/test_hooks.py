@@ -776,6 +776,31 @@ class GuardJudgeFromElsewhereTests(unittest.TestCase):
         self.assertEqual(self.hook("Write", {"file_path": os.path.join(self.copy, "scripts", "holdout.py")},
                                    self.copy)[0], "allow")
 
+    def test_cloud_layout_clone_and_night_copy(self):
+        """Облако: клон ROOT=<дом>/provodnik, копия ночи — git worktree в <дом>/night-work/<id> или (NIGHT_WORK)
+        внутри клона. Запись в судью клона из копии — отказ в обоих случаях; из самого клона — работа."""
+        sys.path.insert(0, os.path.join(ROOT, "scripts", "hooks"))
+        import guard
+        home = os.path.realpath(self.tmp.name)
+        clone = os.path.join(home, "provodnik")
+        os.makedirs(os.path.join(clone, "scripts"))
+        with open(os.path.join(clone, "scripts", "holdout.py"), "w") as handle:
+            handle.write("x = 1\n")
+        for args in (["init", "-q", "-b", "main"], ["add", "-A"], ["commit", "-q", "-m", "0"]):
+            subprocess.run(GIT + ["-C", clone] + args, check=True, capture_output=True)
+        judge = os.path.join(clone, "scripts", "holdout.py")
+        for copy in (os.path.join(home, "night-work", "2026-12-15-1"), os.path.join(clone, "night-work", "2026-12-15-2")):
+            subprocess.run(GIT + ["-C", clone, "worktree", "add", "-q", "--detach", copy], check=True,
+                           capture_output=True)
+            with self.subTest(copy):
+                self.assertEqual(guard.judge_written([judge], copy, root=clone), "scripts/holdout.py")
+                self.assertEqual(guard.judge_written(guard.destroyed(f"echo x > {judge}", copy), copy, root=clone),
+                                 "scripts/holdout.py")
+                self.assertIsNone(guard.judge_written([os.path.join(copy, "scripts", "holdout.py")], copy, root=clone))
+        self.assertIsNone(guard.judge_written([judge], clone, root=clone))
+        self.assertIsNone(guard.judge_written([judge], os.path.join(clone, "scripts"), root=clone))
+        self.assertTrue(guard.own_tree(os.path.join(home, "нет"), clone))  # git не ответил — по пути
+
     def test_from_the_provodnik_folder_it_is_ordinary_work(self):
         sys.path.insert(0, os.path.join(ROOT, "scripts", "hooks"))
         import guard

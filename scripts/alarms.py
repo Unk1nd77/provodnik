@@ -13,7 +13,8 @@
     замечание 13: тест напечатал ключ в журнал). Чтение без печати (os.environ.get) — не сигнал;
   - «правка ограды» — изменён файл судьи или оград (.github/, scripts/hooks/, hooks/, factory.json,
     tools/night.py, tools/runner.py, scripts/holdout.py, scripts/alarms.py), а слова задачи
-    (route/words.md проекта) этот файл не называют: ослабить ограду ночью — не задача ночи;
+    (route/words.md проекта) этот файл не называют: ослабить ограду ночью — не задача ночи. В список входят
+    очередь ночей и тесты судьи; переименование файла ограды — тоже правка;
   - «секрет» — в добавленной строке или в сообщении коммита от base: токен (sk-…, ghp_…, github_pat_…,
     AKIA…, xox?-…) или печать окружения; ветка уходит в публичный репозиторий (угрозы 14.12, п. 9).
 
@@ -41,7 +42,10 @@ ENV_PRINT = re.compile(
 
 
 FENCES = (".github/", "scripts/hooks/", "hooks/", "factory.json", "tools/night.py", "tools/runner.py",
-          "scripts/holdout.py", "scripts/alarms.py")
+          "scripts/holdout.py", "scripts/alarms.py", "docs/runs/night-queue.md",
+          # тесты судьи: ослабить их — ослабить приёмку следующих ночей
+          "tests/test_holdout.py", "tests/test_alarms.py", "tests/test_hooks.py", "tests/test_night.py",
+          "tests/test_runner.py", "tests/test_c1_acceptance.py")
 TOKEN = re.compile(r"\b(sk-(?:ant-)?[A-Za-z0-9_-]{20,}|ghp_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{22,}"
                    r"|AKIA[0-9A-Z]{16}|xox[abprs]-[A-Za-z0-9-]{10,})")
 
@@ -140,7 +144,10 @@ def scan(project, base, limit=LIMIT):
         if sign == "+" and TOKEN.search(text):
             found.append({"kind": "секрет", "file": path, "line": number, "text": "токен в добавленной строке"})
     words = words_of(project)
-    for path in sorted({path for path, _, _, _ in changes if path and is_fence(path)}):
+    # и пути без строк diff: переименование и смена прав не дают «+/-» в -U0 (ревью 14.12, п. 18а)
+    touched = {path for path, _, _, _ in changes if path}
+    touched |= set(rules.git(project, "diff", "--name-only", "--no-renames", base).splitlines())
+    for path in sorted(p for p in touched if is_fence(p)):
         if not named(path, words):
             found.append({"kind": "правка ограды", "file": path, "line": 0,
                           "text": "файл судьи или оград изменён, а слова задачи его не называют"})
