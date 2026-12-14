@@ -291,13 +291,27 @@ def commit_all(args):
 def git_calls(args):
     """Аргументы каждого вызова git в сегменте: git словом команды (после VAR=…) или внутри $(git …) / `git …`."""
     starts = [i + 1 for i, a in enumerate(args) if re.search(r"(\$\(|`)git$", a)]
-    for i, arg in enumerate(args):
+    i = 0
+    while i < len(args):  # обёртки перед git (env A=1, sudo -u x, nice -n 5, xargs -n 1 …) — тоже вызов git
+        arg = args[i]
         if re.match(r"^\w+=", arg):
+            i += 1
+            continue
+        if arg in WRAPPERS:
+            i += 1
+            while i < len(args) and args[i].startswith("-"):
+                i += 2 if args[i] in WRAPPER_VALUE_OPTS.get(arg, ()) else 1
             continue
         if arg == "git":
             starts.append(i + 1)
         break
     return [[a.rstrip(")`") for a in args[i:]] for i in sorted(starts)]
+
+
+# обёртки, после которых идёт настоящая команда; опции, которые берут значение отдельным словом
+WRAPPERS = ("env", "sudo", "command", "time", "nice", "xargs", "nohup", "exec")
+WRAPPER_VALUE_OPTS = {"env": ("-u", "-C", "-S"), "sudo": ("-u", "-g", "-C", "-h", "-p"), "nice": ("-n",),
+                      "xargs": ("-n", "-I", "-P", "-L", "-s", "-E", "-d", "-a")}
 
 
 def move(base, path):

@@ -655,6 +655,18 @@ class GuardSharedIndexTests(unittest.TestCase):
             with self.subTest(command):
                 self.assertIsNone(self.guard.shared_index(command, ROOT))
 
+    def test_git_after_wrappers_is_git(self):
+        """Предложение 3, строка 4 (ревью 9): «env git stash» проходил, «git stash» — отказ."""
+        for command in ("env git stash", "env A=1 git stash", "sudo -u me git stash", "command git stash",
+                        "time git stash", "nice -n 5 git stash", "xargs -n 1 git stash", "nohup git stash",
+                        "env -u X git stash", "A=1 env B=2 git add -A"):
+            with self.subTest(deny=command):
+                self.assertIsNotNone(self.guard.shared_index(command, ROOT))
+        for command in ("echo env git stash", "env git stash list", "time git status", "env", "nice -n 5 make",
+                        "xargs -n 1 echo git stash", "sudo -u me git log"):
+            with self.subTest(allow=command):
+                self.assertIsNone(self.guard.shared_index(command, ROOT))
+
     def test_only_inside_the_provodnik_folder(self):
         other = self.tmp.name
         self.assertIsNone(self.guard.shared_index("git stash", other))
