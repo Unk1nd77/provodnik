@@ -7,6 +7,7 @@
 """
 import hashlib
 import json
+import shutil
 import os
 import subprocess
 import sys
@@ -422,6 +423,31 @@ class GateSignedRoleTests(Hooks):
     def test_other_agents_pass(self):
         self.assertEqual(self.decide("Agent", {"subagent_type": "provodnik:planner", "prompt": "x"}), "allow")
         self.assertEqual(self.decide("Task", {"subagent_type": "Explore", "prompt": "x"}), "allow")
+
+
+class GateShellInsideRouteTests(unittest.TestCase):
+    """Ветка night/2026-12-13-issue-16: копия оболочки с ROUTE.md в корне (или внутри проекта) — без маршрута."""
+
+    def test_shell_copy_with_its_own_route_is_not_gated(self):
+        outer = os.path.realpath(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, outer, True)
+        with open(os.path.join(outer, "ROUTE.md"), "w") as handle:
+            handle.write("# Внешний проект\n")
+        shell = os.path.join(outer, "shell")
+        shutil.copytree(os.path.join(ROOT, "scripts"), os.path.join(shell, "scripts"),
+                        ignore=shutil.ignore_patterns("__pycache__"))
+        with open(os.path.join(shell, "ROUTE.md"), "w") as handle:
+            handle.write("# Маршрут в корне оболочки\n")
+        target = os.path.join(shell, "scripts", "x_probe.py")
+        for tool, data in (("Write", {"file_path": target, "content": "x = 1\n" * 200}),
+                           ("Bash", {"command": f"cat > {target} <<'EOF'\nx = 1\nEOF"})):
+            with self.subTest(tool):
+                event = {"tool_name": tool, "tool_input": data, "cwd": outer, "hook_event_name": "PreToolUse"}
+                out = subprocess.run([sys.executable, os.path.join(shell, "scripts", "hooks", "gate.py")],
+                                     input=json.dumps(event), capture_output=True, text=True, timeout=30,
+                                     env=dict(os.environ, HOME=outer))
+                self.assertEqual(out.returncode, 0, out.stderr)
+                self.assertNotIn("deny", out.stdout)
 
 
 class GateRouteFirstTests(Hooks):

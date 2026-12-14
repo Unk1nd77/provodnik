@@ -212,11 +212,17 @@ def skill_calls(record):
     return found
 
 
+def in_shell(path):
+    """Файл самой оболочки: она работает без маршрута (слово владельца 13.12), даже если ROUTE.md лежит
+    в её корне или выше — например, копия оболочки внутри чужого проекта (ветка night/2026-12-13-issue-16)."""
+    return os.path.realpath(path).startswith(os.path.realpath(ROOT) + os.sep)
+
+
 def route_first(path, event):
     """Код вне проекта с ROUTE.md, а Проводник включён: сначала маршрут и «До кода», потом код."""
     import craft  # noqa: E402
-    if os.path.realpath(path).startswith(os.path.realpath(ROOT) + os.sep):
-        return  # сама оболочка работает без маршрута (слово владельца 13.12)
+    if in_shell(path):
+        return
     if not craft.tech_of(path) or not provodnik_on(event.get("transcript_path")):
         return
     print(json.dumps({"hookSpecificOutput": {
@@ -266,6 +272,8 @@ def main():
         for path in written:  # cat > x.py, tee, open(..., "w") — тоже запись кода
             if home:
                 foreign_gate(home, path)
+            if in_shell(path):
+                continue
             target_project = find_project(path)
             if not target_project:
                 route_first(path, event)
@@ -285,6 +293,8 @@ def main():
         home = find_project(cwd)
         if home:
             foreign_gate(home, os.path.normpath(path))
+        if in_shell(path):
+            return
         project = find_project(path)
         if not project:
             route_first(path, event)
