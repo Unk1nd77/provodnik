@@ -37,6 +37,11 @@ class Stand(unittest.TestCase):
     """Проект с ROUTE.md в git, соседняя папка без маршрута, свой HOME."""
 
     def setUp(self):
+        # роль и предел краткости машины (тесты, запущенные строителем или приёмщиком ночи) не меняют исход:
+        # хуки под ролью молчат. Тест, которому роль нужна, ставит её сам в os.environ после setUp.
+        for name in [n for n in os.environ if n.startswith("PROVODNIK_")]:
+            saved = os.environ.pop(name)
+            self.addCleanup(os.environ.__setitem__, name, saved)
         self.tmp = tempfile.TemporaryDirectory()
         base = os.path.realpath(self.tmp.name)
         self.home = os.path.join(base, "home")
@@ -361,11 +366,7 @@ class BriefTests(Stand):
     """Краткость итога: текст после последнего вызова инструмента — не длиннее предела, в любой папке."""
 
     def setUp(self):
-        super().setUp()  # предел машины (PROVODNIK_BRIEF в окружении) не должен менять исход теста
-        for name in ("PROVODNIK_BRIEF", "PROVODNIK_ROLE"):
-            saved = os.environ.pop(name, None)
-            if saved is not None:
-                self.addCleanup(os.environ.__setitem__, name, saved)
+        super().setUp()  # PROVODNIK_* машины сняты в Stand.setUp
 
     def brief(self, final, before="", env=None, active=False):
         self.say_user("сделай")
@@ -739,6 +740,23 @@ class JournalTests(Stand):
     def test_crash_of_one_hook_reaches_next_session(self):
         self.run_hook(TRACE, raw="[]")
         self.assertIn("падали 1 раз", self.start())
+
+
+class RoleOfTheRunnerTest(unittest.TestCase):
+    """Ночь 14-9: набор, запущенный строителем или приёмщиком (роль и предел в окружении), даёт тот же исход."""
+
+    def test_brief_and_laws_pass_under_a_role(self):
+        from unittest import mock
+        names = {"PROVODNIK_ROLE": "приёмщик", "PROVODNIK_BRIEF": "10"}
+        cases = [c for c in globals().values() if isinstance(c, type) and issubclass(c, unittest.TestCase)
+                 and c is not RoleOfTheRunnerTest]
+        suite = unittest.TestSuite(unittest.defaultTestLoader.loadTestsFromTestCase(c) for c in cases)
+        with mock.patch.dict(os.environ, names):
+            result = unittest.TestResult()
+            suite.run(result)
+            self.assertEqual(os.environ["PROVODNIK_ROLE"], "приёмщик")  # роль вернулась после тестов
+        self.assertTrue(result.testsRun > 5)
+        self.assertEqual(result.failures + result.errors, [], [str(f[0]) for f in result.failures + result.errors])
 
 
 if __name__ == "__main__":

@@ -31,7 +31,7 @@ class HookJournalTest(unittest.TestCase):
         self.tmp.cleanup()
 
     def hook(self, name, tool, data):
-        env = {k: v for k, v in os.environ.items() if k != "PROVODNIK_ROLE"}
+        env = {k: v for k, v in os.environ.items() if not k.startswith("PROVODNIK_")}
         env["HOME"] = self.home
         event = {"tool_name": tool, "tool_input": data, "cwd": self.p, "hook_event_name": "PreToolUse"}
         out = subprocess.run([sys.executable, os.path.join(HOOKS, name)], input=json.dumps(event),
@@ -118,7 +118,8 @@ class CommandTest(unittest.TestCase):
             with open(os.path.join(home, ".claude", "provodnik", "fences.jsonl"), "w") as handle:
                 handle.write(json.dumps({"t": "2026-12-14T05:00:00", "rule": "docker", "decision": "ask"}) + "\n")
             out = subprocess.run([sys.executable, os.path.join(HOOKS, "fences.py"), "unused"], capture_output=True,
-                                 text=True, env=dict(os.environ, HOME=home))
+                                 text=True, env={**{k: v for k, v in os.environ.items()
+                                                    if not k.startswith("PROVODNIK_")}, "HOME": home})
         self.assertEqual(out.returncode, 0, out.stderr)
         self.assertIn(f"{len(fences.RULES) - 1} из {len(fences.RULES)}", out.stdout)
         self.assertNotIn("docker ", out.stdout)

@@ -77,8 +77,9 @@ class InstallTest(unittest.TestCase):
         install_hooks.install(self.path)
         guard = next(c for c in self.commands(self.read()) if "guard.py" in c)
         event = {"tool_name": "Read", "tool_input": {"file_path": "/tmp/x"}, "cwd": self.tmp.name}
+        env = {k: v for k, v in os.environ.items() if not k.startswith("PROVODNIK_")}  # как у сессии человека
         out = subprocess.run(guard, shell=True, input=json.dumps(event), capture_output=True, text=True,
-                             timeout=30)
+                             timeout=30, env=env)
         self.assertEqual(out.returncode, 0, out.stderr)
 
 

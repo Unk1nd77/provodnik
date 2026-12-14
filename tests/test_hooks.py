@@ -22,6 +22,11 @@ GIT = ["git", "-c", "core.hooksPath=/dev/null", "-c", "user.name=t", "-c", "user
 TEST_TEXT = "import unittest\n\n\nclass A(unittest.TestCase):\n    def test_a(self):\n        self.assertEqual(1 + 1, 2)\n"
 
 
+def clean_env():
+    """Окружение хука без переменных Проводника (роль, предел краткости) — как у сессии человека."""
+    return {k: v for k, v in os.environ.items() if not k.startswith("PROVODNIK_")}
+
+
 class Hooks(unittest.TestCase):
     """Общий стенд: проект с ROUTE.md, тест в гите, свой HOME."""
 
@@ -64,7 +69,7 @@ class Hooks(unittest.TestCase):
         return path
 
     def run_hook(self, hook, tool, data, role=None, raw=None):
-        env = {k: v for k, v in os.environ.items() if k != "PROVODNIK_ROLE"}
+        env = clean_env()
         env["HOME"] = self.home
         if role:
             env["PROVODNIK_ROLE"] = role
@@ -445,7 +450,7 @@ class GateShellInsideRouteTests(unittest.TestCase):
                 event = {"tool_name": tool, "tool_input": data, "cwd": outer, "hook_event_name": "PreToolUse"}
                 out = subprocess.run([sys.executable, os.path.join(shell, "scripts", "hooks", "gate.py")],
                                      input=json.dumps(event), capture_output=True, text=True, timeout=30,
-                                     env=dict(os.environ, HOME=outer))
+                                     env=dict(clean_env(), HOME=outer))
                 self.assertEqual(out.returncode, 0, out.stderr)
                 self.assertNotIn("deny", out.stdout)
 
@@ -685,6 +690,21 @@ class GuardSharedIndexTests(unittest.TestCase):
             rows = [json.loads(line) for line in handle]
         self.assertEqual([(r["decision"], r["rule"]) for r in rows],
                          [("deny", "общий-индекс"), ("pass", "—"), ("pass", "—")])
+
+
+class RoleOfTheRunnerTest(unittest.TestCase):
+    """Ночь 14-9: набор, запущенный строителем или приёмщиком (роль в окружении), даёт тот же исход."""
+
+    def test_guard_and_gate_pass_under_a_role(self):
+        from unittest import mock
+        cases = [c for c in globals().values() if isinstance(c, type) and issubclass(c, unittest.TestCase)
+                 and c is not RoleOfTheRunnerTest]
+        suite = unittest.TestSuite(unittest.defaultTestLoader.loadTestsFromTestCase(c) for c in cases)
+        with mock.patch.dict(os.environ, {"PROVODNIK_ROLE": "scout", "PROVODNIK_BRIEF": "10"}):
+            result = unittest.TestResult()
+            suite.run(result)
+        self.assertTrue(result.testsRun > 50)
+        self.assertEqual(result.failures + result.errors, [], [str(f[0]) for f in result.failures + result.errors])
 
 
 if __name__ == "__main__":
