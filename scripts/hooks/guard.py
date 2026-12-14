@@ -27,6 +27,7 @@
 Что НЕ делает: ничего не пишет, не ходит в сеть. Сбой самого сторожа — запись в журнал и вопрос
 человеку («ask»): ограда, которая молча пропускает при ошибке, не ограда.
 """
+import fnmatch
 import glob
 import json
 import os
@@ -39,8 +40,16 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-HOLDOUT_MARKS = ("provodnik/holdout", "PROVODNIK_ROLE", "PROVODNIK_HOLDOUT")
+HOLDOUT_MARKS = ("provodnik/holdout",)
+# роль и папку сценариев задаёт holdout.py; строитель, который их ставит или снимает, выдаёт себя за приёмщика.
+# Само имя переменной в тексте (grep по коду, правка хука) сценариев не открывает — это не отказ (ночь 14.12).
+ROLE_SET = re.compile(r"PROVODNIK_(ROLE|HOLDOUT)\s*=|\bunset\b[^;&|\n]*PROVODNIK_|\benv\b[^;&|\n]*-u\s*PROVODNIK_"
+                      r"|environ\b[^;&|\n]*PROVODNIK_")
 HOLDOUT = os.path.join(os.path.expanduser("~"), ".provodnik", "holdout")
+PATH_TOKEN = re.compile(r"""[^\s;|&()<>`'"=]+""")
+# с родителя папки сценариев в неё заходят: рекурсивный поиск, копия, архив, переход в папку
+INTO_PARENT = re.compile(r"\b(grep|egrep|fgrep)\b[^;|&\n]*\s-[a-zA-Z]*[rR]|\b(rg|find|tar|rsync|zip|tree|cd|pushd)\b"
+                         r"|\bls\b[^;|&\n]*\s-[a-zA-Z]*R|\b(cp|scp)\b[^;|&\n]*\s-[a-zA-Z]*[rRa]")
 TEST_FILE = re.compile(
     r"(^|/)(tests?|__tests__|specs?)/"
     r"|(^|/)test_[^/]+\.py$|_test\.(py|go|rb)$|\.(test|spec)\.[cm]?[jt]sx?$")
@@ -455,9 +464,31 @@ def touches_holdout(tool, data, cwd):
             return True
     if tool == "Bash":
         command = data.get("command") or ""
-        if ".provodnik" in command and re.search(r"hold|[*?\[]", command):
+        if ROLE_SET.search(command):
             return True
+        inside, parent = holdout_tokens(command, cwd)
+        return inside or (parent and bool(INTO_PARENT.search(command)))
     return False
+
+
+def holdout_tokens(command, cwd):
+    """(путь в папку сценариев, путь на её родителя) среди слов команды. Слово — путь от корня, от дома (~, $HOME)
+    или от cwd; маски (*, ?, []) сверяются по частям пути: ~/.prov*/hold*/x — это сценарии, а слово «holdout.py»
+    рядом с «ls ~/.provodnik» — нет (ложный отказ ночи 14.12)."""
+    home = os.path.expanduser("~")
+    targets = {tuple(os.path.normpath(p).split(os.sep)) for p in (HOLDOUT, os.path.realpath(HOLDOUT))}
+    inside = parent = False
+    for token in PATH_TOKEN.findall(command):
+        token = token.replace("${HOME}", home).replace("$HOME", home)
+        token = os.path.expanduser(token) if token.startswith("~") else token
+        parts = tuple(os.path.normpath(os.path.join(cwd, token)).split(os.sep))
+        for hold in targets:
+            if len(parts) < len(hold) - 1:
+                continue
+            if all(fnmatch.fnmatchcase(name, part) for name, part in zip(hold, parts)):
+                inside = inside or len(parts) >= len(hold)
+                parent = parent or len(parts) == len(hold) - 1
+    return inside, parent
 
 
 def main():

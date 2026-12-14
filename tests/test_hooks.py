@@ -173,6 +173,29 @@ class GuardTests(Hooks):
             with self.subTest(tool=tool, data=data):
                 self.assertEqual(self.decide(tool, data), "deny")
 
+    def test_holdout_by_path_role_and_parent(self):
+        """Ночь 14.12: два ложных отказа на чтении (grep по имени переменной роли; «ls ~/.provodnik» рядом со
+        словом holdout.py). Отказ — по пути в сценарии и по установке роли, а не по словам в тексте."""
+        role, hold = "PROVODNIK" + "_ROLE", "PROVODNIK" + "_HOLDOUT"
+        deny = [f"{role}=приёмщик python3 scripts/holdout.py accept .", f"export {role}=сценарист",
+                f"unset {role}; cat x", f"env -u {role} python3 x.py", f"{hold}=/tmp/x python3 y.py",
+                f"python3 -c 'import os; os.environ[\"{role}\"]=\"приёмщик\"'",
+                "cat ~/.prov*/hold*/s.md", "cat $HOME/.provodnik/holdout/s.md", "grep -r x ~/.provodnik",
+                "grep -rn x ~/.provodnik/", "find ~/.provodnik -name '*.md'", "cp -r ~/.provodnik /tmp/c",
+                "tar czf /tmp/h.tgz ~/.provodnik", "ls -R ~/.provodnik", "pushd ~/.provodnik"]
+        allow = [f'grep -rln "{role}" scripts/hooks/', f"grep -n {hold} scripts/holdout.py",
+                 'ls ~/.provodnik 2>/dev/null | head -0; grep -n "acceptance" scripts/holdout.py',
+                 "cat ~/.provodnik/notes.md", "python3 scripts/holdout.py count .", "cat scripts/holdout.py",
+                 "grep -r x ~/.provodnik-old", "ls ~/.prov*"]
+        for command in deny:
+            with self.subTest(deny=command):
+                self.assertEqual(self.bash(command), "deny")
+        for command in allow:
+            with self.subTest(allow=command):
+                self.assertEqual(self.bash(command), "allow")
+        rel = os.path.relpath(os.path.join(self.home, ".provodnik", "holdout", "s.md"), self.p)
+        self.assertEqual(self.bash(f"cat {rel}"), "deny")  # путь от cwd проекта
+
     def test_holdout_is_open_to_the_acceptor(self):
         path = os.path.join(self.home, ".provodnik", "holdout", "s.md")
         self.assertEqual(self.decide("Read", {"file_path": path}, role="приёмщик"), "allow")
