@@ -246,7 +246,8 @@ class PageTest(unittest.TestCase):
         self.assertEqual([r.get("audit") for r in page.records(repo)][-1], "брак")
         self.assertIn("внутри названной вилки 1 из последних 2", got["Ц2"][0])
         # Ц3 — как night.runs: ветка night/n2 с отчётом и расходом (локальная и origin — одна ветка)
-        self.assertIn("с отчётом и расходом: 1 из 10 (веток ночей 1)", got["Ц3"][0])
+        self.assertIn("с отчётом и расходом: 1 из 10 — итог любой, кроме сбоя", got["Ц3"][0])
+        self.assertIn("строго «принять» с чистым аудитом подряд — 0; веток ночей 1", got["Ц3"][0])  # у n2 аудит «брак»
         self.assertIn("у 1 из последних 3 прогонов", got["Ц4"][0])
         self.assertIn("фабрик с уставом (factory.json): 1 из 2", got["Ц5"][0])
         self.put(self.beta, page.CHARTER, "{битый")  # устав не читается — не фабрика
@@ -279,6 +280,21 @@ class PageTest(unittest.TestCase):
         with redirect_stdout(io.StringIO()) as said:
             page.main(["--project", self.alpha, "--public", "--json"])
         self.assertNotIn(home, said.getvalue())
+
+    def test_c3_says_what_it_counts_and_strict_series(self):
+        verdicts = (("a", "принять", "чисто"), ("b", "вернуть", None), ("c", "принять", "брак"),
+                    ("d", "принять", "чисто"), ("e", "принять", "чисто"))
+        found = [{"id": i, "ok": True, "verdict": v} for i, v, _ in verdicts] + [{"id": "r", "ok": True,
+                                                                                  "verdict": "принять"}]
+        ledger = [{"id": i, "audit": a} for i, _, a in verdicts]  # «r» — повтор: в ledger_rows его нет
+        runs, rows = page.night.runs, page.night.ledger_rows
+        page.night.runs, page.night.ledger_rows = (lambda root: (found, 6)), (lambda root: ledger)
+        try:
+            c3 = [g for g in page.goals([], [], [], self.alpha) if g[0] == "Ц3"][0][2]
+        finally:
+            page.night.runs, page.night.ledger_rows = runs, rows
+        self.assertIn("6 из 10 — итог любой, кроме сбоя", c3)  # «вернуть» в серии Ц3
+        self.assertIn("строго «принять» с чистым аудитом подряд — 2", c3)  # брак «c» обрывает строгую серию
 
     def test_c4_counts_last_five_runs_only(self):
         full = {"verdict": "принять", "usd": 0.5, "step": "приёмка, круг 1", "score": "принять",

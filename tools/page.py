@@ -167,6 +167,14 @@ def goals(runs, records, projects, root=ROOT):
     top = max(classes, key=lambda c: (c["streak"], c["recorded"]), default=None)
     priced = price.check(price.load_rows(night.ledger_rows(root)))  # как `night.py runs --jsonl`: без проб и повторов
     found, reached = night.runs(root)
+    audits = {r.get("id"): r.get("audit") for r in night.ledger_rows(root)}  # без проб и повторов
+    strict = 0  # строгая серия, как в своде В2: «принять» с чистым теневым аудитом подряд с конца
+    for run in reversed(found):
+        if run["id"] not in audits:
+            continue  # повтор или проба — не в счёте ни там, ни там
+        if not (run["ok"] and run["verdict"] == "принять" and audits[run["id"]] == "чисто"):
+            break
+        strict += 1
     recent = runs[-C4_LAST:]  # тест приёмки В3: «у 5 ночных прогонов»; старые строки без полей не поправить
     seen = sum(1 for r in recent if visible(r))
     charters = [p["path"] for p in projects if charter_name(p["path"]) not in (None, "", SHELL)]  # битый — не устав
@@ -176,7 +184,8 @@ def goals(runs, records, projects, root=ROOT):
         ("Ц2", "Цена держится", f"внутри названной вилки {priced['inside']} из последних {priced['total']} ночных "
          f"задач, нужно {priced['need']} из {price.LAST}", priced["inside"] >= priced["need"]),
         ("Ц3", "Цех работает без сессии", f"ночных прогонов подряд до итога с отчётом и расходом: {reached} из "
-         f"{C3_NEED} (веток ночей {len(found)})", reached >= C3_NEED),
+         f"{C3_NEED} — итог любой, кроме сбоя: «принять», «вернуть», «потолок», «сигнал» (слово владельца 14.12: "
+         f"«вернуть» в серии); строго «принять» с чистым аудитом подряд — {strict}; веток ночей {len(found)}", reached >= C3_NEED),
         ("Ц4", "Цех виден", f"у {seen} из последних {len(recent)} прогонов (нужно {C4_LAST}) есть ссылка, шаг, расход "
          "и оценка; «меньше минуты» меряет человек", len(recent) == C4_LAST and seen == C4_LAST),
         ("Ц5", "Фабрика — это код", f"фабрик с уставом ({CHARTER}): {len(charters)} из 2 — videogen и третья; "
