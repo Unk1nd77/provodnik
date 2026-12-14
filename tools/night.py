@@ -5,6 +5,8 @@
   python3 tools/night.py queue          # что в очереди
   python3 tools/night.py run --tasks 3   # до трёх задач очереди подряд, потолок окна общий
   python3 tools/night.py runs           # Ц3: сколько прогонов подряд дошли до итога (по веткам night/*)
+  python3 tools/night.py merge-check [--no-ci] [--out файл.md]   # утром: какие ночные ветки сливать и как
+  python3 tools/night.py merge-fix      # посреди git merge ночной ветки: слить журнал и очередь ночей
   python3 tools/night.py runs --jsonl | python3 scripts/price.py check /dev/stdin   # Ц2 по всем ночам, без проб
 
 Берёт первую строку без галочки из docs/runs/night-queue.md, которую ещё не брала ветка night/*
@@ -63,9 +65,13 @@ def read_queue(path):
     """[{n, done, text, lines: (с, по)}] — пункт `- [ ]`/`- [x]` и его строки-продолжения с отступом."""
     try:
         with open(path) as handle:
-            lines = handle.read().split("\n")
+            return parse_queue(handle.read())
     except OSError:
         return []
+
+
+def parse_queue(text):
+    lines = text.split("\n")
     items = []
     for i, line in enumerate(lines):
         found = re.match(r"- \[( |x|X)\] (.*)", line)
@@ -193,6 +199,199 @@ def ledger_rows(root):
                 rows[row["id"]] = row
     ordered = mark_repeats(sorted(rows.values(), key=lambda r: str(r.get("date") or "")))
     return [r for r in ordered if not r.pop("repeat", None)]  # Ц2: цена задачи — по первому разу
+
+
+CI_STEPS = (  # четыре шага .github/workflows/check.yml
+    ("Python компилируется", "git ls-files -z '*.py' | xargs -0 python3 -m py_compile"),
+    ("JSON читается", "git ls-files -z '*.json' | xargs -0 -n1 python3 -m json.tool > /dev/null"),
+    ("Книга крафта годна", "python3 scripts/craft.py lint"),
+    ("Тесты скриптов", TESTS),
+)
+CHECK_ID = {"GIT_AUTHOR_NAME": "merge-check", "GIT_AUTHOR_EMAIL": "merge-check@localhost",
+            "GIT_COMMITTER_NAME": "merge-check", "GIT_COMMITTER_EMAIL": "merge-check@localhost"}
+
+
+def union_ledger(ours, theirs):
+    """night.jsonl при слиянии двух ночей: каждая дописала свою строку в конец — берём обе, одна ночь — одна строка."""
+    lines = ours.rstrip("\n").split("\n") if ours.strip() else []
+    seen = set()
+    for line in lines:
+        try:
+            seen.add(json.loads(line).get("id"))
+        except (ValueError, AttributeError):
+            pass
+    for line in theirs.rstrip("\n").split("\n") if theirs.strip() else []:
+        try:
+            key = json.loads(line).get("id")
+        except (ValueError, AttributeError):
+            key = None
+        if line not in lines and (key is None or key not in seen):
+            lines.append(line)
+            seen.add(key)
+    return "\n".join(lines) + "\n"
+
+
+def union_queue(ours, theirs):
+    """night-queue.md при слиянии двух ночей: у каждой своя галочка — переносим галочки «их» строк в «наши»."""
+    mine, other = ours.split("\n"), theirs.split("\n")
+    for item in parse_queue(theirs):
+        if not item["done"]:
+            continue
+        first, last = item["lines"]
+        for own in parse_queue(ours):
+            a, b = own["lines"]
+            if not own["done"] and other[first][5:].startswith(mine[a][5:]) and b - a == last - first:
+                mine[a:b + 1] = other[first:last + 1]
+                break
+    return "\n".join(mine)
+
+
+BOOKKEEPING = {LEDGER: union_ledger, QUEUE: union_queue}
+
+
+def resolve(copy):
+    """Разрешить конфликты учёта (журнал и очередь ночей) в идущем слиянии; вернуть оставшиеся конфликты."""
+    left = []
+    files = sh(["git", "diff", "--name-only", "--diff-filter=U"], copy).stdout.split()
+    for path in files:
+        joiner = BOOKKEEPING.get(path)
+        if not joiner:
+            left.append(path)
+            continue
+        ours = sh(["git", "show", f":2:{path}"], copy).stdout
+        theirs = sh(["git", "show", f":3:{path}"], copy).stdout
+        with open(os.path.join(copy, path), "w") as handle:
+            handle.write(joiner(ours, theirs))
+        sh(["git", "add", path], copy)
+    return left
+
+
+def merged(root, ours, theirs):
+    """Слияние во временной копии (worktree --detach) без коммита в ветках: (коммит-проба или None, конфликты).
+    Конфликты учёта (night.jsonl, night-queue.md) разрешаются как `night.py merge-fix` у владельца. Проба —
+    висячий объект commit-tree: ни одна ветка на него не указывает, хуки коммита не участвуют."""
+    copy = os.path.join(WORK, "merge-try-" + str(os.getpid()))
+    made = sh(["git", "worktree", "add", "-q", "--detach", copy, ours], root)
+    if made.returncode:
+        return None, ["копия: " + made.stderr.strip()[-200:]]
+    try:
+        env = dict(os.environ, **CHECK_ID)
+        sh(["git", "merge", "--no-commit", "--no-ff", "-q", theirs], copy, env=env)
+        left = resolve(copy)
+        if left:
+            return None, left
+        tree = sh(["git", "write-tree"], copy).stdout.strip()
+        if not tree:
+            return None, ["write-tree не ответил"]
+        commit = sh(["git", "commit-tree", tree, "-p", ours, "-p", theirs, "-m", "merge-check"], copy, env=env)
+        return commit.stdout.strip() or None, [] if commit.returncode == 0 else [commit.stderr.strip()[-200:]]
+    finally:
+        sh(["git", "merge", "--abort"], copy)
+        sh(["git", "worktree", "remove", "--force", copy], root)
+
+
+def ci(root, commit, steps=None):
+    """Четыре шага CI на коммите во временной копии (worktree --detach); копия удаляется. [(шаг, прошёл, хвост)]."""
+    copy = os.path.join(WORK, "merge-check-" + commit[:12])
+    made = sh(["git", "worktree", "add", "-q", "--detach", copy, commit], root)
+    if made.returncode:
+        return [("копия", False, made.stderr.strip()[-200:])]
+    try:
+        result = []
+        for name, command in steps or CI_STEPS:
+            done = sh(["bash", "-c", command], copy, timeout=1800)
+            tail = (done.stdout + done.stderr).strip().splitlines()[-1:] if done.returncode else []
+            result.append((name, done.returncode == 0, " ".join(tail)[-200:]))
+            if done.returncode:
+                break
+        return result
+    finally:
+        sh(["git", "worktree", "remove", "--force", copy], root)
+
+
+def merge_check(root, main="origin/main", run_ci=True):
+    """Утренний разбор ночных веток (только проверка, ничего не сливается): каждая принятая ветка — сливается ли
+    с main, проходит ли CI на слитом; все вместе — по порядку начала. Повторы и пробы не предлагаются."""
+    rows = {}
+    refs = sh(["git", "for-each-ref", "--format=%(refname)", "refs/remotes/origin/night/", "refs/heads/night/"],
+              root).stdout.split()
+    for ref in refs:
+        lines = sh(["git", "show", f"{ref}:{LEDGER}"], root).stdout.strip().splitlines()
+        try:
+            row = json.loads(lines[-1]) if lines else {}
+        except ValueError:
+            continue
+        if isinstance(row, dict) and row.get("id") and row["id"] not in rows:
+            rows[row["id"]] = dict(row, ref=ref.replace("refs/remotes/", "").replace("refs/heads/", ""))
+    ordered = mark_repeats(sorted(rows.values(), key=lambda r: str(r.get("date") or "")))
+    checked, together, conflicts_all = [], sh(["git", "rev-parse", main], root).stdout.strip(), []
+    for row in ordered:
+        item = {"ref": row["ref"], "id": row["id"], "task": row.get("task", ""), "verdict": row.get("verdict", ""),
+                "audit": row.get("audit") or "нет", "conflicts": [], "ci": [], "note": ""}
+        tip = sh(["git", "rev-parse", row["ref"]], root).stdout.strip()
+        if sh(["git", "merge-base", "--is-ancestor", tip, main], root).returncode == 0:
+            item["note"] = "уже в main"
+        elif row.get("repeat"):
+            item["note"] = f"повтор {row['repeat']} — не сливать"
+        elif row.get("planted") or str(row["id"]).endswith(PROBES):
+            item["note"] = "проба — не сливать"
+        elif row.get("verdict") != "принять":
+            item["note"] = "не принята — не сливать"
+        else:
+            commit, item["conflicts"] = merged(root, main, row["ref"])
+            if commit and run_ci:
+                item["ci"] = ci(root, commit)
+            if commit:
+                step, conflicts = merged(root, together, row["ref"])
+                if step:
+                    together = step
+                else:
+                    conflicts_all.append((row["ref"], conflicts))
+            item["note"] = "кандидат" if not item["conflicts"] else "конфликт с main — не сливать без разбора"
+        checked.append(item)
+    candidates = [c for c in checked if c["note"] == "кандидат"]
+    combined = ci(root, together) if run_ci and candidates and together else []
+    return {"main": main, "branches": checked, "together_conflicts": conflicts_all, "together_ci": combined}
+
+
+def merge_report(result, today=None):
+    """Отчёт для владельца: ветка → задача → вердикт → аудит → конфликты → тесты; команды слияния по порядку."""
+    lines = [f"# Слияние ночных веток — проверка {today or datetime.date.today().isoformat()}", "",
+             f"Проверено `night.py merge-check` против `{result['main']}`: слияние во "
+             "временной копии (worktree --detach), CI — четыре шага `.github/workflows/check.yml` на слитом. "
+             "Конфликты учёта (`night.jsonl`, `night-queue.md`) — не конфликты работы: их сливает "
+             "`night.py merge-fix` (строки журнала обеих ночей, галочки обеих). Ничего не слито.", "",
+             "| Ветка | Задача | Вердикт | Аудит | Конфликты с main | CI на слитом | Решение |",
+             "|---|---|---|---|---|---|---|"]
+    def ci_text(steps):
+        if not steps:
+            return "—"
+        bad = [s for s in steps if not s[1]]
+        return "4 из 4" if not bad and len(steps) == len(CI_STEPS) else f"упал: {bad[0][0]} ({bad[0][2]})" if bad else "—"
+    for b in result["branches"]:
+        task = b["task"].replace("|", "/")[:70]
+        lines.append(f"| `{b['ref']}` | {task} | {b['verdict']} | {b['audit']} | "
+                     f"{', '.join(b['conflicts']) or ('нет' if b['note'] == 'кандидат' else '—')} | {ci_text(b['ci'])} | {b['note']} |")
+    good = [b for b in result["branches"] if b["note"] == "кандидат" and not b["conflicts"]
+            and (not b["ci"] or all(s[1] for s in b["ci"]))]
+    lines += ["", "## Все вместе", ""]
+    if result["together_conflicts"]:
+        for ref, files in result["together_conflicts"]:
+            lines.append(f"- `{ref}` конфликтует с ветками до неё: {', '.join(files)}")
+    else:
+        lines.append("Все кандидаты сливаются друг с другом по порядку без конфликтов.")
+    if result["together_ci"]:
+        lines.append(f"CI на слиянии всех: {ci_text(result['together_ci'])}.")
+    lines += ["", "## Команды слияния (выполняет владелец, по порядку)", "", "```bash", "git switch main",
+              "git pull --ff-only"]
+    for b in good:  # в одинарных кавычках: обратные кавычки из слов задачи не должны исполниться
+        words = re.sub(r"[`'\"]", "", b["task"])[:50].strip()
+        lines.append(f"git merge --no-ff {b['ref']} -m 'Ночь {b['id']}: {words}' "
+                     "|| { python3 tools/night.py merge-fix && git commit --no-edit; }")
+    lines += [TESTS, "```", ""]
+    if not good:
+        lines.insert(-3, "# годных к слиянию нет")
+    return "\n".join(lines) + "\n"
 
 
 def tick(path, item, note):
@@ -536,6 +735,21 @@ def main(argv=None):
             print(f"{r['date'][:16]:<17} {r['branch']:<32} {r['verdict']:<8} {usd:>7}  {state}")
         print(f"Ц3: {streak} прогонов подряд дошли до итога с отчётом и расходом (цель 10).")
         return 0 if streak >= RUNS_GOAL else 1
+    if args[:1] == ["merge-fix"]:  # владелец посреди `git merge` ночной ветки: учёт сливается сам
+        left = resolve(os.getcwd())
+        print("Учёт ночей слит. " + ("Остались конфликты: " + ", ".join(left) if left else
+                                    "Конфликтов не осталось: `git commit --no-edit`."))
+        return 1 if left else 0
+    if args[:1] == ["merge-check"]:
+        fetch_nights(ROOT)
+        result = merge_check(ROOT, run_ci="--no-ci" not in args)
+        text = merge_report(result)
+        out = args[args.index("--out") + 1] if "--out" in args else ""
+        if out:
+            with open(out, "w") as handle:
+                handle.write(text)
+        print(text)
+        return 0
     if args[:1] != ["run"]:
         print(__doc__.strip().splitlines()[2].strip())
         return 2

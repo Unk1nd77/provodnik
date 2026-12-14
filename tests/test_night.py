@@ -519,6 +519,71 @@ class NightTest(unittest.TestCase):
         nxt = night.night(today="2026-12-15")
         self.assertEqual((nxt["task"], night.runs(self.repo)[1]), ("вторая задача", 2))
 
+    def two_accepted_nights(self):
+        self.windows, self.verdicts = [20, 21], [True, True]
+        return night.night(today="2026-12-13"), night.night(today="2026-12-14")
+
+    def test_merge_check_finds_both_nights_mergeable_and_merges_nothing(self):
+        """Утренний разбор: каждая принятая ветка и все вместе сливаются с main (учёт — сам), CI проходит
+        на слитом; ветки и main не тронуты, временных копий не осталось."""
+        first, second = self.two_accepted_nights()
+        before = self.git(self.repo, "for-each-ref", "--format=%(refname) %(objectname)")
+        steps = [("шаг", "test -f docs/runs/night-queue.md && grep -c . docs/runs/night.jsonl")]
+        with mock.patch.object(night, "CI_STEPS", steps):
+            result = night.merge_check(self.repo, main="main")
+        notes = {b["id"]: (b["note"], b["conflicts"], [ok for _, ok, _ in b["ci"]]) for b in result["branches"]}
+        self.assertEqual(notes, {first["id"]: ("кандидат", [], [True]), second["id"]: ("кандидат", [], [True])})
+        self.assertEqual((result["together_conflicts"], [ok for _, ok, _ in result["together_ci"]]), ([], [True]))
+        self.assertEqual(self.git(self.repo, "for-each-ref", "--format=%(refname) %(objectname)"), before)
+        self.assertEqual(self.git(self.repo, "worktree", "list").count("\n"), 3)  # main и две ночи
+        text = night.merge_report(result, today="2026-12-14")
+        self.assertIn(f"git merge --no-ff {first['branch']} -m 'Ночь {first['id']}", text)
+        self.assertIn("night.py merge-fix && git commit --no-edit", text)
+        self.assertLess(text.index(first["branch"] + " -m"), text.index(second["branch"] + " -m"))
+
+    def test_merge_check_does_not_offer_repeats_or_returned_work(self):
+        self.windows, self.verdicts = [20, 21, 22], [True, True, False]
+        first = night.night(today="2026-12-13")
+        with mock.patch.object(night, "taken", lambda root: set()):
+            night.night(today="2026-12-14")
+        self.windows, self.verdicts = [23, 24, 25], [False, False, False]
+        night.night(today="2026-12-15")
+        result = night.merge_check(self.repo, main="main", run_ci=False)
+        self.assertEqual([b["note"] for b in result["branches"]],
+                         ["кандидат", f"повтор {first['id']} — не сливать", "не принята — не сливать"])
+
+    def test_merge_fix_joins_ledger_and_queue_of_two_nights(self):
+        """Владелец сливает вторую ночь после первой: конфликт учёта — merge-fix, обе строки и обе галочки."""
+        first, second = self.two_accepted_nights()
+        env = dict(os.environ)
+        self.git(self.repo, "merge", "-q", "--no-ff", "-m", "первая", first["branch"])
+        merge = subprocess.run(GIT + ["-C", self.repo, "merge", "--no-ff", "-m", "вторая", second["branch"]],
+                               capture_output=True, text=True, env=env)
+        self.assertNotEqual(merge.returncode, 0)  # конфликт учёта есть — его и чиним
+        self.assertEqual(night.resolve(self.repo), [])
+        with open(os.path.join(self.repo, night.LEDGER)) as handle:
+            ids = [json.loads(l)["id"] for l in handle.read().splitlines()]
+        self.assertEqual(ids, [first["id"], second["id"]])
+        items = night.read_queue(os.path.join(self.repo, night.QUEUE))
+        self.assertEqual([i["done"] for i in items], [True, True, True])
+        self.assertIn("отчёт `docs/runs/night/" + second["id"], open(os.path.join(self.repo, night.QUEUE)).read())
+
+    def test_empty_queue_keeps_c3_series_and_leaves_nothing_to_push(self):
+        """Очередь кончилась: «очередь пуста» — не сбой (код 0), ни ветки, ни копии, ни строки журнала —
+        пушить нечего; серия Ц3 не рвётся и не растёт."""
+        self.windows, self.verdicts = [20, 21], [True, True]
+        night.night(today="2026-12-13")
+        night.night(today="2026-12-14")
+        before = (self.git(self.repo, "for-each-ref"), self.git(self.repo, "worktree", "list"), night.runs(self.repo)[1])
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = night.main(["run"])
+        self.assertEqual((code, out.getvalue().strip()), (0, "Ночь —: очередь пуста"))
+        after = (self.git(self.repo, "for-each-ref"), self.git(self.repo, "worktree", "list"), night.runs(self.repo)[1])
+        self.assertEqual(after, before)
+        self.assertEqual(after[2], 2)
+        self.assertEqual(self.calls, 2)  # строитель в третий раз не вызывался
+
     def test_same_branch_local_and_origin_is_one_run(self):
         self.windows, self.verdicts = [20], [True]
         log = night.night(today="2026-12-14")
