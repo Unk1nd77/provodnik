@@ -97,6 +97,10 @@ class PageTest(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         base = os.path.realpath(self.tmp.name)
         self.alpha, self.beta, self.gamma = (os.path.join(base, n) for n in ("alpha", "beta", "gamma"))
+        # Ночи и Ц1–Ц5 — только из подставных данных: без root страница читала бы живые ветки night/* оболочки
+        real = page.collect
+        page.collect = lambda projects=None, root=None: real(projects, root=root or self.alpha)
+        self.addCleanup(setattr, page, "collect", real)
         for p, route in ((self.alpha, ALPHA), (self.beta, BETA), (self.gamma, GAMMA)):
             os.makedirs(p)
             self.git(p, "init", "-q", "-b", "main")
@@ -245,6 +249,9 @@ class PageTest(unittest.TestCase):
         self.assertIn("с отчётом и расходом: 1 из 10 (веток ночей 1)", got["Ц3"][0])
         self.assertIn("у 1 из последних 3 прогонов", got["Ц4"][0])
         self.assertIn("фабрик с уставом (factory.json): 1 из 2", got["Ц5"][0])
+        self.put(self.beta, page.CHARTER, "{битый")  # устав не читается — не фабрика
+        broken = [g for g in page.goals(runs, [], [{"path": self.beta}], repo) if g[0] == "Ц5"][0]
+        self.assertIn("0 из 2", broken[2])
         self.assertEqual({k: v[1] for k, v in got.items()}, dict.fromkeys(got, False))
         text = page.render(page.collect([self.gamma], root=repo))
         self.assertIn('data-k="runs-total">3<', text)

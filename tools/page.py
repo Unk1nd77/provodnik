@@ -169,7 +169,7 @@ def goals(runs, records, projects, root=ROOT):
     found, reached = night.runs(root)
     recent = runs[-C4_LAST:]  # тест приёмки В3: «у 5 ночных прогонов»; старые строки без полей не поправить
     seen = sum(1 for r in recent if visible(r))
-    charters = [p["path"] for p in projects if charter_name(p["path"]) not in (None, SHELL)]
+    charters = [p["path"] for p in projects if charter_name(p["path"]) not in (None, "", SHELL)]  # битый — не устав
     return [
         ("Ц1", "Брак измерен", (f"класс «{top['class']}»: подряд без находок {top['streak']} из {C1_NEED} по аудитам "
          f"с разбором, {top['recorded']} по записи" if top else "записей задач нет"), bool(top and top["done"])),
