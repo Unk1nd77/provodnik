@@ -175,6 +175,9 @@ def uncovered(project, cards=None):
 
 
 def main():
+    if {"--help", "-h"} & set(sys.argv[1:]):  # справка по просьбе — не ошибка
+        print(__doc__)
+        return 0
     if len(sys.argv) < 3 or sys.argv[1] not in ("list", "check", "baseline"):
         print(__doc__)
         return 1

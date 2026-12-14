@@ -384,6 +384,9 @@ def cmd_check(project):
 
 def main():
     args = sys.argv[1:]
+    if {"--help", "-h"} & set(args):  # справка по просьбе — не ошибка
+        print(__doc__)
+        return 0
     try:
         if args[:1] == ["list"]:
             return cmd_list()

@@ -192,6 +192,9 @@ def inspect(dep, rows):
 
 def main():
     args = sys.argv[1:]
+    if {"--help", "-h"} & set(args):  # справка по просьбе — не ошибка
+        print(__doc__)
+        return 0
     as_json = "--json" in args
     args = [a for a in args if a != "--json"]
     deps = []
