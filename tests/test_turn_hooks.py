@@ -729,6 +729,20 @@ class JournalTests(Stand):
         self.assertEqual(count, 2)
         self.assertIn(" trace_hook: ", last)
 
+    def test_newer_hook_file_hides_crash_only_if_crash_line_is_gone(self):
+        """git checkout/pull меняет время файла: строка сбоя на месте — сбой ещё виден, строки нет — спрятан."""
+        sys.path.insert(0, HOOKS)
+        import journal
+        hooks = os.path.join(self.home, "hooks")
+        os.makedirs(hooks, exist_ok=True)
+        crash = (datetime.datetime.now() - datetime.timedelta(hours=2)).isoformat(timespec="seconds")
+        line = f"{crash} guard: KeyError: 'x' @ value = data['x'] [/копия]"
+        path = self.put("guard.py", "def f(data):\n    value = data['x']\n", base=hooks)  # файл новее сбоя
+        self.assertFalse(journal.fixed(line, hooks))
+        with open(path, "w") as handle:
+            handle.write("def f(data):\n    value = data.get('x')\n")
+        self.assertTrue(journal.fixed(line, hooks))
+
     def test_no_journal_no_line(self):
         self.assertNotIn("падали", self.start())
 

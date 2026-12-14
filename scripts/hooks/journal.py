@@ -2,6 +2,7 @@
 каждая проглоченная ошибка — строка в ~/.claude/provodnik/hook-errors.log."""
 import datetime
 import os
+import re
 import traceback
 
 PATH = os.path.expanduser("~/.claude/provodnik/hook-errors.log")
@@ -27,16 +28,41 @@ def crashed(hook):
 HOOKS = os.path.dirname(os.path.abspath(__file__))
 
 
+_TEXTS = {}   # (путь, время, размер) -> (текст файла хука, найденные места): файл читаем один раз
+
+
+def _has(path, stat, place):
+    """Есть ли строка в файле хука. Ответ помним: одно и то же место сбоя в журнале повторяется много раз."""
+    key = (path, stat.st_mtime_ns, stat.st_size)
+    if key not in _TEXTS:
+        with open(path, encoding="utf-8") as handle:
+            _TEXTS[key] = (handle.read(), {})
+    text, found = _TEXTS[key]
+    if place not in found:
+        found[place] = place in text
+    return found[place]
+
+
 def fixed(line, hooks=HOOKS):
     """Файл упавшего хука изменён позже сбоя — сбой, скорее всего, уже исправлен, пугать им незачем.
-    Время в журнале — до секунды, поэтому «позже» — больше чем на секунду."""
+    Время в журнале — до секунды, поэтому «позже» — больше чем на секунду. Время файла меняют и git checkout/pull,
+    поэтому одного времени мало: если в журнале записано место сбоя (текст после « @ ») и эта строка
+    в файле хука всё ещё есть — сбой не починен, прятать его нельзя."""
     try:
         when = datetime.datetime.fromisoformat(line[:19])
         hook = line[20:].split(":", 1)[0].strip()
-        changed = os.path.getmtime(os.path.join(hooks, hook + ".py"))
+        path = os.path.join(hooks, hook + ".py")
+        stat = os.stat(path)
+        changed = stat.st_mtime
+        if datetime.datetime.fromtimestamp(changed) <= when + datetime.timedelta(seconds=1):
+            return False
+        place = line.split(" @ ", 1)[1] if " @ " in line else ""
+        place = re.sub(r"\s*\[[^\[\]]*\]$", "", place).strip()  # хвост « [папка копии]» — не место сбоя
+        if place:
+            return not _has(path, stat, place)
     except (ValueError, OSError):
         return False
-    return datetime.datetime.fromtimestamp(changed) > when + datetime.timedelta(seconds=1)
+    return True
 
 
 def recent(hours=24, root=ROOT, hooks=HOOKS):
