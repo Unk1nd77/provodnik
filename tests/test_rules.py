@@ -75,6 +75,16 @@ class ReadTest(Project):
         self.assertEqual(rules.line_after(text, "Хорошо, когда"), "удобно")
         self.assertEqual(rules.line_after(text, "Мера"), "")
 
+    def test_empty_label_does_not_take_the_next_label(self):
+        """Находка «Библиотеки» 14.12: пустой «**Масштаб:**» брал значением строку «**Бюджет:** …»."""
+        for text in ("**Масштаб:**\n**Бюджет:** 5", "**Масштаб:**   \n**Бюджет:** 5", "**Масштаб:**\n\nтекст",
+                     "**Масштаб:**\n# Заголовок", "**Масштаб:**\n| a |", "**Масштаб:**"):
+            with self.subTest(text=text):
+                self.assertEqual(rules.line_after(text, "Масштаб"), "")
+        self.assertEqual(rules.line_after("**Бюджет:**\n**Масштаб:** один", "Бюджет"), "")
+        self.assertEqual(rules.line_after("**Масштаб:**\nодин человек\n\n", "Масштаб"), "один человек")
+        self.assertEqual(rules.line_after("**Масштаб:** один\t\n**Бюджет:** 5", "Масштаб"), "один")
+
     def test_section_stops_at_next_heading(self):
         text = "## Журнал (кратко)\n- раз\n## Журнал-2\n- два\n### подраздел\n"
         self.assertEqual(rules.section(text, "Журнал"), "- раз")
@@ -176,6 +186,17 @@ class QuickChecksTest(Project):
         found = " ".join(rules.quick_checks(self.p))
         self.assertIn("масштаб (закон 1)", found)
         self.assertIn("бюджет (закон 3)", found)
+
+    def test_empty_scale_or_budget_is_caught(self):
+        for head, law in (("**Масштаб:**\n**Бюджет:** 5 заходов\n\n", "масштаб (закон 1)"),
+                          ("**Бюджет:**\n**Масштаб:** один человек\n\n", "бюджет (закон 3)")):
+            with self.subTest(head=head):
+                self.route(head=head)
+                found = rules.quick_checks(self.p)
+                self.assertEqual(len(found), 1, found)
+                self.assertIn(law, found[0])
+        self.route()  # обычный маршрут не задет
+        self.assertEqual(rules.quick_checks(self.p), [])
 
     def test_route_size_limit(self):
         self.route("x" * (10000 - len("# Маршрут\n\n" + HEAD)))
