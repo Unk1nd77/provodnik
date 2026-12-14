@@ -3,6 +3,7 @@
 
   python3 tools/night.py run [--cap N] [--stop-at N] [--install-hooks] [--task "слова" --label issue-N] [--plant]
   python3 tools/night.py queue          # что в очереди
+  python3 tools/night.py runs           # Ц3: сколько прогонов подряд дошли до итога (по веткам night/*)
 
 Берёт первую строку без галочки из docs/runs/night-queue.md, которую ещё не брала ветка night/*
 (кроме остановленных потолком), и делает её в worktree с веткой
@@ -41,6 +42,7 @@ TESTS = "python3 -W error::ResourceWarning -m unittest discover -s tests"
 ROUNDS, BUILDER_USD = 3, "3"
 V1_RESULTS = os.path.join("docs", "runs", "v1-results.jsonl")  # задачи того же класса: из них вилка Ц2
 FORK = (0.5, 3.0)  # вилка $, пока прошлых задач меньше 16: строитель до 3 кругов по $3 + сценарист и приёмка
+RUNS_GOAL = 10  # Ц3: прогонов подряд без сессии
 CAP, STOP_AT = 50, 85  # пункты 5-часового окна за ночь; занятость окна, с которой вызов не начинается
 
 ROUTE = """# Ночная задача {id}
@@ -100,6 +102,41 @@ def taken(root):
         if isinstance(row, dict) and row.get("task") and row.get("verdict") != "потолок":
             found.add(row["task"])
     return found
+
+
+def runs(root):
+    """Ц3 «цех работает без сессии»: прогоны по веткам night/* (своим и origin, одна ветка — один прогон)
+    по порядку начала. Прогон дошёл до итога, если на его ветке есть отчёт, в строке журнала есть итог
+    (не «сбой»), расход usd и нет ошибки. Возвращает (прогоны, сколько подряд дошли, считая от последнего)."""
+    refs = sh(["git", "for-each-ref", "--format=%(refname)", "refs/heads/night/", "refs/remotes/"], root).stdout
+    seen, found = set(), []
+    for ref in refs.split():
+        if "/night/" not in ref:
+            continue
+        name = "night/" + ref.split("/night/", 1)[1]
+        if name in seen:
+            continue
+        seen.add(name)
+        rows = sh(["git", "show", f"{ref}:{LEDGER}"], root).stdout.strip().splitlines()
+        try:
+            row = json.loads(rows[-1]) if rows else {}
+        except ValueError:
+            row = {}
+        row = row if isinstance(row, dict) else {}
+        report = os.path.join(REPORTS, f"{row.get('id', '')}.md")
+        has_report = bool(row.get("id")) and sh(["git", "cat-file", "-e", f"{ref}:{report}"], root).returncode == 0
+        why = ("нет строки журнала" if not row else "нет отчёта" if not has_report
+               else "сбой" if row.get("verdict") == "сбой" or row.get("error")
+               else "нет расхода" if not isinstance(row.get("usd"), (int, float)) else "")
+        found.append({"branch": name, "id": row.get("id", ""), "date": str(row.get("date") or ""),
+                      "verdict": row.get("verdict", ""), "usd": row.get("usd"), "ok": not why, "why": why})
+    found.sort(key=lambda r: r["date"])
+    streak = 0
+    for run in reversed(found):
+        if not run["ok"]:
+            break
+        streak += 1
+    return found, streak
 
 
 def tick(path, item, note):
@@ -397,6 +434,13 @@ def main(argv=None):
         for item in read_queue(os.path.join(ROOT, QUEUE)):
             print(("[x] " if item["done"] else "[ ] ") + item["text"][:120])
         return 0
+    if args[:1] == ["runs"]:
+        found, streak = runs(ROOT)
+        for r in found:
+            usd = f"${r['usd']:.2f}" if isinstance(r["usd"], (int, float)) else "—"
+            print(f"{r['date'][:16]:<17} {r['branch']:<32} {r['verdict']:<8} {usd:>7}  {'дошёл' if r['ok'] else r['why']}")
+        print(f"Ц3: {streak} прогонов подряд дошли до итога с отчётом и расходом (цель 10).")
+        return 0 if streak >= RUNS_GOAL else 1
     if args[:1] != ["run"]:
         print(__doc__.strip().splitlines()[2].strip())
         return 2

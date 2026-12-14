@@ -272,6 +272,35 @@ class NightTest(unittest.TestCase):
         self.git(self.repo, "remote", "set-url", "origin", "https://gitlab.com/o/r.git")
         self.assertEqual(night.report_url(self.repo, "night/x", "r.md"), "")
 
+    def test_runs_counts_finished_nights_in_a_row(self):
+        """Ц3: подряд считаются прогоны с отчётом и расходом, от последнего назад; сбой рвёт серию."""
+        self.windows, self.verdicts = [20, 21, 22, 23], [True, True, True]
+        night.night(today="2026-12-14")
+        with mock.patch.object(night, "scenarios", lambda wt: (False, "сценарист ничего не записал")):
+            night.night(today="2026-12-15")  # сбой, третья задача очереди не взята — очереди две строки
+        found, streak = night.runs(self.repo)
+        self.assertEqual([r["verdict"] for r in found], ["принять", "сбой"])
+        self.assertEqual((streak, found[1]["why"]), (0, "сбой"))
+        log = night.night(task="Почини CI", label="issue-1", today="2026-12-16")
+        found, streak = night.runs(self.repo)
+        self.assertEqual((log["verdict"], streak), ("принять", 1))
+
+    def test_run_without_spend_or_report_does_not_count(self):
+        self.windows, self.verdicts = [20], [True]
+        log = night.night(today="2026-12-14")
+        self.assertEqual(night.runs(self.repo)[1], 1)
+        wt = os.path.join(night.WORK, log["id"])
+        self.git(wt, "rm", "-q", f"docs/runs/night/{log['id']}.md")
+        self.git(wt, "commit", "-qm", "без отчёта")
+        found, streak = night.runs(self.repo)
+        self.assertEqual((streak, found[0]["why"]), (0, "нет отчёта"))
+
+    def test_same_branch_local_and_origin_is_one_run(self):
+        self.windows, self.verdicts = [20], [True]
+        log = night.night(today="2026-12-14")
+        self.git(self.repo, "update-ref", "refs/remotes/origin/" + log["branch"], log["branch"])
+        self.assertEqual(len(night.runs(self.repo)[0]), 1)
+
     def test_empty_queue_does_nothing(self):
         with open(os.path.join(self.repo, night.QUEUE), "w") as handle:
             handle.write("- [x] всё сделано\n")
