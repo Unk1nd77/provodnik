@@ -156,6 +156,10 @@ class PageTest(unittest.TestCase):
             row = rows[(name, None)]
             self.assertEqual((row["ceiling"], row["spent"], row["left"], row["steps"]), (ceiling, spent, left, count))
         self.assertEqual(rows[("alpha", None)]["now"], "4. Ключ — в работе")  # как status.py
+        # шаг «ждёт приёмки» в «Сейчас» не попадает (как status.py), зато стоит строкой в «Что от меня нужно»
+        text = page.render(page.collect([self.alpha], root=self.alpha))
+        need = text[text.index("Что от меня нужно"):text.index("Цели Ц1–Ц5")]
+        self.assertIn("<li>шаг 3 «Сайт» ждёт твоей приёмки</li>", need)
         self.assertEqual(rows[("beta", None)]["mode"], "Продукт")
         # брак — как в журнале defects.py, разложенный по колонке «Класс»
         self.assertEqual({k: rows[("alpha", "скрипты")][k] for k in ("accepted", "defects", "unmarked", "share")},
