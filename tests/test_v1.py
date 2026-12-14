@@ -191,6 +191,7 @@ class RunTest(unittest.TestCase):
         import price  # noqa: E402
         failed = subprocess.CompletedProcess([], 1, "сценарист упал", "")
         with mock.patch.object(v1, "worktree", return_value=self.dir), \
+                mock.patch.object(v1, "ROOT", self.dir), \
                 mock.patch.object(v1, "sh", return_value=failed), \
                 mock.patch.object(v1, "claude", side_effect=AssertionError("модель не должна вызываться")):
             log = v1.run_one(3, "правка", False, "base")
@@ -277,6 +278,9 @@ class RerunTest(unittest.TestCase):
         self.assertEqual(v1.latest()[0]["verdict"], "вернуть")
 
 
+V1_FROZEN = os.path.join(ROOT, "tests", "data", "v1-results-2026-12-14.jsonl")
+
+
 class RehearsalTest(unittest.TestCase):
     """Репетиция перегона шести задач В1 (docs/runs/v1-shortfall.md) на копии настоящего итога, без модели:
     `run --again 5 7 8 11 14 16` берёт ровно эти шесть, пишет аудит с разбором в строку, старые строки целы."""
@@ -288,7 +292,7 @@ class RehearsalTest(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.dir = os.path.realpath(self.tmp.name)
         self.results = os.path.join(self.dir, "results.jsonl")
-        with open(os.path.join(ROOT, "docs", "runs", "v1-results.jsonl"), encoding="utf-8") as handle:
+        with open(V1_FROZEN, encoding="utf-8") as handle:  # итог В1 до перегона, замороженный 14.12
             self.before = handle.read()
         with open(self.results, "w", encoding="utf-8") as handle:
             handle.write(self.before)
@@ -339,7 +343,7 @@ class RehearsalTest(unittest.TestCase):
         import autonomy  # noqa: E402  Ц1 читает перегон как замену прогона, с разбором
         rows = autonomy.load([self.results])
         self.assertEqual(len(autonomy.last_runs(rows)), 20)
-        old, st = autonomy.state(autonomy.load([os.path.join(ROOT, "docs", "runs", "v1-results.jsonl")])), autonomy.state(rows)
+        old, st = autonomy.state(autonomy.load([V1_FROZEN])), autonomy.state(rows)
         self.assertEqual(st["findings"], old["findings"] - 1)  # брак задачи 5 (замечание закона 5) заменён перегоном
         self.assertEqual(st["thin"], old["thin"] - 4)  # «чисто» без разбора у 8, 11, 14, 16 заменены разобранными
 

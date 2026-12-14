@@ -12,6 +12,10 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(
 import autonomy  # noqa: E402
 
 
+# итог В1, замороженный 14.12 (20 строк, тексты аудитов вписаны): тесты не зависят от живого v1-results.jsonl
+V1_FROZEN = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "v1-results-2026-12-14.jsonl")
+
+
 def clean(n, cls=None, audit="чисто", verdict="принять", **kw):
     r = {"n": n, "date": f"2026-12-{1 + n // 1000:02d}T{n // 60 % 24:02d}:{n % 60:02d}",
          "verdict": verdict, "audit": audit}
@@ -87,7 +91,7 @@ class StateTest(unittest.TestCase):
             self.assertEqual(json.loads(out.getvalue())["mode"], autonomy.SAMPLE)
 
     def test_v1_data_is_readable(self):
-        st = autonomy.state(autonomy.load([autonomy.RESULTS]))
+        st = autonomy.state(autonomy.load([V1_FROZEN]))
         self.assertEqual(st["mode"], autonomy.FULL)
         self.assertGreater(st["findings"], 0)
 
@@ -103,12 +107,13 @@ class StreakTest(unittest.TestCase):
 
     def test_cli_on_v1_data(self):
         out = io.StringIO()
-        with redirect_stdout(out), unittest.mock.patch.object(autonomy, "night_rows", return_value=[]):
-            self.assertEqual(autonomy.main(["streak"]), 0)  # CLI по умолчанию; живые ветки ночей не читаем
+        with redirect_stdout(out), unittest.mock.patch.object(autonomy, "night_rows", return_value=[]), \
+                unittest.mock.patch.object(autonomy, "RESULTS", V1_FROZEN):
+            self.assertEqual(autonomy.main(["streak"]), 0)  # CLI по умолчанию; живые итог и ветки ночей не читаем
         self.assertRegex(out.getvalue(), r"Ц1, класс «правка скрипта»: принято подряд без находок \d+ из 59 по записи, \d+ из 59 по аудитам с разбором — осталось \d+")
         out = io.StringIO()
         with redirect_stdout(out):
-            autonomy.main(["streak", "--json", "--need", "1", autonomy.RESULTS])  # данные В1, без живых веток ночей
+            autonomy.main(["streak", "--json", "--need", "1", V1_FROZEN])  # данные В1, без живых веток ночей
         self.assertTrue(json.loads(out.getvalue())[0]["done"])
 
     def test_empty_file_says_so(self):
@@ -343,7 +348,7 @@ class ReviewTest(unittest.TestCase):
         self.assertEqual(autonomy.state(earlier + [late_ok])["streak"], 6)
 
     def test_v1_data_two_numbers(self):
-        st = autonomy.state(autonomy.load([autonomy.RESULTS]))
+        st = autonomy.state(autonomy.load([V1_FROZEN]))
         self.assertLess(st["streak"], st["recorded"])
         self.assertGreater(st["thin"], 0)
 
@@ -400,7 +405,7 @@ class MutantTest(unittest.TestCase):
 
     def test_runs_as_a_script(self):
         import subprocess
-        out = subprocess.run([sys.executable, autonomy.__file__, "report"], capture_output=True, text=True, timeout=60)
+        out = subprocess.run([sys.executable, autonomy.__file__, "report", V1_FROZEN], capture_output=True, text=True, timeout=60)
         self.assertEqual(out.returncode, 0, out.stderr)
         self.assertIn("по аудитам с разбором", out.stdout)
 
