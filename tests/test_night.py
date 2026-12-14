@@ -338,6 +338,15 @@ class NightTest(unittest.TestCase):
         text = self.branch_file(log, f"docs/runs/night/{log['id']}.md")
         self.assertIn("Расход $0.75 при вилке $0.50–$3.00, названной до работы", text)
 
+    def test_unchecked_scenarios_are_named_next_to_passed(self):
+        """Ночь 14-10: «принять, пройдено: 7 из 11» — остальные 4 были «не проверено», а строка этого не говорила."""
+        report = "…\n=== ДЛЯ СТРОИТЕЛЯ ===\nПройдено: 7 из 11\nНе проверено: 4 (нужна подмена кода)\nВердикт: принять\n"
+        self.assertEqual(night.tally(report), "Пройдено: 7 из 11, не проверено 4")
+        self.assertEqual(night.tally("Пройдено: 5 из 5\nНе проверено: 0\n"), "Пройдено: 5 из 5")
+        self.assertEqual(night.tally(""), "")
+        log = {"verdict": "принять", "rounds": [{"passed": night.tally(report)}]}
+        self.assertEqual(night.score(log), "принять, пройдено: 7 из 11, не проверено 4, кругов 1")
+
     def test_money_reads_holdout_line(self):
         self.assertEqual(night.money("…записано. Стоило $0.42."), 0.42)
         self.assertEqual(night.money("без строки"), 0.0)
@@ -565,6 +574,17 @@ class NightTest(unittest.TestCase):
         result = night.merge_check(self.repo, main="main", run_ci=False)
         self.assertEqual([b["note"] for b in result["branches"]],
                          ["кандидат", f"повтор {first['id']} — не сливать", "не принята — не сливать"])
+
+    def test_merge_check_does_not_offer_work_the_audit_found_defective(self):
+        """Ночь 14-10: приёмка приняла, теневой аудит нашёл брак — в команды слияния она не идёт."""
+        self.windows, self.verdicts = [20, 21], [True, True]
+        night.night(today="2026-12-13")
+        self.audit_answer = ("брак", "tests/test_x.py:27 тест не ловит подмену\nИТОГ: брак", 0.0)
+        bad = night.night(today="2026-12-14")
+        result = night.merge_check(self.repo, main="main", run_ci=False)
+        self.assertEqual([b["note"] for b in result["branches"]],
+                         ["кандидат", "аудит: брак — не сливать, сначала починка"])
+        self.assertNotIn(bad["branch"] + " -m", night.merge_report(result))
 
     def test_merge_fix_joins_ledger_and_queue_of_two_nights(self):
         """Владелец сливает вторую ночь после первой: конфликт учёта — merge-fix, обе строки и обе галочки."""

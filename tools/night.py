@@ -337,6 +337,8 @@ def merge_check(root, main="origin/main", run_ci=True):
             item["note"] = "проба — не сливать"
         elif row.get("verdict") != "принять":
             item["note"] = "не принята — не сливать"
+        elif row.get("audit") == "брак":  # теневой аудит нашёл брак у принятого — сначала починка
+            item["note"] = "аудит: брак — не сливать, сначала починка"
         else:
             commit, item["conflicts"] = merged(root, main, row["ref"])
             if commit and run_ci:
@@ -511,6 +513,17 @@ def session_url(wt, base):
     return found[0] if found else ""
 
 
+def tally(report):
+    """«Пройдено: N из M» и, если есть, «не проверено K» из отчёта приёмщика. holdout.py принимает при N + K = M
+    (K не больше половины), и без K «принять, пройдено: 7 из 11» читается как принятое с провалами (ночь 14-10)."""
+    passed = re.search(r"Пройдено:\s*\d+\s*из\s*\d+", report or "")
+    skipped = re.search(r"Не проверено:\s*(\d+)", report or "")
+    text = passed.group(0) if passed else ""
+    if text and skipped and int(skipped.group(1)):
+        text += f", не проверено {skipped.group(1)}"
+    return text
+
+
 def score(log):
     """Оценка прогона одной строкой (В3): вердикт, сколько сценариев прошло, кругов, расход против вилки."""
     parts = [log["verdict"]]
@@ -632,7 +645,7 @@ def night(cap=CAP, stop_at=STOP_AT, today=None, task=None, label=None, planted=F
         log["usd"] += cost
         verdict = "принять" if passed else "вернуть"
         log["rounds"].append({"verdict": verdict, "builder_error": bool(answer.get("is_error")),
-                              "passed": (re.search(r"Пройдено:\s*\d+\s*из\s*\d+", report) or [""])[0]})
+                              "passed": tally(report)})
         if passed:
             break
         returned = report.split("=== ДЛЯ СТРОИТЕЛЯ ===")[-1].strip() if report else "приёмка без отчёта"
