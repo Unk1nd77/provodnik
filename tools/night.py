@@ -3,6 +3,7 @@
 
   python3 tools/night.py run [--cap N] [--stop-at N] [--install-hooks] [--task "слова" --label issue-N] [--plant]
   python3 tools/night.py queue          # что в очереди
+  python3 tools/night.py run --tasks 3   # до трёх задач очереди подряд, потолок окна общий
   python3 tools/night.py runs           # Ц3: сколько прогонов подряд дошли до итога (по веткам night/*)
 
 Берёт первую строку без галочки из docs/runs/night-queue.md, которую ещё не брала ветка night/*
@@ -319,9 +320,10 @@ def over(log, start, cap, stop_at):
     return ""
 
 
-def night(cap=CAP, stop_at=STOP_AT, today=None, task=None, label=None, planted=False):
+def night(cap=CAP, stop_at=STOP_AT, today=None, task=None, label=None, planted=False, start=None):
     """Одна ночь. Возвращает строку итога (она же пишется в журнал на ветке ночи).
-    task — слова задачи не из очереди (issue «Почини CI»), label — метка в имени ветки (issue-1)."""
+    task — слова задачи не из очереди (issue «Почини CI»), label — метка в имени ветки (issue-1).
+    start — занятость окна в начале всего запуска (--tasks N): потолок общий на все задачи запуска."""
     t0 = time.time()
     if task:
         item = {"n": label or "task", "text": task.strip(), "lines": None}
@@ -352,7 +354,8 @@ def night(cap=CAP, stop_at=STOP_AT, today=None, task=None, label=None, planted=F
         log["error"] = "сценарист: " + said
     else:
         log["window"] = probe(wt) or {}
-    start = log["window"].get("five_hour")  # нет замера — отсчёт от первого вызова строителя
+    if start is None:  # нет замера — отсчёт от первого вызова строителя
+        start = log["window"].get("five_hour")
     log["start"] = start
     for attempt in range(1, ROUNDS + 1 if ok else 1):
         why = over(log, start, cap, stop_at)
@@ -446,6 +449,26 @@ def finish(wt, item, log):
         log["error"] = "коммит отчёта не сделан: " + (done.stderr or done.stdout).strip()[-300:]
 
 
+def nights(count=1, cap=CAP, stop_at=STOP_AT, today=None, planted=False):
+    """До count задач очереди подряд за один запуск (--tasks N): у каждой своя ветка, отчёт и строка журнала,
+    потолок окна общий — отсчёт от начала первой задачи. Следующая не начинается, если окно уже у потолка,
+    если очередь пуста или задача кончилась сбоем либо потолком. Возвращает строки итогов по порядку."""
+    logs, start = [], None
+    for _ in range(max(1, count)):
+        if logs:
+            last = logs[-1]
+            if last["verdict"] in ("сбой", "потолок", "очередь пуста") or last.get("error"):
+                break
+            why = over(last, start, cap, stop_at)
+            if why:
+                logs.append({"verdict": "потолок", "stop": "следующая задача не начата: " + why})
+                break
+        logs.append(night(cap=cap, stop_at=stop_at, today=today, planted=planted, start=start))
+        if start is None:
+            start = logs[-1].get("start")
+    return logs
+
+
 def main(argv=None):
     args = list(sys.argv[1:] if argv is None else argv)
     if args[:1] == ["queue"]:
@@ -477,11 +500,18 @@ def main(argv=None):
         opts["planted"] = True
     if "--install-hooks" in args:
         sh([sys.executable, os.path.join(ROOT, "scripts", "install_hooks.py")], ROOT)
-    log = night(**opts)
-    print(f"Ночь {log.get('id', '—')}: {log['verdict']}" + (f" · {log['stop']}" if log.get("stop") else ""))
-    if log.get("error"):
-        print("Сбой: " + log["error"])
-    return 0 if log["verdict"] in ("принять", "очередь пуста") and not log.get("error") else 1
+    count = int(args[args.index("--tasks") + 1]) if "--tasks" in args else 1
+    if "task" in opts or count <= 1:
+        logs = [night(**opts)]
+    else:
+        opts.pop("label", None)
+        logs = nights(count, **opts)
+    for log in logs:
+        print(f"Ночь {log.get('id', '—')}: {log['verdict']}" + (f" · {log['stop']}" if log.get("stop") else ""))
+        if log.get("error"):
+            print("Сбой: " + log["error"])
+    done = [log for log in logs if log["verdict"] != "потолок" or log.get("id")]  # «следующая не начата» — не провал
+    return 0 if all(log["verdict"] in ("принять", "очередь пуста") and not log.get("error") for log in done) else 1
 
 
 if __name__ == "__main__":

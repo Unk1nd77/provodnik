@@ -1,6 +1,8 @@
 """Ночной прогон tools/night.py (веха В2): очередь, потолок по окну подписки, стоп по сигналу, отчёт на ветке.
 
 Строитель, сценарист и приёмщик подменены: тест проверяет решения прогонщика, а не модели."""
+import contextlib
+import io
 import json
 import os
 import subprocess
@@ -239,6 +241,45 @@ class NightTest(unittest.TestCase):
         self.assertEqual(log["verdict"], "сбой")
         self.assertIn("не ответил", log["error"])
         self.assertEqual(self.calls, 0)
+
+    def test_tasks_n_takes_several_queue_tasks_each_with_own_branch(self):
+        """--tasks N: задачи очереди подряд, у каждой своя ветка, отчёт и строка; очередь кончилась — стоп."""
+        self.windows, self.verdicts = [20, 21], [True, True]
+        logs = night.nights(3, today="2026-12-14")
+        self.assertEqual([l["verdict"] for l in logs], ["принять", "принять", "очередь пуста"])
+        self.assertEqual([l["task"] for l in logs[:2]], ["первая задача с продолжением", "вторая задача"])
+        self.assertEqual(len({l["branch"] for l in logs[:2]}), 2)
+        for log in logs[:2]:
+            self.assertEqual(self.ledger_row(log)["id"], log["id"])
+        self.assertEqual(len(self.audits), 2)
+
+    def test_tasks_n_shares_one_window_cap(self):
+        """Потолок общий: вторая задача считает окно от начала первой, а не от своего начала."""
+        self.start, self.windows, self.verdicts = [10], [14, 16], [True, True]
+        logs = night.nights(3, cap=5, today="2026-12-14")
+        self.assertEqual([l["verdict"] for l in logs], ["принять", "потолок"])
+        self.assertIn("6.0 пунктов окна (потолок 5)", logs[1]["stop"])
+        self.assertEqual(logs[1]["start"], 10)
+
+    def test_tasks_n_does_not_start_past_the_cap(self):
+        self.windows, self.verdicts = [20], [True]
+        answers = iter(["", "", "", "окно подписки занято на 86 % (предел 85 %)"])
+        with mock.patch.object(night, "over", lambda *a: next(answers)):
+            logs = night.nights(2, today="2026-12-14")
+        self.assertEqual([l["verdict"] for l in logs], ["принять", "потолок"])
+        self.assertNotIn("id", logs[1])  # вторая задача не начата: ни ветки, ни строки
+        self.assertIn("не начата", logs[1]["stop"])
+
+    def test_main_tasks_option_and_default_one(self):
+        self.windows, self.verdicts = [20, 21], [True, True]
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = night.main(["run", "--tasks", "2"])
+        self.assertEqual(code, 0)
+        self.assertEqual(out.getvalue().count(": принять"), 2)
+        with mock.patch.object(night, "nights", side_effect=AssertionError("по умолчанию одна задача")), \
+                contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(night.main(["run"]), 0)  # очередь пуста
 
     def test_task_stopped_by_the_cap_is_taken_again(self):
         self.start, self.windows, self.verdicts = [10], [14], [True]
