@@ -220,5 +220,62 @@ class RunTest(unittest.TestCase):
             self.assertEqual(v1.read(9, ask=lambda prompt: ""), 1)
 
 
+class RerunTest(unittest.TestCase):
+    """В4: задачи, принятые при N < M, надо перегнать и разобрать — запись провалов и перегон записанного."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.results = os.path.join(self.tmp.name, "results.jsonl")
+        patcher = mock.patch.object(v1, "RESULTS", self.results)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def save(self, rows):
+        with open(self.results, "w") as handle:
+            handle.write("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows))
+
+    def test_shortfall_keeps_failures_only_when_not_all_passed(self):
+        head = "# Приёмка по скрытым сценариям\n\n"
+        part = head + "Пройдено: 6 из 10\nНе прошло: флаг не виден при пустом списке.\nВердикт: вернуть\n"
+        self.assertTrue(v1.shortfall(part).startswith("Пройдено: 6 из 10"))
+        self.assertIn("флаг не виден", v1.shortfall(part))
+        self.assertEqual(v1.shortfall(head + "Пройдено: 10 из 10\nВердикт: принять\n"), "")
+        self.assertEqual(v1.shortfall(head + "Вердикт: вернуть\n"), "")
+        self.assertLessEqual(len(v1.shortfall(head + "Пройдено: 1 из 2\n" + "x" * 5000)), 2000)
+
+    def test_rerun_record_wins_in_report_and_read(self):
+        self.save([{"n": 5, "verdict": "принять", "usd": 1.0}, {"n": 7, "verdict": "принять", "usd": 1.0},
+                   {"n": 5, "verdict": "вернуть", "usd": 2.0}])
+        self.assertEqual([(r["n"], r["verdict"]) for r in v1.latest()], [(5, "вернуть"), (7, "принять")])
+        self.assertEqual(v1.done(), {5, 7})
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            v1.report()
+        self.assertIn("Задач: 2", out.getvalue())
+        self.assertIn("Расход $3.00", out.getvalue())
+        with contextlib.redirect_stdout(io.StringIO()):
+            v1.read(5, ask=lambda prompt: "", clock=iter([0, 60]).__next__)
+        with open(self.results) as handle:
+            saved = [json.loads(line) for line in handle]
+        self.assertEqual(len(saved), 3)
+        self.assertNotIn("owner_minutes", saved[0])
+        self.assertEqual(saved[2]["owner_minutes"], 1.0)
+
+    def test_again_runs_recorded_tasks(self):
+        self.save([{"n": 5, "verdict": "принять", "usd": 0.5}])
+        ran = []
+        fake = lambda n, words, planted, base: ran.append(n) or {"n": n, "verdict": "вернуть", "usd": 0.1}
+        with mock.patch.object(v1, "run_one", side_effect=fake), \
+                mock.patch.object(v1, "secret_plan", return_value={"planted": []}), \
+                mock.patch.object(v1, "tasks", return_value={5: "правка"}), \
+                contextlib.redirect_stdout(io.StringIO()):
+            v1.run([5])
+            self.assertEqual(ran, [])
+            v1.run([5], again=True)
+        self.assertEqual(ran, [5])
+        self.assertEqual(v1.latest()[0]["verdict"], "вернуть")
+
+
 if __name__ == "__main__":
     unittest.main()

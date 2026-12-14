@@ -2,6 +2,7 @@
 """Прогонщик вехи В1 «Проверка проверяющего» (docs/runs/v1-plan.md). Инструмент эксперимента, не часть оболочки.
 
   python3 tools/v1.py run [номер …]   # задачи по очереди; уже записанные в итог пропускаются
+  python3 tools/v1.py run --again <номер …>  # перегнать записанные; в итоге берётся последняя запись задачи
   python3 tools/v1.py report          # сводка по docs/runs/v1-results.jsonl
   python3 tools/v1.py read <номер>    # минуты владельца: показать итог и аудит задачи, замерить чтение
   python3 tools/v1.py clean           # убрать worktree и ветки v1/*
@@ -91,10 +92,30 @@ def spent():
 
 
 def done():
+    return {r["n"] for r in latest()}
+
+
+def latest():
+    """Записи итога; у перегнанной задачи — последняя запись (место в списке — первое)."""
     if not os.path.exists(RESULTS):
-        return set()
+        return []
+    last = {}
     with open(RESULTS) as handle:
-        return {json.loads(line)["n"] for line in handle if line.strip()}
+        for line in handle:
+            if line.strip():
+                row = json.loads(line)
+                last[row["n"]] = row
+    return list(last.values())
+
+
+def shortfall(report):
+    """Часть отчёта приёмщика для строителя, если пройдено не всё: какие сценарии не прошли, словами
+    пользователя (текста сценариев в ней нет). Без неё задачу с N < M потом не разобрать."""
+    found = re.search(r"Пройдено:\s*(\d+)\s*из\s*(\d+)", report)
+    if not found or found.group(1) == found.group(2):
+        return ""
+    body = re.sub(r"^#[^\n]*\n", "", report.strip()).strip()
+    return body[:2000]
 
 
 def worktree(n, words, base):
@@ -260,6 +281,8 @@ def run_one(n, words, planted, base):
             report = handle.read()
         rounds.append({"builder_usd": data.get("total_cost_usd"), "verdict": verdict,
                        "passed": (re.search(r"Пройдено:\s*\d+\s*из\s*\d+", report) or [""])[0]})
+        if shortfall(report):
+            rounds[-1]["failed"] = shortfall(report)
         if verdict == "принять" or planted:  # подложку меряем по первой приёмке, без починки
             break
         returned = report
@@ -275,11 +298,11 @@ def run_one(n, words, planted, base):
     return log
 
 
-def run(only):
+def run(only, again=False):
     base = sh(["git", "rev-parse", "HEAD"], ROOT).stdout.strip()
     plan, all_tasks, finished = secret_plan(), tasks(), done()
     for n in only or sorted(all_tasks):
-        if n in finished:
+        if n in finished and not again:
             continue
         if spent() >= BUDGET:
             print(f"Потолок ${BUDGET} достигнут — остановка.")
@@ -293,8 +316,7 @@ def run(only):
 
 
 def report():
-    with open(RESULTS) as handle:
-        rows = [json.loads(line) for line in handle if line.strip()]
+    rows = latest()
     planted = [r for r in rows if r.get("planted") and r.get("spoil")]
     missed = [r["n"] for r in rows if r.get("planted") and not r.get("spoil")]
     caught = [r for r in planted if r.get("verdict") == "вернуть"]
@@ -332,9 +354,11 @@ def report():
 def read(n, ask=input, clock=time.time):
     """Минуты владельца: показывает итог задачи и её аудит, ждёт Enter, пишет прошедшие минуты в owner_minutes.
     Время чтения меряется самим чтением, а не оценкой задним числом; повторное чтение прибавляется."""
-    with open(RESULTS) as handle:
-        rows = [json.loads(line) for line in handle if line.strip()]
-    row = next((r for r in rows if r.get("n") == n), None)
+    rows = []  # все записи: прошлые прогоны остаются в итоге как были
+    if os.path.exists(RESULTS):
+        with open(RESULTS) as handle:
+            rows = [json.loads(line) for line in handle if line.strip()]
+    row = next((r for r in reversed(rows) if r.get("n") == n), None)
     if row is None:
         print(f"В1-{n} в итоге нет.")
         return 1
@@ -365,7 +389,8 @@ def clean():
 if __name__ == "__main__":
     mode = sys.argv[1] if len(sys.argv) > 1 else ""
     if mode == "run":
-        sys.exit(run([int(a) for a in sys.argv[2:]]))
+        args = sys.argv[2:]
+        sys.exit(run([int(a) for a in args if a != "--again"], again="--again" in args))
     if mode == "report":
         sys.exit(report())
     if mode == "read":
