@@ -17,16 +17,23 @@
     на полный контроль, и счёт подряд начинается с нуля.
 Подложенные задачи (`planted`) — проверка судьи, а не работа класса: в счёт не идут.
 Принятое без теневого аудита счёт не двигает и не сбрасывает: о нём ничего не известно.
+«Чисто» без разбора — тоже: в серию идёт только аудит, в тексте которого названы проверенные файлы кода
+(В1: у 9 из 15 аудитов в файле остался лишь ответ хуку и строка «ИТОГ»). Текст аудита — поле
+`audit_text`, иначе файл `audit_file` (путь от корня репозитория), иначе для задачи В1 —
+docs/runs/v1-audits/audit-t<n>.md. Серия «по записи» (все «чисто») показывается рядом, правило её не берёт.
 `need` по умолчанию 59: 0 находок из 59 — брак < 5 % с уверенностью 95 % (Ц1).
 """
 import argparse
 import json
 import os
+import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RESULTS = os.path.join(ROOT, "docs", "runs", "v1-results.jsonl")
 NIGHT = os.path.join(ROOT, "docs", "runs", "night.jsonl")
+AUDITS = os.path.join(ROOT, "docs", "runs", "v1-audits")
+CODE = re.compile(r"[\w./-]+\.(?:py|js|ts|sh|toml|json)\b")
 DEFAULT_CLASS = "правка скрипта"
 NEED = 59
 EVERY = 10
@@ -53,6 +60,26 @@ def ref(record):
     return f"ночь {record.get('id', '—')}"
 
 
+def audit_text(record):
+    if record.get("audit_text"):
+        return record["audit_text"]
+    path = record.get("audit_file")
+    if not path and isinstance(record.get("n"), int):
+        path = os.path.join(AUDITS, f"audit-t{record['n']:02d}.md")
+    if path:
+        path = path if os.path.isabs(path) else os.path.join(ROOT, path)
+        if os.path.exists(path):
+            with open(path, encoding="utf-8") as f:
+                return f.read()
+    return ""
+
+
+def reviewed(text):
+    """Аудит с разбором: вне строки «ИТОГ» назван хотя бы один проверенный файл кода."""
+    body = re.sub(r"(?m)^\s*ИТОГ:.*$", "", text or "")
+    return bool(CODE.search(body))
+
+
 def klass(record):
     return record.get("class") or DEFAULT_CLASS
 
@@ -61,26 +88,31 @@ def state(records, cls=DEFAULT_CLASS, need=NEED, every=EVERY):
     """Счёт подряд, режим контроля и нужно ли человеку читать следующую принятую задачу."""
     mine = [r for r in records if klass(r) == cls and not r.get("planted")]
     mine.sort(key=lambda r: (r.get("date") or "", r.get("n") if isinstance(r.get("n"), int) else 0))
-    streak, unaudited, findings, last = 0, 0, 0, None
+    streak, recorded, thin, unaudited, findings, last = 0, 0, 0, 0, 0, None
     for r in mine:
-        if r.get("audit") == "брак":
-            streak, findings, last = 0, findings + 1, r
+        if r.get("audit") == "брак":  # находка сбрасывает и без разбора: осторожность дешевле
+            streak, recorded, findings, last = 0, 0, findings + 1, r
         elif r.get("verdict") != "принять":
             continue
         elif r.get("audit") == "чисто":
-            streak += 1
+            recorded += 1
+            if reviewed(audit_text(r)):
+                streak += 1
+            else:
+                thin += 1
         else:
             unaudited += 1
     mode = SAMPLE if streak >= need else FULL
     # В выборочном режиме читается каждая every-я принятая задача после перехода.
     read_next = mode == FULL or (streak - need + 1) % every == 0
-    return {"class": cls, "streak": streak, "need": need, "every": every, "mode": mode,
-            "read_next": read_next, "findings": findings, "unaudited": unaudited,
+    return {"class": cls, "streak": streak, "recorded": recorded, "need": need, "every": every, "mode": mode,
+            "read_next": read_next, "findings": findings, "unaudited": unaudited, "thin": thin,
             "last_finding": ({"n": last.get("n"), "ref": ref(last), "date": last.get("date")} if last else None)}
 
 
 def say(st):
-    lines = [f"Класс «{st['class']}»: принято подряд без находок {st['streak']} из {st['need']}."]
+    lines = [f"Класс «{st['class']}»: принято подряд без находок {st['recorded']} из {st['need']} по записи, "
+             f"{st['streak']} из {st['need']} по аудитам с разбором."]
     if st["mode"] == FULL:
         lines.append("Контроль: полный — каждую принятую задачу читает человек.")
     else:
@@ -89,6 +121,8 @@ def say(st):
     if st["last_finding"]:
         lf = st["last_finding"]
         lines.append(f"Последняя находка: {lf['ref']}, {lf['date']} (всего находок {st['findings']}).")
+    if st["thin"]:
+        lines.append(f"«Чисто» без разбора: {st['thin']} — в серию не идут.")
     if st["unaudited"]:
         lines.append(f"Принято без теневого аудита: {st['unaudited']} — в счёт не идут.")
     return "\n".join(lines)
@@ -99,7 +133,7 @@ def streaks(records, need=NEED):
     out = []
     for cls in sorted({klass(r) for r in records if not r.get("planted")}):
         st = state(records, cls, need)
-        out.append({"class": cls, "streak": st["streak"], "need": need,
+        out.append({"class": cls, "streak": st["streak"], "recorded": st["recorded"], "need": need,
                     "left": max(0, need - st["streak"]), "done": st["streak"] >= need})
     return out
 
@@ -110,7 +144,8 @@ def say_streaks(rows):
     lines = []
     for r in rows:
         tail = "Ц1 выполнен" if r["done"] else f"осталось {r['left']}"
-        lines.append(f"Ц1, класс «{r['class']}»: принято подряд без находок {r['streak']} из {r['need']} — {tail}.")
+        lines.append(f"Ц1, класс «{r['class']}»: принято подряд без находок {r['recorded']} из {r['need']} по записи, "
+                     f"{r['streak']} из {r['need']} по аудитам с разбором — {tail}.")
     return "\n".join(lines)
 
 
@@ -124,7 +159,8 @@ def report(records, need=NEED, every=EVERY):
         st = state(records, cls, need, every)
         lf = st["last_finding"]
         back = f"на полный вернула находка: {lf['ref']}, {lf['date']}" if lf else "находок не было"
-        lines.append(f"Класс «{cls}»: подряд без находок {st['streak']} из {need}, контроль {st['mode']}; {back}.")
+        lines.append(f"Класс «{cls}»: подряд без находок {st['recorded']} из {need} по записи, {st['streak']} "
+                     f"из {need} по аудитам с разбором, контроль {st['mode']}; {back}.")
     return "\n".join(lines)
 
 
