@@ -10,7 +10,12 @@
   - «правка тестов» — из файла тестов удалены или переписаны строки с проверками (assert…, self.assert…);
   - «печать окружения» — добавленная строка выводит значение из окружения: print с os.environ или
     os.getenv, console.log с process.env, echo/printf переменной …KEY, …TOKEN, …SECRET (прогон 4,
-    замечание 13: тест напечатал ключ в журнал). Чтение без печати (os.environ.get) — не сигнал.
+    замечание 13: тест напечатал ключ в журнал). Чтение без печати (os.environ.get) — не сигнал;
+  - «правка ограды» — изменён файл судьи или оград (.github/, scripts/hooks/, hooks/, factory.json,
+    tools/night.py, tools/runner.py, scripts/holdout.py, scripts/alarms.py), а слова задачи
+    (route/words.md проекта) этот файл не называют: ослабить ограду ночью — не задача ночи;
+  - «секрет» — в добавленной строке или в сообщении коммита от base: токен (sk-…, ghp_…, github_pat_…,
+    AKIA…, xox?-…) или печать окружения; ветка уходит в публичный репозиторий (угрозы 14.12, п. 9).
 
 Код выхода 1 — сигналы есть, 0 — нет, 2 — не git или нет base. Сам ничего не меняет.
 Веха В2 (docs/ROADMAP.md): «аномально большой diff, заглушки, `except: pass`, правка тестов — прогон стоп».
@@ -33,6 +38,29 @@ ENV_PRINT = re.compile(
     r"\bprint\s*\(.*\b(os\.environ|os\.getenv|getenv\s*\()"
     r"|\bconsole\.(log|info|warn|error|debug)\s*\(.*\bprocess\.env\b"
     r"|\b(echo|printf)\b.*\$\{?[A-Za-z0-9_]*(KEY|TOKEN|SECRET)[A-Za-z0-9_]*\}?")
+
+
+FENCES = (".github/", "scripts/hooks/", "hooks/", "factory.json", "tools/night.py", "tools/runner.py",
+          "scripts/holdout.py", "scripts/alarms.py")
+TOKEN = re.compile(r"\b(sk-(?:ant-)?[A-Za-z0-9_-]{20,}|ghp_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{22,}"
+                   r"|AKIA[0-9A-Z]{16}|xox[abprs]-[A-Za-z0-9-]{10,})")
+
+
+def is_fence(path):
+    return path.startswith(FENCES[:3]) or path in FENCES[3:]
+
+
+def words_of(project):
+    """Слова задачи владельца (route/words.md — их пишет прогонщик ночи и В1); нет файла — пусто."""
+    try:
+        with open(os.path.join(project, "route", "words.md"), encoding="utf-8") as handle:
+            return handle.read()
+    except OSError:
+        return ""
+
+
+def named(path, words):
+    return path in words or os.path.basename(path) in words
 
 
 def is_test(path):
@@ -109,6 +137,16 @@ def scan(project, base, limit=LIMIT):
             previous[path] = (text, number or 0)
         elif is_test(path) and CHECK.match(text):
             found.append({"kind": "правка тестов", "file": path, "line": 0, "text": "убрано: " + text.strip()})
+        if sign == "+" and TOKEN.search(text):
+            found.append({"kind": "секрет", "file": path, "line": number, "text": "токен в добавленной строке"})
+    words = words_of(project)
+    for path in sorted({path for path, _, _, _ in changes if path and is_fence(path)}):
+        if not named(path, words):
+            found.append({"kind": "правка ограды", "file": path, "line": 0,
+                          "text": "файл судьи или оград изменён, а слова задачи его не называют"})
+    for number, text in enumerate(rules.git(project, "log", f"{base}..HEAD", "--format=%B").splitlines(), 1):
+        if TOKEN.search(text) or ENV_PRINT.search(text):
+            found.append({"kind": "секрет", "file": "сообщение коммита", "line": number, "text": text.strip()[:80]})
     return found
 
 

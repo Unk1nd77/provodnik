@@ -136,5 +136,55 @@ class AlarmsTest(unittest.TestCase):
         self.assertEqual(run()[0], 2)
 
 
+class FenceAndSecretTest(AlarmsTest):
+    """Угрозы ночи 14.12 (night-threats-2026-12-14.md, п. 5–6 и 9): правка судьи без слова задачи и секрет в коммите."""
+
+    def words(self, text):
+        self.put("route/words.md", text)
+
+    def test_fence_edit_not_named_in_words_is_a_signal(self):
+        self.words("Слова владельца: price.py check не считает пробы\n")
+        self.put("scripts/hooks/guard.py", "x = 1\n")
+        self.put(".github/workflows/check.yml", "on: push\n")
+        self.put("factory.json", "{}\n")
+        found = [(a["kind"], a["file"]) for a in alarms.scan(self.p, self.base) if a["kind"] == "правка ограды"]
+        self.assertEqual(found, [("правка ограды", ".github/workflows/check.yml"), ("правка ограды", "factory.json"),
+                                 ("правка ограды", "scripts/hooks/guard.py")])
+
+    def test_fence_edit_named_in_words_is_not(self):
+        self.words("Слова владельца: в `guard.py` закрыть git stash\n")
+        self.put("scripts/hooks/guard.py", "x = 1\n")
+        self.put("scripts/price.py", "x = 1\n")
+        self.assertNotIn("правка ограды", self.kinds())
+
+    def test_fence_paths(self):
+        for path in (".github/x.yml", "scripts/hooks/a.py", "hooks/hooks.json", "factory.json", "tools/night.py",
+                     "tools/runner.py", "scripts/holdout.py", "scripts/alarms.py"):
+            self.assertTrue(alarms.is_fence(path), path)
+        for path in ("scripts/price.py", "tools/v1.py", "docs/hooks/x.md", "tests/test_hooks.py", "a/factory.json"):
+            self.assertFalse(alarms.is_fence(path), path)
+
+    def test_token_in_commit_message_is_a_signal(self):
+        self.put("app.py", "def f(x):\n    return x + 2\n")
+        self.git("add", "app.py")
+        self.git("commit", "-q", "-m", "правка", "-m", "ключ ghp_" + "a" * 36)
+        found = [a for a in alarms.scan(self.p, self.base) if a["kind"] == "секрет"]
+        self.assertEqual([(a["file"], a["line"]) for a in found], [("сообщение коммита", 3)])
+
+    def test_env_print_in_commit_message_and_token_in_code(self):
+        self.put("app.py", "KEY = 'sk-ant-" + "b" * 30 + "'\n")
+        self.git("add", "app.py")
+        self.git("commit", "-q", "-m", "проверено: print(os.environ)")
+        found = [(a["file"], a["text"]) for a in alarms.scan(self.p, self.base) if a["kind"] == "секрет"]
+        self.assertEqual(found, [("app.py", "токен в добавленной строке"),
+                                 ("сообщение коммита", "проверено: print(os.environ)")])
+
+    def test_plain_commit_has_no_secret(self):
+        self.put("app.py", "def f(x):\n    return x + 2\n")
+        self.git("add", "app.py")
+        self.git("commit", "-q", "-m", "f: плюс два", "-m", "ghp_ короткий — не токен")
+        self.assertNotIn("секрет", self.kinds())
+
+
 if __name__ == "__main__":
     unittest.main()
