@@ -255,6 +255,14 @@ def report_url(root, branch, rel):
     return f"https://github.com/{found.group(1)}/blob/{branch}/{rel}" if found else ""
 
 
+def session_url(wt, base):
+    """Ссылка на облачный прогон из коммитов строителя: в облаке Claude Code пишет строку «Claude-Session: <ссылка>»
+    в сообщение коммита. Нет такой строки — пусто."""
+    out = sh(["git", "log", f"{base}..HEAD", "--format=%(trailers:key=Claude-Session,valueonly)"], wt).stdout
+    found = [line.strip() for line in out.splitlines() if line.strip().startswith("https://")]
+    return found[0] if found else ""
+
+
 def score(log):
     """Оценка прогона одной строкой (В3): вердикт, сколько сценариев прошло, кругов, расход против вилки."""
     parts = [log["verdict"]]
@@ -400,6 +408,7 @@ def night(cap=CAP, stop_at=STOP_AT, today=None, task=None, label=None, planted=F
             break
         returned = report.split("=== ДЛЯ СТРОИТЕЛЯ ===")[-1].strip() if report else "приёмка без отчёта"
     log.update(verdict=verdict, usd=round(log["usd"], 3), minutes=round((time.time() - t0) / 60, 1))
+    log["run_url"] = log["run_url"] or session_url(wt, base)
     log["score"] = score(log)
     finish(wt, item, log)
     return log

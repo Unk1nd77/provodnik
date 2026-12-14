@@ -283,6 +283,20 @@ class NightTest(unittest.TestCase):
                      "Прогон: https://claude.ai/code/session_x", "Отчёт на GitHub: https://github.com/owner/prov/"):
             self.assertIn(line, text)
 
+    def test_run_url_comes_from_builder_commit_in_the_cloud(self):
+        """Ц4: облако не задаёт NIGHT_RUN_URL, но строитель пишет «Claude-Session:» в коммит — ссылка берётся оттуда."""
+        def builder(prompt, wt):
+            with open(os.path.join(wt, "a.txt"), "w") as handle:
+                handle.write("x\n")
+            self.git(wt, "add", "a.txt")
+            self.git(wt, "commit", "-qm", "правка", "-m", "Claude-Session: https://claude.ai/code/session_01AB")
+            return {"total_cost_usd": 0.5}, {"five_hour": 20}
+        self.verdicts = [True]
+        with mock.patch.object(night, "builder", builder), mock.patch.dict(os.environ, {"NIGHT_RUN_URL": ""}):
+            row = self.ledger_row(night.night(today="2026-12-14"))
+        self.assertEqual(row["run_url"], "https://claude.ai/code/session_01AB")
+        self.assertIn("Прогон: https://claude.ai/code/session_01AB", self.branch_file(row, f"docs/runs/night/{row['id']}.md"))
+
     def test_step_shows_where_the_night_stopped(self):
         self.windows = [10]
         self.found = [[{"kind": "проглоченная ошибка", "file": "scripts/a.py", "line": 7, "text": "except: pass"}]]
