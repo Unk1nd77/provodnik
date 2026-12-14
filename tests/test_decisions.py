@@ -260,6 +260,22 @@ class UncoveredTest(Cards):
         self.put("route/decisions/002-y.md", card(verdict="подумать", covers="pypi:other"))
         self.assertEqual(self.run_cli("check").returncode, 1)
 
+    def test_missing_folder_is_an_error_not_a_clean_project(self):
+        ghost = os.path.join(self.p, "нет-такой-папки")
+        for command in ("list", "check", "baseline"):
+            done = subprocess.run([sys.executable, os.path.join(SCRIPTS, "decisions.py"), command, ghost],
+                                  capture_output=True, text=True, timeout=60,
+                                  env=dict(os.environ, HOME=os.path.realpath(self.tmp.name)))
+            self.assertEqual(done.returncode, 1, command)
+            self.assertIn("Папки нет", done.stdout)
+            self.assertNotIn("Больших файлов", done.stdout)
+        self.assertFalse(os.path.exists(ghost))  # baseline не создаёт папку по опечатке
+
+    def test_empty_existing_folder_is_clean_as_before(self):
+        done = self.run_cli("check")
+        self.assertEqual(done.returncode, 0)
+        self.assertIn("Больших файлов с кодом без карточки: 0", done.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

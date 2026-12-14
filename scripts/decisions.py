@@ -182,6 +182,9 @@ def main():
         print(__doc__)
         return 1
     project = os.path.realpath(os.path.expanduser(sys.argv[2]))
+    if not os.path.isdir(project):
+        print(f"Папки нет: {project}")
+        return 1
     if sys.argv[1] == "baseline":
         target = os.path.join(project, "route", "baseline.json")
         if os.path.exists(target):
