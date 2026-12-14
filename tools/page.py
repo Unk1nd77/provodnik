@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Одна страница по всем проектам Проводника: что идёт, что ждёт слова, расход против бюджета, брак по классам.
 
-Запуск:  python3 tools/page.py [--out page.html] [--project <папка> …] [--note <текст сверху>] [--json]
+Запуск:  python3 tools/page.py [--out page.html] [--project <папка> …] [--note <текст сверху>] [--public] [--json]
 
 Без --project — все проекты, которые знает Проводник (тот же список, что у `steps.py need`).
 Цифры берутся из тех же мест и теми же функциями, что у скриптов ядра:
@@ -10,6 +10,9 @@
   - бюджет — строка «Бюджет» в ROUTE.md: потолок N заходов и «Израсходовано N» (если записано);
   - брак — defects.journal (приёмки из файла проверок route/ и история git после них);
     класс задачи — колонка «Класс» таблицы шагов; нет колонки — «без класса».
+--public — страница для публичного репозитория: только счётчики, цели и ночные прогоны; без путей, имён
+проектов, текста дел и строк бюджета.
+
 Ещё на странице:
   - ночные прогоны — строки docs/runs/night.jsonl из main и с веток origin/night/* (git show, без fetch);
   - цели Ц1–Ц5 из docs/ROADMAP.md, одна строка на цель: что уже посчитано по данным репозитория.
@@ -199,28 +202,42 @@ th,td{border-color:#333}.wait{background:#3a2f12}small,.muted{color:#999}}
 """
 
 
-def render(data):
-    e = html.escape
+def public(data):
+    """Данные без путей, имён проектов и текста дел: только счётчики по всем проектам, цели и прогоны."""
+    sums = {"accepted": 0, "defects": 0, "unmarked": 0}
+    for p in data["projects"]:
+        for key in sums:
+            sums[key] += p["defects"][key]
+    keep = ("id", "date", "verdict", "score", "step", "usd", "minutes", "report_url")
+    return {"made": data["made"], "note": data.get("note", ""), "public": True,
+            "counts": {"projects": len(data["projects"]), "waiting": data["waiting"],
+                       "waiting_projects": sum(1 for p in data["projects"] if p["waiting"]), **sums},
+            "goals": data.get("goals", []),
+            "runs": [{k: r[k] for k in keep if k in r} for r in data.get("runs", [])]}
+
+
+def render_public(data):
+    e, c = html.escape, data["counts"]
     out = ["<!DOCTYPE html>", '<html lang="ru"><head><meta charset="utf-8">',
            '<meta name="viewport" content="width=device-width,initial-scale=1">',
-           "<title>Проводник — все проекты</title>", f"<style>{CSS}</style></head><body>",
-           "<h1>Проводник — все проекты</h1>",
-           f'<p class="muted">Собрано {e(data["made"])} из ROUTE.md, файлов проверок и git. '
-           f'Проектов: <b data-k="projects">{len(data["projects"])}</b>. '
-           f'Ждёт твоего слова: <b data-k="waiting-total">{data["waiting"]}</b>.</p>']
+           "<title>Проводник — сводка</title>", f"<style>{CSS}</style></head><body>",
+           "<h1>Проводник — сводка</h1>", f'<p class="muted">Собрано {e(data["made"])}. Только счётчики: '
+           "без путей, имён проектов и текста дел.</p>"]
     if data.get("note"):
         out.append(f'<p class="wait" data-k="note">{e(data["note"])}</p>')
+    out.append('<table><tr><th>Счётчик</th><th class="n">Значение</th></tr>')
+    for key, label in (("projects", "проектов"), ("waiting", "ждёт слова владельца, пунктов"),
+                       ("waiting_projects", "проектов, где ждут"), ("accepted", "принято шагов"),
+                       ("defects", "брак"), ("unmarked", "правки без отметки")):
+        out.append(f"<tr><td>{label}</td>" + cell(key, c[key], ' class="n"') + "</tr>")
+    out.append("</table>")
+    out += goals_and_runs(data)
+    out.append("</body></html>")
+    return "\n".join(out) + "\n"
 
-    out.append(f'<h2>Что от меня нужно — <span data-k="need-total">{data["waiting"]}</span></h2>')
-    waiting = sorted((p for p in data["projects"] if p["waiting"]), key=lambda p: -len(p["waiting"]))
-    if not waiting:
-        out.append("<p>Ничего: ни один проект не ждёт твоего слова.</p>")
-    for p in waiting:
-        out.append(f'<div class="wait" data-project="{e(p["name"])}"><b>{e(p["name"])}</b> '
-                   f'<small>{e(p["path"])}</small> — <span data-k="waiting">{len(p["waiting"])}</span><ul>')
-        out += [f"<li>{inline(item)}</li>" for item in p["waiting"]]
-        out.append("</ul></div>")
 
+def goals_and_runs(data):
+    e, out = html.escape, []
     out.append("<h2>Цели Ц1–Ц5</h2><table><tr><th>№</th><th>Признак</th><th>Сейчас</th><th>Итог</th></tr>")
     for number, name, now, done in data.get("goals", []):
         out.append(f'<tr data-goal="{e(number)}"><td>{e(number)}</td><td>{e(name)}</td>' + cell("goal", now)
@@ -246,6 +263,34 @@ def render(data):
                        + cell("usd", f"{usd:.2f}" if isinstance(usd, (int, float)) else "—", ' class="n"')
                        + cell("minutes", num(run.get("minutes")), ' class="n"') + f"<td>{ref}</td></tr>")
         out.append("</table>")
+    return out
+
+
+def render(data):
+    if data.get("public"):
+        return render_public(data)
+    e = html.escape
+    out = ["<!DOCTYPE html>", '<html lang="ru"><head><meta charset="utf-8">',
+           '<meta name="viewport" content="width=device-width,initial-scale=1">',
+           "<title>Проводник — все проекты</title>", f"<style>{CSS}</style></head><body>",
+           "<h1>Проводник — все проекты</h1>",
+           f'<p class="muted">Собрано {e(data["made"])} из ROUTE.md, файлов проверок и git. '
+           f'Проектов: <b data-k="projects">{len(data["projects"])}</b>. '
+           f'Ждёт твоего слова: <b data-k="waiting-total">{data["waiting"]}</b>.</p>']
+    if data.get("note"):
+        out.append(f'<p class="wait" data-k="note">{e(data["note"])}</p>')
+
+    out.append(f'<h2>Что от меня нужно — <span data-k="need-total">{data["waiting"]}</span></h2>')
+    waiting = sorted((p for p in data["projects"] if p["waiting"]), key=lambda p: -len(p["waiting"]))
+    if not waiting:
+        out.append("<p>Ничего: ни один проект не ждёт твоего слова.</p>")
+    for p in waiting:
+        out.append(f'<div class="wait" data-project="{e(p["name"])}"><b>{e(p["name"])}</b> '
+                   f'<small>{e(p["path"])}</small> — <span data-k="waiting">{len(p["waiting"])}</span><ul>')
+        out += [f"<li>{inline(item)}</li>" for item in p["waiting"]]
+        out.append("</ul></div>")
+
+    out += goals_and_runs(data)
 
     out.append("<h2>Что идёт и расход против бюджета</h2><table><tr><th>Проект</th><th>Режим</th><th>Сейчас</th>"
                '<th class="n">Шагов</th><th class="n">Потолок, заходов</th><th class="n">Израсходовано</th>'
@@ -309,6 +354,8 @@ def main(argv=None):
             i += 1
     data = collect(projects or None)
     data["note"] = note
+    if "--public" in argv:
+        data = public(data)
     if "--json" in argv:
         print(json.dumps(data, ensure_ascii=False, indent=1))
         return 0
@@ -316,7 +363,9 @@ def main(argv=None):
     if out:
         with open(out, "w") as handle:
             handle.write(page)
-        print(f"Страница: {os.path.realpath(out)} — проектов {len(data['projects'])}, ждёт слова {data['waiting']}")
+        counts = data["counts"] if data.get("public") else {"projects": len(data["projects"]), "waiting": data["waiting"]}
+        print(f"Страница: {os.path.realpath(out)} — проектов {counts['projects']}, ждёт слова {counts['waiting']}"
+              + (" (публичная)" if data.get("public") else ""))
     else:
         sys.stdout.write(page)
     return 0

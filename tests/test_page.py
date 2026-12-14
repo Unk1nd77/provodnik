@@ -241,6 +241,27 @@ class PageTest(unittest.TestCase):
         self.assertLess(text.index("Что от меня нужно"), text.index("Цели Ц1–Ц5"))
         self.assertIn('data-k="need-total">1<', text)
 
+    def test_public_page_has_counts_but_no_paths_names_or_tasks(self):
+        out = os.path.join(os.path.realpath(self.tmp.name), "public.html")
+        with redirect_stdout(io.StringIO()) as said:
+            self.assertEqual(page.main(["--project", self.alpha, "--project", self.beta, "--project", self.gamma,
+                                        "--out", out, "--public"]), 0)
+        self.assertIn("(публичная)", said.getvalue())
+        with open(out) as handle:
+            text = handle.read()
+        home = os.path.expanduser("~")
+        for secret in (home, os.path.realpath(self.tmp.name), "alpha", "beta", "gamma", "Альфа", "ключ API",
+                       "утвердить решение", "Сайт", "Израсходовано", "скрипты"):
+            self.assertNotIn(secret, text)
+        parser = Cells()
+        parser.feed(text)
+        self.assertEqual({k: parser.top[k] for k in ("projects", "waiting", "accepted", "defects", "unmarked")},
+                         {"projects": "3", "waiting": "3", "accepted": "3", "defects": "1", "unmarked": "1"})
+        self.assertIn("Цели Ц1–Ц5", text)
+        with redirect_stdout(io.StringIO()) as said:
+            page.main(["--project", self.alpha, "--public", "--json"])
+        self.assertNotIn(home, said.getvalue())
+
     def test_inline_markdown_after_escaping(self):
         self.assertEqual(page.inline("**Утвердить** `docs/a.md` <b>"),
                          "<b>Утвердить</b> <code>docs/a.md</code> &lt;b&gt;")
