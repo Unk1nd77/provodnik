@@ -137,8 +137,9 @@ class SourcesTest(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.v1 = os.path.join(self.tmp.name, "v1.jsonl")
-        self.night = os.path.join(self.tmp.name, "night.jsonl")
-        for name, value in (("RESULTS", self.v1), ("NIGHT", self.night)):
+        os.makedirs(os.path.join(self.tmp.name, "docs", "runs"))
+        self.night = os.path.join(self.tmp.name, "docs", "runs", "night.jsonl")  # ROOT — папка без git: только файл
+        for name, value in (("RESULTS", self.v1), ("NIGHT", self.night), ("ROOT", self.tmp.name)):
             patcher = unittest.mock.patch.object(autonomy, name, value)
             patcher.start()
             self.addCleanup(patcher.stop)
@@ -191,6 +192,69 @@ class SourcesTest(unittest.TestCase):
         self.assertEqual(self.run_cli("report").strip(), "Автономия: записей нет.")
 
 
+class BranchNightsTest(unittest.TestCase):
+    """Ночи для Ц1 — с веток night/* (как `night.py runs --jsonl`): до слияния строка ночи живёт только на ветке."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.repo = self.tmp.name
+        self.git("init", "-q", "-b", "main")
+        self.git("config", "user.email", "t@t")
+        self.git("config", "user.name", "t")
+        self.commit([], "пусто")
+
+    def git(self, *args):
+        import subprocess
+        return subprocess.run(["git", "-c", "core.hooksPath=/dev/null", "-c", "commit.gpgsign=false", *args],
+                              cwd=self.repo, capture_output=True, text=True, check=True).stdout
+
+    def commit(self, rows, message):
+        path = os.path.join(self.repo, "docs", "runs", "night.jsonl")
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "a", encoding="utf-8") as f:
+            f.write("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows))
+        self.git("add", path)
+        self.git("commit", "-q", "--allow-empty", "-m", message)
+
+    def branch(self, name, row, ref="refs/heads/"):
+        self.git("checkout", "-q", "-b", "tmp-" + name.replace("/", "-"), "main")
+        self.commit([row], name)
+        self.git("update-ref", ref + name, "HEAD")
+        self.git("checkout", "-q", "main")
+        self.git("branch", "-q", "-D", "tmp-" + name.replace("/", "-"))
+
+    def test_audited_night_on_a_branch_counts_probes_planted_and_repeats_do_not(self):
+        self.branch("night/2026-12-20-1", night(1, audit="чисто", task="первая"))
+        self.branch("night/2026-12-20-2", night(2, audit="чисто", task="вторая"), ref="refs/remotes/origin/")
+        self.branch("night/2026-12-20-3-test", night(3, audit="брак", id="2026-12-20-plant-test"))
+        self.branch("night/2026-12-20-4", night(4, audit="брак", planted=True, task="подложка"))
+        self.branch("night/2026-12-20-5", night(5, audit="брак", task="первая"))  # повтор задачи 1: не в счёте
+        rows = autonomy.night_rows(self.repo)
+        self.assertEqual([r["id"] for r in rows], ["2026-12-20-1", "2026-12-20-2"])
+        st = autonomy.state(rows)
+        self.assertEqual((st["streak"], st["findings"]), (2, 0))
+
+    def test_finding_on_an_unmerged_branch_resets_v1_series(self):
+        self.branch("night/2026-12-20-1", night(1, audit="брак", task="первая"))
+        st = autonomy.state([clean(i) for i in range(10)] + autonomy.night_rows(self.repo))
+        self.assertEqual((st["streak"], st["last_finding"]["ref"]), (0, "ночь 2026-12-20-1"))
+
+    def test_main_ledger_and_branch_are_one_row_per_night(self):
+        self.commit([night(1, audit="чисто", task="первая")], "журнал в main")
+        self.branch("night/2026-12-20-1", night(1, audit="чисто", task="первая"))
+        self.assertEqual(len(autonomy.night_rows(self.repo)), 1)
+
+    def test_cli_default_reads_branches(self):
+        self.branch("night/2026-12-20-1", night(1, audit="чисто", task="первая"))
+        with unittest.mock.patch.object(autonomy, "ROOT", self.repo), \
+                unittest.mock.patch.object(autonomy, "RESULTS", os.path.join(self.repo, "нет.jsonl")):
+            out = io.StringIO()
+            with redirect_stdout(out):
+                autonomy.main(["streak"])
+        self.assertIn("1 из 59 по аудитам с разбором", out.getvalue())
+
+
 class ReviewTest(unittest.TestCase):
     """«Чисто» без разбора (В1: ответ хуку и строка «ИТОГ») в серию Ц1 не идёт."""
     THIN = "ROUTE.md я не исправлял: вы просили не править файлы.\nИТОГ: чисто\n"
@@ -233,6 +297,50 @@ class ReviewTest(unittest.TestCase):
     def test_thin_finding_still_resets(self):
         records = [clean(i) for i in range(10)] + [clean(10, audit="брак", audit_text="ИТОГ: брак")]
         self.assertEqual(autonomy.state(records)["streak"], 0)
+
+    @staticmethod
+    def collected(*messages, cost=0.7):
+        """Вывод аудитора stream-json (ночь после 20f05f4, v1 после 28ce74a): несколько сообщений подряд."""
+        rows = [{"type": "assistant", "message": {"content": [{"type": "text", "text": m}]}} for m in messages]
+        rows.append({"type": "result", "result": messages[-1], "total_cost_usd": cost})
+        return "\n".join(json.dumps(r, ensure_ascii=False) for r in rows)
+
+    def record_from(self, stream, n=0):
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools"))
+        import runner
+        verdict, text, _ = runner.audit_answer(stream)
+        return {"n": n, "date": f"2026-12-20T00:{n:02d}", "verdict": "принять", "audit": verdict, "audit_text": text}
+
+    def test_old_single_answer_format(self):
+        """Старый формат (json, одно последнее сообщение): разбор есть — в счёт, ответ хуку — нет."""
+        self.assertTrue(autonomy.reviewed("Проверил scripts/steps.py:40 и tests/test_steps.py.\nИТОГ: чисто"))
+        self.assertFalse(autonomy.reviewed(self.THIN))
+
+    def test_collected_format_review_before_the_hook_reply_counts(self):
+        """Собранный текст: разбор в первом сообщении, последним — ответ хуку. Разбор по всему тексту — в счёт."""
+        rec = self.record_from(self.collected("Проверил scripts/steps.py:40 — граница верна.\nИТОГ: чисто",
+                                              "Понял, ROUTE.md не правлю."))
+        self.assertEqual(rec["audit"], "чисто")
+        self.assertTrue(autonomy.reviewed(rec["audit_text"]))
+        self.assertEqual(autonomy.state([rec])["streak"], 1)
+
+    def test_collected_format_without_any_code_file_is_thin(self):
+        """Собранный текст, где ни в одном сообщении не назван файл кода, — «чисто» без разбора, как и раньше."""
+        rec = self.record_from(self.collected("Посмотрел изменения, всё аккуратно.\nИТОГ: чисто",
+                                              "ROUTE.md не исправлял.\nИТОГ: чисто"))
+        st = autonomy.state([rec])
+        self.assertEqual((rec["audit"], st["streak"], st["recorded"], st["thin"]), ("чисто", 0, 1, 1))
+
+    def test_collected_format_verdict_is_the_last_one(self):
+        """Вердикт — последний «ИТОГ» среди сообщений: брак после чисто сбрасывает серию, чисто после брака — в счёт."""
+        earlier = [clean(i) for i in range(5)]
+        late_bad = self.record_from(self.collected("scripts/a.py в порядке.\nИТОГ: чисто",
+                                                   "Нашёл: scripts/a.py:12 теряет ошибку.\nИТОГ: брак"), n=50)
+        self.assertEqual(autonomy.state(earlier + [late_bad])["streak"], 0)
+        late_ok = self.record_from(self.collected("scripts/a.py:12 — ИТОГ: брак?\nИТОГ: брак",
+                                                  "Перепроверил scripts/a.py:12: ошибка ловится выше.\nИТОГ: чисто"),
+                                   n=51)
+        self.assertEqual(autonomy.state(earlier + [late_ok])["streak"], 6)
 
     def test_v1_data_two_numbers(self):
         st = autonomy.state(autonomy.load([autonomy.RESULTS]))

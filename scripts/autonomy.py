@@ -5,7 +5,9 @@
   autonomy.py streak [--need 59] [--json] [файл.jsonl ...]   — счётчик Ц1 по всем классам
   autonomy.py report [--need 59] [файл.jsonl ...]            — строка на класс для ночного свода
 
-Источники по умолчанию — docs/runs/v1-results.jsonl (задачи В1) и docs/runs/night.jsonl (ночи), какие есть.
+Источники по умолчанию — docs/runs/v1-results.jsonl (задачи В1, из main) и ночи так же, как их считает
+`night.py runs --jsonl`: журнал main и ветки night/* (свои и origin), без проб, подложек и повторов задачи.
+Ветки облака видны после `git fetch origin '+refs/heads/night/*:refs/remotes/origin/night/*'`.
 У записи `verdict` («принять» / «вернуть»), `audit` теневого аудита («чисто» / «брак»), `date`,
 `n` (задача) или `id` (ночь), необязательные `class` (по умолчанию «правка скрипта» — класс задач В1
 и ночей) и `planted`. Ночь без поля `audit` — принятое без аудита.
@@ -54,6 +56,25 @@ def sources():
     return [p for p in (RESULTS, NIGHT) if os.path.exists(p)]
 
 
+def night_rows(root=None):
+    """Ночи для Ц1 — тот же источник, что у `night.py runs --jsonl` (night.ledger_rows): журнал docs/runs/night.jsonl
+    папки root и последняя строка каждой ветки night/* (своей и origin), одна строка на ночь, без проб и подложек,
+    повтор задачи — по первому прогону. Строка ночи живёт на своей ветке до слияния: без веток принятая ночь
+    с теневым аудитом в серию не попала бы. Вне git — только файл. По умолчанию root — корень оболочки."""
+    tools = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools")
+    sys.path.insert(0, tools)
+    try:
+        import night
+    finally:
+        sys.path.remove(tools)
+    return night.ledger_rows(root or ROOT)
+
+
+def default_records():
+    """Записи по умолчанию: задачи В1 из рабочей папки (RESULTS) и ночи с веток (night_rows)."""
+    return (load([RESULTS]) if os.path.exists(RESULTS) else []) + night_rows()
+
+
 def ref(record):
     if record.get("n") is not None:
         return f"задача {record['n']}"
@@ -75,7 +96,10 @@ def audit_text(record):
 
 
 def reviewed(text):
-    """Аудит с разбором: вне строки «ИТОГ» назван хотя бы один проверенный файл кода."""
+    """Аудит с разбором: вне строк «ИТОГ» назван хотя бы один проверенный файл кода.
+
+    Текст — весь, что собран у аудитора: старый формат (одно последнее сообщение) или новый (все сообщения
+    подряд, runner.audit_answer). Вердикт записи (поле audit) — последний «ИТОГ», его ставит тот, кто пишет строку."""
     body = re.sub(r"(?m)^\s*ИТОГ:.*$", "", text or "")
     return bool(CODE.search(body))
 
@@ -181,7 +205,7 @@ def main(argv=None):
     r.add_argument("files", nargs="*")
     r.add_argument("--need", type=int, default=NEED)
     a = p.parse_args(argv)
-    records = load(a.files or sources())
+    records = load(a.files) if a.files else default_records()
     if a.cmd == "report":
         print(report(records, a.need))
         return 0

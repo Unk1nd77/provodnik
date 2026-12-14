@@ -1,8 +1,9 @@
 """Тест приёмки В4 (ROADMAP) через настоящую строку ночи: подложенная находка возвращает класс на контроль.
 
-Строку пишет сам tools/night.py (теневой аудит, 0a3ea8c и 20f05f4), читает scripts/autonomy.py из своих
-источников по умолчанию (v1-results.jsonl и night.jsonl). Ночь — на подменах из tests/test_night.py
-(строитель, приёмка и аудитор без модели), поэтому формат строки — тот, что ночь пишет на самом деле.
+Строку пишет сам tools/night.py (теневой аудит, 0a3ea8c и 20f05f4) на ветку своей ночи, читает
+scripts/autonomy.py из своих источников по умолчанию: v1-results.jsonl и ночи с веток night/* (до слияния
+строка ночи есть только на её ветке). Ночь — на подменах из tests/test_night.py (строитель, приёмка
+и аудитор без модели), поэтому и формат строки, и ветка — те, что ночь пишет на самом деле.
 """
 import io
 import json
@@ -32,12 +33,11 @@ class NightFindingTest(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.v1 = os.path.join(self.tmp.name, "v1-results.jsonl")
-        self.ledger = os.path.join(self.tmp.name, "night.jsonl")
         with open(self.v1, "w", encoding="utf-8") as f:
             for n in range(1, 60):  # класс на выборочном контроле: 59 принятых подряд, у каждого аудит с разбором
                 f.write(json.dumps({"n": n, "date": f"2026-12-01T{n // 60:02d}:{n % 60:02d}", "verdict": "принять",
                                     "audit": "чисто", "audit_text": REVIEW}, ensure_ascii=False) + "\n")
-        for name, value in (("RESULTS", self.v1), ("NIGHT", self.ledger)):
+        for name, value in (("RESULTS", self.v1), ("ROOT", self.night.repo)):
             patcher = mock.patch.object(autonomy, name, value)
             patcher.start()
             self.addCleanup(patcher.stop)
@@ -45,10 +45,7 @@ class NightFindingTest(unittest.TestCase):
     def run_night(self, answer, day):
         self.night.windows, self.night.verdicts = [20], [True]
         self.night.audit_answer = answer
-        row = self.night.ledger_row(test_night.night.night(today=day))
-        with open(self.ledger, "a", encoding="utf-8") as f:
-            f.write(json.dumps(row, ensure_ascii=False) + "\n")
-        return row
+        return self.night.ledger_row(test_night.night.night(today=day))
 
     def report(self):
         out = io.StringIO()
@@ -60,7 +57,7 @@ class NightFindingTest(unittest.TestCase):
         self.assertIn("контроль выборочный", self.report())
         row = self.run_night(("брак", "scripts/a.py:7 граница <= вместо <.\nИТОГ: брак", 0.9), "2026-12-14")
         self.assertEqual((row["verdict"], row["audit"]), ("принять", "брак"))
-        st = autonomy.state(autonomy.load(autonomy.sources()))
+        st = autonomy.state(autonomy.default_records())
         self.assertEqual((st["mode"], st["streak"], st["findings"]), (autonomy.FULL, 0, 1))
         line = self.report()
         self.assertIn("контроль полный", line)
@@ -69,12 +66,12 @@ class NightFindingTest(unittest.TestCase):
     def test_clean_night_with_review_adds_to_the_series(self):
         row = self.run_night(("чисто", REVIEW, 0.5), "2026-12-14")
         self.assertEqual(row["audit"], "чисто")
-        st = autonomy.state(autonomy.load(autonomy.sources()))
+        st = autonomy.state(autonomy.default_records())
         self.assertEqual((st["streak"], st["recorded"], st["mode"]), (60, 60, autonomy.SAMPLE))
 
     def test_clean_night_without_review_does_not_count(self):
         row = self.run_night(("чисто", "Понял, учту.\nИТОГ: чисто", 0.5), "2026-12-14")
-        st = autonomy.state(autonomy.load(autonomy.sources()))
+        st = autonomy.state(autonomy.default_records())
         self.assertEqual((st["streak"], st["recorded"], st["thin"]), (59, 60, 1))
         self.assertEqual(row["audit"], "чисто")
 
