@@ -5,6 +5,7 @@
   python3 tools/night.py queue          # что в очереди
   python3 tools/night.py queue --lint [файл]   # строки очереди без модели: мера названа, файлы есть, мера достижима
   python3 tools/night.py run --tasks 3   # до трёх задач очереди подряд, потолок окна общий
+  python3 tools/night.py run --audit-gate   # аудит до «принять»: брак — один круг строителю, брак снова — «вернуть»
   python3 tools/night.py runs           # Ц3: сколько прогонов подряд дошли до итога (по веткам night/*)
   python3 tools/night.py merge-check [--no-ci] [--out файл.md]   # утром: какие ночные ветки сливать и как
   python3 tools/night.py merge-fix      # посреди git merge ночной ветки: слить журнал и очередь ночей
@@ -691,7 +692,28 @@ def judge_touched(root, before):
     return ""
 
 
-def night(cap=CAP, stop_at=STOP_AT, today=None, task=None, label=None, planted=False, start=None):
+def shadow(log, wt, base, start, cap, stop_at, judge, verdict):
+    """Теневой аудит принятого: пишет audit, audit_text, audit_usd (или audit_skipped). Возвращает вердикт:
+    «сбой», если судья тронут, иначе прежний."""
+    why = over(log, start, cap, stop_at)
+    touched = judge_touched(ROOT, judge)
+    if touched:
+        log["error"], log["stop"] = touched, touched
+        return "сбой"
+    if why:
+        log["audit_skipped"] = "потолок: " + why
+        return verdict
+    log["step"] = "теневой аудит"
+    log["audit"], text, cost = audit(wt, base)
+    log["usd"] += cost
+    log["audit_usd"] = round(log.get("audit_usd", 0) + cost, 3)  # цена аудита отдельно: решать про --audit-gate
+    text = runner.scrub(text)  # журнал и отчёт уходят в публичный репозиторий (угрозы 14.12, п. 10)
+    log["audit_text"] = text if len(text) <= AUDIT_KEEP else text[:AUDIT_KEEP - 600] + "\n…\n" + text[-500:]
+    return verdict
+
+
+def night(cap=CAP, stop_at=STOP_AT, today=None, task=None, label=None, planted=False, start=None,
+          audit_gate=False):
     """Одна ночь. Возвращает строку итога (она же пишется в журнал на ветке ночи).
     task — слова задачи не из очереди (issue «Почини CI»), label — метка в имени ветки (issue-1).
     start — занятость окна в начале всего запуска (--tasks N): потолок общий на все задачи запуска."""
@@ -717,6 +739,8 @@ def night(cap=CAP, stop_at=STOP_AT, today=None, task=None, label=None, planted=F
     base = sh(["git", "rev-parse", "HEAD"], ROOT).stdout.strip()
     log = {"id": run_id, "task": item["text"], "base": base, "rounds": [], "alarms": [], "window": {},
            "forecast": forecast(ROOT), "usd": 0.0}
+    if audit_gate:
+        log["audit_gate"] = True
     if planted:  # подложка — проверка судьи, а не работа класса: autonomy.py не берёт её в счёт Ц1
         log["planted"] = True  # вилка — до первого вызова модели (Ц2)
     log["date"] = datetime.datetime.now().isoformat(timespec="seconds")  # начало работы: вилка названа не позже
@@ -737,7 +761,9 @@ def night(cap=CAP, stop_at=STOP_AT, today=None, task=None, label=None, planted=F
     if start is None:  # нет замера — отсчёт от первого вызова строителя
         start = log["window"].get("five_hour")
     log["start"] = start
-    for attempt in range(1, ROUNDS + 1 if ok else 1):
+    limit, gate_used, attempt = (ROUNDS if ok else 0), False, 0
+    while attempt < limit:
+        attempt += 1
         why = over(log, start, cap, stop_at)
         if why:
             verdict, log["stop"] = "потолок", why
@@ -776,22 +802,26 @@ def night(cap=CAP, stop_at=STOP_AT, today=None, task=None, label=None, planted=F
         verdict = "принять" if passed else "вернуть"
         log["rounds"].append({"verdict": verdict, "builder_error": bool(answer.get("is_error")),
                               "passed": tally(report)})
+        if passed and audit_gate:  # аудит — ступень до «принять»: брак возвращается строителю один раз
+            verdict = shadow(log, wt, base, start, cap, stop_at, judge, verdict)
+            if verdict != "принять" or log.get("audit") != "брак":
+                break
+            log["rounds"][-1]["audit"] = "брак"
+            if gate_used:
+                verdict, log["stop"] = "вернуть", "аудит: брак и после возврата строителю"
+                break
+            gate_used, verdict = True, "вернуть"
+            limit = max(limit, attempt + 1)  # возврат по аудиту — свой круг, сверх кругов приёмки
+            returned = ("Приёмка прошла, но теневой аудит нашёл брак. Исправь его; приёмка и аудит будут снова.\n\n"
+                        + log.get("audit_text", ""))
+            for name in ("audit", "audit_text"):
+                log.pop(name, None)
+            continue
         if passed:
             break
         returned = report.split("=== ДЛЯ СТРОИТЕЛЯ ===")[-1].strip() if report else "приёмка без отчёта"
-    if verdict == "принять":  # Ц1: принятое идёт в счёт, только пройдя теневой аудит
-        why = over(log, start, cap, stop_at)
-        touched = judge_touched(ROOT, judge)
-        if touched:
-            verdict, log["error"], log["stop"] = "сбой", touched, touched
-        elif why:
-            log["audit_skipped"] = "потолок: " + why
-        else:
-            log["step"] = "теневой аудит"
-            log["audit"], text, cost = audit(wt, base)
-            log["usd"] += cost
-            text = runner.scrub(text)  # журнал и отчёт уходят в публичный репозиторий (угрозы 14.12, п. 10)
-            log["audit_text"] = text if len(text) <= AUDIT_KEEP else text[:AUDIT_KEEP - 600] + "\n…\n" + text[-500:]
+    if verdict == "принять" and not audit_gate:  # Ц1: принятое идёт в счёт, только пройдя теневой аудит
+        verdict = shadow(log, wt, base, start, cap, stop_at, judge, verdict)
     log.update(verdict=verdict, usd=round(log["usd"], 3), minutes=round((time.time() - t0) / 60, 1))
     log["run_url"] = log["run_url"] or session_url(wt, base)
     log["score"] = score(log)
@@ -877,7 +907,7 @@ def finish(wt, item, log):
         log["error"] = "коммит отчёта не сделан: " + (done.stderr or done.stdout).strip()[-300:]
 
 
-def nights(count=1, cap=CAP, stop_at=STOP_AT, today=None, planted=False):
+def nights(count=1, cap=CAP, stop_at=STOP_AT, today=None, planted=False, audit_gate=False):
     """До count задач очереди подряд за один запуск (--tasks N): у каждой своя ветка, отчёт и строка журнала,
     потолок окна общий — отсчёт от начала первой задачи. Следующая не начинается, если окно уже у потолка,
     если очередь пуста или задача кончилась сбоем либо потолком. Возвращает строки итогов по порядку."""
@@ -891,7 +921,8 @@ def nights(count=1, cap=CAP, stop_at=STOP_AT, today=None, planted=False):
             if why:
                 logs.append({"verdict": "потолок", "stop": "следующая задача не начата: " + why})
                 break
-        logs.append(night(cap=cap, stop_at=stop_at, today=today, planted=planted, start=start))
+        logs.append(night(cap=cap, stop_at=stop_at, today=today, planted=planted, start=start,
+                          audit_gate=audit_gate))
         if start is None:
             start = logs[-1].get("start")
     return logs
@@ -956,6 +987,8 @@ def main(argv=None):
         opts["label"] = re.sub(r"[^\w-]", "-", args[args.index("--label") + 1])
     if "--plant" in args:
         opts["planted"] = True
+    if "--audit-gate" in args:  # выключено по умолчанию; включать решает владелец (свод В2, 14.12)
+        opts["audit_gate"] = True
     if "--install-hooks" in args:
         sh([sys.executable, os.path.join(ROOT, "scripts", "install_hooks.py")], ROOT)
     count = int(args[args.index("--tasks") + 1]) if "--tasks" in args else 1

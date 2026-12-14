@@ -828,6 +828,48 @@ class NightTest(unittest.TestCase):
         self.assertIn("Брошенные ночи до этой (ветка есть, итога нет): 2026-12-14-13", report)
         self.assertEqual(night.abandoned(self.repo), ["2026-12-14-13"])  # законченная своя — не брошенная
 
+    def test_audit_gate_returns_defect_to_builder_once_then_accepts_clean(self):
+        """Свод В2, 14.12: двое из четырёх принятых с аудитом — брак. Под --audit-gate брак уходит строителю."""
+        prompts = []
+        def builder(prompt, wt):
+            prompts.append(prompt)
+            return {"total_cost_usd": 0.5}, {"five_hour": 20}
+        answers = [("брак", "scripts/cost.py:181 пропускает пробел\nИТОГ: брак", 0.3), ("чисто", "ИТОГ: чисто", 0.2)]
+        self.audit = lambda wt, base: answers.pop(0)
+        self.verdicts = [True, True]
+        with mock.patch.object(night, "builder", builder), mock.patch.object(night, "audit", self.audit):
+            log = night.night(today="2026-12-14", audit_gate=True)
+        self.assertEqual((log["verdict"], log["audit"], log["audit_usd"]), ("принять", "чисто", 0.5))
+        self.assertEqual([r.get("audit") for r in log["rounds"]], ["брак", None])
+        self.assertIn("теневой аудит нашёл брак", prompts[1])
+        self.assertIn("scripts/cost.py:181 пропускает пробел", prompts[1])
+        self.assertTrue(log["audit_gate"])
+
+    def test_audit_gate_defect_twice_is_return(self):
+        answers = [("брак", "ИТОГ: брак", 0.3), ("брак", "опять\nИТОГ: брак", 0.3)]
+        self.windows, self.verdicts = [20, 20], [True, True]
+        with mock.patch.object(night, "audit", lambda wt, base: answers.pop(0)):
+            log = night.night(today="2026-12-14", audit_gate=True)
+        self.assertEqual(log["verdict"], "вернуть")
+        self.assertEqual(log["stop"], "аудит: брак и после возврата строителю")
+        self.assertEqual(len(log["rounds"]), 2)
+
+    def test_without_audit_gate_defect_stays_accepted_as_before(self):
+        self.windows, self.verdicts = [20], [True]
+        self.audit_answer = ("брак", "ИТОГ: брак", 0.3)
+        log = night.night(today="2026-12-14")
+        self.assertEqual((log["verdict"], log["audit"], len(log["rounds"]), self.calls), ("принять", "брак", 1, 1))
+        self.assertNotIn("audit_gate", log)
+        self.assertEqual(log["audit_usd"], 0.3)
+
+    def test_audit_gate_flag_reaches_the_night(self):
+        seen = []
+        with mock.patch.object(night, "night", lambda **kw: seen.append(kw) or {"verdict": "очередь пуста"}), \
+                contextlib.redirect_stdout(io.StringIO()):
+            night.main(["run", "--audit-gate"])
+            night.main(["run"])
+        self.assertEqual([kw.get("audit_gate", False) for kw in seen], [True, False])
+
     def test_same_branch_local_and_origin_is_one_run(self):
         self.windows, self.verdicts = [20], [True]
         log = night.night(today="2026-12-14")
