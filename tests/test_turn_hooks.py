@@ -416,6 +416,26 @@ class BriefTests(Stand):
         self.say_agent("я" * 300)
         self.assertIsNone(self.stop(STOP, self.stop_event(cwd=self.elsewhere)))
 
+    def test_message_from_another_session_starts_a_new_turn(self):
+        """Ночь 14.12: сообщение сессии — запись isMeta с turnOrigin; итог прошлого хода прибавлялся (85 → 240)."""
+        self.say_user("сделай")
+        self.say_agent("я" * 124)
+        self.say_user("Another Claude session sent a message: …")
+        self.rows[-1].update(isMeta=True, turnOrigin="task_notification")
+        self.say_agent("ю" * 115)
+        self.assertIsNone(self.stop(STOP, self.stop_event(cwd=self.elsewhere)))
+        self.say_agent("ю" * 151)
+        self.assertIn("151 знаков", self.stop(STOP, self.stop_event(cwd=self.elsewhere)) or "")
+
+    def test_only_the_last_agent_message_counts(self):
+        """Ответ, переписанный после отказа хука, не складывается с прежним: считается одно сообщение агента."""
+        self.say_user("сделай")
+        self.say_agent("я" * 140)
+        self.say_user("Stop hook feedback: …")
+        self.rows[-1]["isMeta"] = True
+        self.say_agent("ю" * 140)
+        self.assertIsNone(self.stop(STOP, self.stop_event(cwd=self.elsewhere)))
+
     def test_role_process_gets_no_law_checks(self):
         """Опыт 3 (13.12): хук в процессе разведчика требовал «До кода» и портил карточку."""
         self.assertIsNone(self.brief("я" * 300, env={"PROVODNIK_ROLE": "scout"}))

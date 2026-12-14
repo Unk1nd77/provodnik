@@ -93,13 +93,18 @@ NOT_HUMAN = ("sdk", "peer")  # ход начат программой (claude -p
 
 
 def final_text(transcript):
-    """Итог хода (текст агента после последнего вызова инструмента) и кто начал ход (turnOrigin)."""
+    """Итог хода — текст последнего сообщения агента после последнего вызова инструмента — и кто начал ход.
+
+    Ночь 14.12: сообщение другой сессии приходит записью isMeta с turnOrigin «peer»; её пропускали, и итог
+    прошлого хода прибавлялся к новому (85 знаков считались как 240). Новый ход — любая запись человека или
+    другой сессии с turnOrigin; отклик хука и текст скилла (isMeta без turnOrigin) ход не начинают. Считается
+    одно сообщение агента (message.id): переписанный после отказа итог не складывается с прежним."""
     try:
         with open(transcript, errors="ignore") as handle:
             lines = handle.readlines()[-400:]
     except OSError:
         return "", None
-    texts, origin = [], None
+    texts, origin, current = [], None, None
     for line in lines:
         try:
             item = json.loads(line)
@@ -109,18 +114,21 @@ def final_text(transcript):
             continue
         message = item.get("message") if isinstance(item.get("message"), dict) else {}
         content = message.get("content")
-        if item.get("isMeta"):  # текст скилла, отклик хука — не новый ход и не человек (опыт 2, 13.12)
+        if item.get("isMeta") and not item.get("turnOrigin"):  # текст скилла, отклик хука — не новый ход (опыт 2)
             continue
         if item.get("type") == "user" and (isinstance(content, str) or any(
                 isinstance(c, dict) and c.get("type") == "text" for c in content or [])):
-            texts, origin = [], item.get("turnOrigin")
+            texts, origin, current = [], item.get("turnOrigin"), None
         elif item.get("type") == "assistant" and isinstance(content, list):
+            ident = message.get("id")
             for part in content:
                 if not isinstance(part, dict):
                     continue
                 if part.get("type") == "tool_use":
                     texts = []
                 elif part.get("type") == "text" and (part.get("text") or "").strip():
+                    if ident != current:  # новое сообщение агента: итог — только оно
+                        texts, current = [], ident
                     texts.append(part["text"].strip())
     return "\n".join(texts), origin
 
