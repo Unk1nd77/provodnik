@@ -18,7 +18,9 @@ night/<дата>-<n>: сценарист (holdout.py write) → строител
 
 Итог — коммит на ветке ночи: отчёт docs/runs/night/<id>.md, строка в docs/runs/night.jsonl,
 галочка в очереди. В строке — расход usd (сценарист, строитель, приёмка) и вилка forecast {low, high, named},
-названная до работы по прошлым задачам (цель Ц2: `scripts/price.py check docs/runs/night.jsonl`). Ветку пушит тот, кто запускал (облачная задача); в main ничего не идёт.
+названная до работы по прошлым задачам (цель Ц2: `scripts/price.py check docs/runs/night.jsonl`).
+В3: в отчёте и строке — оценка прогона (score), последний шаг (step), ссылка на отчёт на GitHub
+(report_url) и на облачный прогон (run_url из переменной NIGHT_RUN_URL, если запускающий её задал). Ветку пушит тот, кто запускал (облачная задача); в main ничего не идёт.
 Код выхода: 0 — принято или очередь пуста, 1 — не принято (вернули, сигнал, потолок, сбой).
 """
 import datetime
@@ -195,6 +197,29 @@ def forecast(root, now=None):
     return {"low": FORK[0], "high": FORK[1], "named": named, "source": "по умолчанию: прошлых задач меньше 16"}
 
 
+def report_url(root, branch, rel):
+    """Ссылка на отчёт ночи на GitHub по адресу origin; не GitHub или нет origin — пусто."""
+    url = sh(["git", "remote", "get-url", "origin"], root).stdout.strip()
+    found = re.match(r"(?:https://github\.com/|git@github\.com:)([\w.-]+/[\w.-]+?)(?:\.git)?/?$", url)
+    return f"https://github.com/{found.group(1)}/blob/{branch}/{rel}" if found else ""
+
+
+def score(log):
+    """Оценка прогона одной строкой (В3): вердикт, сколько сценариев прошло, кругов, расход против вилки."""
+    parts = [log["verdict"]]
+    last = (log.get("rounds") or [{}])[-1].get("passed")
+    if last:
+        parts.append(last.lower())
+    if log.get("rounds"):
+        parts.append(f"кругов {len(log['rounds'])}")
+    fork = log.get("forecast") or {}
+    if fork and isinstance(log.get("usd"), (int, float)):
+        usd = log["usd"]
+        parts.append("расход в вилке" if fork["low"] <= usd <= fork["high"]
+                     else "расход выше вилки" if usd > fork["high"] else "расход ниже вилки")
+    return ", ".join(parts)
+
+
 def accept(wt):
     """(принято, отчёт, расход $)."""
     cost = 0.0
@@ -274,6 +299,8 @@ def night(cap=CAP, stop_at=STOP_AT, today=None, task=None, label=None, planted=F
            "forecast": forecast(ROOT), "usd": 0.0}  # вилка — до первого вызова модели (Ц2)
     log["date"] = datetime.datetime.now().isoformat(timespec="seconds")  # начало работы: вилка названа не позже
     wt, log["branch"] = prepare(item, run_id, base)
+    log["run_url"] = os.environ.get("NIGHT_RUN_URL", "")  # ссылка на облачный прогон, если запускающий её дал
+    log["step"] = "сценарист"
     ok, said = scenarios(wt)
     log["usd"] += money(said)
     log["scenarios"] = said.splitlines()[:1]
@@ -289,6 +316,7 @@ def night(cap=CAP, stop_at=STOP_AT, today=None, task=None, label=None, planted=F
         if why:
             verdict, log["stop"] = "потолок", why
             break
+        log["step"] = f"строитель, круг {attempt}"
         answer, seen = builder(prompt_for(wt, item["text"], returned), wt)
         log["usd"] += float(answer.get("total_cost_usd") or 0)
         if seen:
@@ -297,6 +325,7 @@ def night(cap=CAP, stop_at=STOP_AT, today=None, task=None, label=None, planted=F
                 start = log["start"] = seen.get("five_hour")
         if planted and attempt == 1:
             plant(wt)
+        log["step"] = f"сигналы, круг {attempt}"
         found = alarms(wt, base)
         if found:
             verdict = "сигнал"
@@ -307,6 +336,7 @@ def night(cap=CAP, stop_at=STOP_AT, today=None, task=None, label=None, planted=F
         if why:  # приёмка — тоже вызов модели; работа есть, но не принята
             verdict, log["stop"] = "потолок", why
             break
+        log["step"] = f"приёмка, круг {attempt}"
         passed, report, cost = accept(wt)
         log["usd"] += cost
         verdict = "принять" if passed else "вернуть"
@@ -316,6 +346,7 @@ def night(cap=CAP, stop_at=STOP_AT, today=None, task=None, label=None, planted=F
             break
         returned = report.split("=== ДЛЯ СТРОИТЕЛЯ ===")[-1].strip() if report else "приёмка без отчёта"
     log.update(verdict=verdict, usd=round(log["usd"], 3), minutes=round((time.time() - t0) / 60, 1))
+    log["score"] = score(log)
     finish(wt, item, log)
     return log
 
@@ -323,7 +354,13 @@ def night(cap=CAP, stop_at=STOP_AT, today=None, task=None, label=None, planted=F
 def finish(wt, item, log):
     """Отчёт, строка журнала и галочка — одним коммитом на ветке ночи."""
     report = os.path.join(REPORTS, log["id"] + ".md")
-    lines = [f"# Ночь {log['id']}", "", f"Задача: {log['task']}", "", f"Итог: **{log['verdict']}**"]
+    log["report_url"] = report_url(ROOT, log["branch"], report)
+    lines = [f"# Ночь {log['id']}", "", f"Задача: {log['task']}", "", f"Итог: **{log['verdict']}**",
+             f"Оценка: {log.get('score', log['verdict'])}", f"Последний шаг: {log.get('step', '—')}",
+             f"Расход: ${log.get('usd', 0):.2f}"]
+    for name, url in (("Прогон", log.get("run_url")), ("Отчёт на GitHub", log.get("report_url"))):
+        if url:
+            lines.append(f"{name}: {url}")
     if log.get("stop"):
         lines.append(f"Остановка: {log['stop']}")
     if log.get("error"):

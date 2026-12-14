@@ -237,6 +237,41 @@ class NightTest(unittest.TestCase):
         self.assertEqual(night.money("…записано. Стоило $0.42."), 0.42)
         self.assertEqual(night.money("без строки"), 0.0)
 
+    def test_run_has_link_step_spend_and_score(self):
+        """В3: у каждого прогона в отчёте и в журнале — ссылка, шаг, расход и оценка."""
+        self.git(self.repo, "remote", "add", "origin", "https://github.com/owner/prov.git")
+        self.windows, self.verdicts = [20, 30], [False, True]
+        with mock.patch.dict(os.environ, {"NIGHT_RUN_URL": "https://claude.ai/code/session_x"}):
+            log = night.night(today="2026-12-14")
+        row = self.ledger_row(log)
+        self.assertEqual(row["report_url"],
+                         f"https://github.com/owner/prov/blob/{log['branch']}/docs/runs/night/{log['id']}.md")
+        self.assertEqual(row["run_url"], "https://claude.ai/code/session_x")
+        self.assertEqual(row["step"], "приёмка, круг 2")
+        self.assertEqual(row["score"], "принять, пройдено: 5 из 5, кругов 2, расход в вилке")
+        text = self.branch_file(log, f"docs/runs/night/{log['id']}.md")
+        for line in ("Оценка: принять, пройдено: 5 из 5", "Последний шаг: приёмка, круг 2", "Расход: $1.50",
+                     "Прогон: https://claude.ai/code/session_x", "Отчёт на GitHub: https://github.com/owner/prov/"):
+            self.assertIn(line, text)
+
+    def test_step_shows_where_the_night_stopped(self):
+        self.windows = [10]
+        self.found = [[{"kind": "проглоченная ошибка", "file": "scripts/a.py", "line": 7, "text": "except: pass"}]]
+        row = self.ledger_row(night.night())
+        self.assertEqual((row["step"], row["score"]), ("сигналы, круг 1", "сигнал, расход в вилке"))
+
+    def test_score_says_spend_above_fork(self):
+        log = {"verdict": "вернуть", "rounds": [{"passed": "Пройдено: 3 из 5"}] * 3, "usd": 4.0,
+               "forecast": {"low": 0.5, "high": 3.0}}
+        self.assertEqual(night.score(log), "вернуть, пройдено: 3 из 5, кругов 3, расход выше вилки")
+
+    def test_report_url_only_for_github(self):
+        self.assertEqual(night.report_url(self.repo, "night/x", "r.md"), "")  # нет origin
+        self.git(self.repo, "remote", "add", "origin", "git@github.com:o/r.git")
+        self.assertEqual(night.report_url(self.repo, "night/x", "r.md"), "https://github.com/o/r/blob/night/x/r.md")
+        self.git(self.repo, "remote", "set-url", "origin", "https://gitlab.com/o/r.git")
+        self.assertEqual(night.report_url(self.repo, "night/x", "r.md"), "")
+
     def test_empty_queue_does_nothing(self):
         with open(os.path.join(self.repo, night.QUEUE), "w") as handle:
             handle.write("- [x] всё сделано\n")
