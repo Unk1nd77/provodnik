@@ -56,11 +56,13 @@ class NightTest(unittest.TestCase):
         self.calls = 0
         self.real_alarms = night.alarms
         self.real_audit = night.audit
+        self.real_fences = night.fences_on
         self.start = []     # занятость окна по замеру до строителя
         self.audits = []    # вызовы теневого аудитора: (wt, base)
         self.audit_answer = ("чисто", "Проверил scripts/a.py:3 и tests/test_a.py — находок нет.\nИТОГ: чисто", 0.0)
         for name, fake in (("builder", self.fake_builder), ("scenarios", lambda wt: (True, "Сценариев: 5")),
                            ("accept", self.fake_accept), ("audit", self.fake_audit),
+                           ("fences_on", lambda home=None: ""),
                            ("probe", lambda wt: {"five_hour": self.start.pop(0)} if self.start else {}), ("alarms", lambda wt, base: self.found.pop(0) if self.found else [])):
             patcher = mock.patch.object(night, name, fake)
             patcher.start()
@@ -716,6 +718,59 @@ class NightTest(unittest.TestCase):
             warnings.simplefilter("error", ResourceWarning)
             night.ledger_rows(self.repo)
             gc.collect()
+
+    def test_night_without_fences_does_not_start(self):
+        """Угрозы 14.12, п. 2: без хуков у строителя голый Bash без сторожа."""
+        with mock.patch.object(night, "fences_on", self.real_fences):
+            with mock.patch.dict(os.environ, {"HOME": os.path.dirname(self.repo)}):
+                log = night.night(today="2026-12-14")
+        self.assertEqual(log["verdict"], "сбой")
+        self.assertIn("ограды не стоят", log["error"])
+        self.assertEqual((self.calls, self.git(self.repo, "branch", "--list", "night/*")), (0, ""))
+
+    def test_fences_found_in_settings_hooks_or_plugin(self):
+        home = os.path.dirname(self.repo)
+        os.makedirs(os.path.join(home, ".claude"))
+        settings = os.path.join(home, ".claude", "settings.json")
+        for data, ok in (({"hooks": {"PreToolUse": [{"hooks": [{"command": "python3 /x/scripts/hooks/guard.py"},
+                                                                {"command": "python3 /x/scripts/hooks/gate.py"}]}]}}, True),
+                         ({"hooks": {"PreToolUse": [{"hooks": [{"command": "python3 /x/scripts/hooks/guard.py"}]}]}}, False),
+                         ({"enabledPlugins": {"provodnik@market": True}}, True),
+                         ({"enabledPlugins": {"provodnik@market": False}}, False)):
+            with open(settings, "w") as handle:
+                json.dump(data, handle)
+            self.assertEqual(self.real_fences(home) == "", ok, data)
+        with open(settings, "w") as handle:
+            handle.write("не json")
+        self.assertIn("ограды не стоят", self.real_fences(home))
+
+    def test_builder_touching_the_judge_in_root_stops_the_night(self):
+        """Угрозы 14.12, п. 1: судья (holdout.py, alarms.py, night.py) идёт из ROOT; строитель правит его в ту же ночь."""
+        def builder(prompt, wt):
+            self.calls += 1
+            with open(os.path.join(self.repo, "docs", "runs", "night-queue.md"), "a") as handle:
+                handle.write("правка судьи\n")  # любой файл ROOT: в настоящей ночи — scripts/holdout.py
+            return {"total_cost_usd": 0.5}, {"five_hour": 20}
+        accepted = []
+        with mock.patch.object(night, "builder", builder), \
+                mock.patch.object(night, "accept", lambda wt: accepted.append(wt) or (True, "", 0.0)):
+            log = night.night(today="2026-12-14")
+        self.assertEqual((log["verdict"], accepted, self.audits), ("сбой", [], []))
+        self.assertIn("судья тронут", log["error"])
+        self.assertIn("night-queue.md", log["error"])
+
+    def test_judge_head_moved_is_caught(self):
+        before = night.judge_state(self.repo)
+        self.assertEqual(night.judge_touched(self.repo, before), "")
+        self.git(self.repo, "commit", "-q", "--allow-empty", "-m", "сдвиг")
+        self.assertIn("HEAD", night.judge_touched(self.repo, before))
+
+    def test_audit_text_is_scrubbed_before_the_ledger(self):
+        self.windows, self.verdicts = [20], [True]
+        self.audit_answer = ("чисто", "scripts/a.py ок; GITHUB_TOKEN=" + "ghp" + "_" + "abcdefghijklmnopqrstuvwxyz0123" + "\nИТОГ: чисто", 0.0)
+        row = self.ledger_row(night.night(today="2026-12-14"))
+        self.assertNotIn("ghp_abc", row["audit_text"])
+        self.assertIn("GITHUB_TOKEN=[вычищено]", row["audit_text"])
 
     def test_same_branch_local_and_origin_is_one_run(self):
         self.windows, self.verdicts = [20], [True]

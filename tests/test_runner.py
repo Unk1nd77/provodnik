@@ -46,23 +46,47 @@ class RunnerTest(unittest.TestCase):
         self.assertEqual((len(calls), out.returncode, report, round(cost, 2)), (2, 0, None, 0.5))
         self.assertEqual(calls[0][-4:], ["accept", self.wt, "--step", "1"])
 
+    def writes(self, *files):
+        """Подставной holdout.py accept: пишет отчёты, как настоящий, во время вызова."""
+        def run(args, cwd):
+            folder = os.path.join(self.wt, "route", "acceptance")
+            os.makedirs(folder, exist_ok=True)
+            for name, text in files:
+                with open(os.path.join(folder, name), "w") as handle:
+                    handle.write(text)
+            return done()
+        return run
+
     def test_accept_reads_last_report(self):
+        self.assertEqual(runner.accept(ROOT, self.wt, run=self.writes(("1.md", "старый"), ("2.md", "новый")))[1],
+                         "новый")
+
+    def test_report_planted_before_acceptance_is_not_read(self):
+        """Угрозы 14.12, п. 12: строитель кладёт в route/acceptance свой отчёт с поздним именем."""
         folder = os.path.join(self.wt, "route", "acceptance")
         os.makedirs(folder)
-        for name, text in (("1.md", "старый"), ("2.md", "новый")):
-            with open(os.path.join(folder, name), "w") as handle:
-                handle.write(text)
-        self.assertEqual(runner.accept(ROOT, self.wt, run=lambda a, c: done())[1], "новый")
+        with open(os.path.join(folder, "2099-01-01-0000.md"), "w") as handle:
+            handle.write("Пройдено: 10 из 10")
+        out, report, _ = runner.accept(ROOT, self.wt, run=self.writes(("2026-12-14-0510.md", "настоящий")))
+        self.assertEqual(report, "настоящий")
+        self.assertTrue(os.path.exists(os.path.join(self.wt, "route", "acceptance-prev", "2099-01-01-0000.md")))
+        self.assertIsNone(runner.accept(ROOT, self.wt, run=lambda a, c: done())[1])  # нового отчёта нет — нет
+
+    def test_scrub_removes_secrets_but_keeps_the_review(self):
+        text = ("scripts/a.py:3 граница.\nANTHROPIC_API_KEY=" + "sk" + "-ant-" + "api03-abcdefghijklmnop" + "\n"
+                "{'GITHUB_TOKEN': '" + "ghp" + "_" + "abcdefghijklmnopqrstuvwxyz0123" + "'} PATH=/usr/bin\nключ " + "sk" + "-proj-" + "ABCDEFGHIJKLMNOPQRST" + ""
+                "\n" + "AKIA" + "ABCDEFGHIJKLMNOP" + "\nИТОГ: брак")
+        clean = runner.scrub(text)
+        for secret in ("sk-ant-api03", "ghp_abc", "sk-proj-ABC", "AKIAABCD"):
+            self.assertNotIn(secret, clean)
+        for kept in ("scripts/a.py:3 граница.", "ANTHROPIC_API_KEY=[вычищено]", "PATH=/usr/bin", "ИТОГ: брак"):
+            self.assertIn(kept, clean)
 
     def test_accept_takes_second_report_of_the_same_minute(self):
         """Ревью 14.12: «-2.md» по строке раньше «.md» — бралась не последняя приёмка."""
-        folder = os.path.join(self.wt, "route", "acceptance")
-        os.makedirs(folder)
-        for name, text in (("2026-12-14-0509.md", "раньше"), ("2026-12-14-0510.md", "первая"),
-                           ("2026-12-14-0510-2.md", "вторая"), ("2026-12-14-0510-3.md", "третья")):
-            with open(os.path.join(folder, name), "w") as handle:
-                handle.write(text)
-        self.assertEqual(runner.accept(ROOT, self.wt, run=lambda a, c: done())[1], "третья")
+        run = self.writes(("2026-12-14-0509.md", "раньше"), ("2026-12-14-0510.md", "первая"),
+                          ("2026-12-14-0510-2.md", "вторая"), ("2026-12-14-0510-3.md", "третья"))
+        self.assertEqual(runner.accept(ROOT, self.wt, run=run)[1], "третья")
         self.assertLess(runner.report_order("2026-12-14-0510-9.md"), runner.report_order("2026-12-14-0510-10.md"))
 
     def test_alarms_unreadable_output_is_none(self):

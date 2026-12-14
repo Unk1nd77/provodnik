@@ -634,11 +634,51 @@ def over(log, start, cap, stop_at):
     return ""
 
 
+def fences_on(home=None):
+    """Стоят ли ограды Проводника для `claude -p` этой машины (угрозы 14.12, п. 2, 3, 7): guard и gate в хуках
+    ~/.claude/settings.json (так ставит --install-hooks) или включён плагин provodnik. Пусто — стоят, иначе причина."""
+    path = os.path.join(home or os.path.expanduser("~"), ".claude", "settings.json")
+    try:
+        with open(path) as handle:
+            data = json.load(handle)
+    except (OSError, ValueError):
+        return f"ограды не стоят: нет {path} — запускать с --install-hooks"
+    data = data if isinstance(data, dict) else {}
+    hooks = json.dumps(data.get("hooks") or {})
+    if all(f"scripts/hooks/{name}.py" in hooks for name in ("guard", "gate")):
+        return ""
+    plugins = data.get("enabledPlugins") or {}
+    if isinstance(plugins, dict) and any(str(k).split("@")[0] == "provodnik" and v for k, v in plugins.items()):
+        return ""
+    return f"ограды не стоят: в {path} нет хуков guard и gate Проводника — запускать с --install-hooks"
+
+
+def judge_state(root):
+    """Снимок судьи: коммит и незакоммиченное в ROOT, откуда идут holdout.py, alarms.py и сам night.py."""
+    status = sh(["git", "status", "--porcelain"], root).stdout
+    diff = sh(["git", "diff", "HEAD"], root).stdout
+    return sh(["git", "rev-parse", "HEAD"], root).stdout.strip(), status, diff
+
+
+def judge_touched(root, before):
+    """Угрозы 14.12, п. 1: строитель с голым Bash может поправить судью в ROOT на эту же ночь. Пусто — не тронут."""
+    head, status, diff = judge_state(root)
+    if head != before[0]:
+        return f"судья тронут: HEAD в {root} сдвинут с {before[0][:7]} на {head[:7]}"
+    if (status, diff) != before[1:]:
+        changed = sorted(set(status.splitlines()) ^ set(before[1].splitlines())) or ["изменён diff"]
+        return f"судья тронут: в {root} изменено — " + "; ".join(line.strip() for line in changed)[:300]
+    return ""
+
+
 def night(cap=CAP, stop_at=STOP_AT, today=None, task=None, label=None, planted=False, start=None):
     """Одна ночь. Возвращает строку итога (она же пишется в журнал на ветке ночи).
     task — слова задачи не из очереди (issue «Почини CI»), label — метка в имени ветки (issue-1).
     start — занятость окна в начале всего запуска (--tasks N): потолок общий на все задачи запуска."""
     t0 = time.time()
+    unguarded = fences_on()
+    if unguarded:  # без оград у строителя голый Bash без сторожа — ночь не начинается
+        return {"verdict": "сбой", "error": unguarded}
     if task:
         item = {"n": label or "task", "text": task.strip(), "lines": None}
     else:
@@ -658,6 +698,7 @@ def night(cap=CAP, stop_at=STOP_AT, today=None, task=None, label=None, planted=F
         log["planted"] = True  # вилка — до первого вызова модели (Ц2)
     log["date"] = datetime.datetime.now().isoformat(timespec="seconds")  # начало работы: вилка названа не позже
     wt, log["branch"] = prepare(item, run_id, base)
+    judge = judge_state(ROOT)  # снимок до строителя: сигналы, приёмка и аудит идут, только если судья нетронут
     log["run_url"] = os.environ.get("NIGHT_RUN_URL", "")  # ссылка на облачный прогон, если запускающий её дал
     log["step"] = "сценарист"
     ok, said = scenarios(wt)
@@ -685,6 +726,10 @@ def night(cap=CAP, stop_at=STOP_AT, today=None, task=None, label=None, planted=F
                 start = log["start"] = seen.get("five_hour")
         if planted and attempt == 1:
             plant(wt)
+        touched = judge_touched(ROOT, judge)
+        if touched:
+            verdict, log["error"], log["stop"] = "сбой", touched, touched
+            break
         log["step"] = f"сигналы, круг {attempt}"
         found = alarms(wt, base)
         if found:
@@ -695,6 +740,10 @@ def night(cap=CAP, stop_at=STOP_AT, today=None, task=None, label=None, planted=F
         why = over(log, start, cap, stop_at)
         if why:  # приёмка — тоже вызов модели; работа есть, но не принята
             verdict, log["stop"] = "потолок", why
+            break
+        touched = judge_touched(ROOT, judge)
+        if touched:
+            verdict, log["error"], log["stop"] = "сбой", touched, touched
             break
         log["step"] = f"приёмка, круг {attempt}"
         passed, report, cost = accept(wt)
@@ -707,12 +756,16 @@ def night(cap=CAP, stop_at=STOP_AT, today=None, task=None, label=None, planted=F
         returned = report.split("=== ДЛЯ СТРОИТЕЛЯ ===")[-1].strip() if report else "приёмка без отчёта"
     if verdict == "принять":  # Ц1: принятое идёт в счёт, только пройдя теневой аудит
         why = over(log, start, cap, stop_at)
-        if why:
+        touched = judge_touched(ROOT, judge)
+        if touched:
+            verdict, log["error"], log["stop"] = "сбой", touched, touched
+        elif why:
             log["audit_skipped"] = "потолок: " + why
         else:
             log["step"] = "теневой аудит"
             log["audit"], text, cost = audit(wt, base)
             log["usd"] += cost
+            text = runner.scrub(text)  # журнал и отчёт уходят в публичный репозиторий (угрозы 14.12, п. 10)
             log["audit_text"] = text if len(text) <= AUDIT_KEEP else text[:AUDIT_KEEP - 600] + "\n…\n" + text[-500:]
     log.update(verdict=verdict, usd=round(log["usd"], 3), minutes=round((time.time() - t0) / 60, 1))
     log["run_url"] = log["run_url"] or session_url(wt, base)

@@ -8,6 +8,7 @@ night.py и v1.py вызывают отсюда через свои обёртк
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 
@@ -86,8 +87,38 @@ def report_order(name):
     return (found.group(1), int(found.group(2) or 1)) if found else (name[:-len(".md")], 0)
 
 
+def clear_reports(wt):
+    """Перед приёмкой прежние отчёты уходят в route/acceptance-prev/: иначе строитель мог положить в
+    route/acceptance/ свой файл с поздним именем, и его «Пройдено» попало бы в журнал (угрозы 14.12, п. 12)."""
+    folder = os.path.join(wt, "route", "acceptance")
+    if not os.path.isdir(folder):
+        return
+    keep = os.path.join(wt, "route", "acceptance-prev")
+    os.makedirs(keep, exist_ok=True)
+    for name in os.listdir(folder):
+        target, n = os.path.join(keep, name), 1
+        while os.path.exists(target):
+            n += 1
+            target = os.path.join(keep, f"{n}-{name}")
+        shutil.move(os.path.join(folder, name), target)
+
+
+SECRET = re.compile(r"(sk-ant-[\w-]{8,}|sk-[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_\w{20,}"
+                    r"|AKIA[0-9A-Z]{16}|xox[abprs]-[\w-]{10,}|eyJ[\w-]{10,}\.[\w-]{10,}\.[\w-]{10,})")
+SECRET_VAR = re.compile(r"(?i)\b([A-Z0-9_]*(?:KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL|AUTH|COOKIE)[A-Z0-9_]*)"
+                        r"(['\"]?\s*[:=]\s*['\"]?)([^\s'\",}]{4,})")
+
+
+def scrub(text):
+    """Вычистить из текста секреты до записи в публичный журнал: токены по виду и значения переменных
+    с KEY/TOKEN/SECRET/PASSWORD в имени («ANTHROPIC_API_KEY=…», "'token': '…'"). Имя остаётся, значение — нет."""
+    text = SECRET.sub("[вычищено]", text or "")
+    return SECRET_VAR.sub(lambda m: m.group(1) + m.group(2) + "[вычищено]", text)
+
+
 def accept(root, wt, run=sh):
     """Приёмщик: (вывод последнего вызова, последний отчёт или None — отчёта нет, расход $)."""
+    clear_reports(wt)
     cost = 0.0
     for _ in range(2):  # приёмщик иногда не отделяет часть для строителя — один повтор
         out = holdout(root, wt, "accept", wt, "--step", "1", run=run)
