@@ -187,6 +187,33 @@ class FenceAndSecretTest(AlarmsTest):
         self.put("docs/runs/night-queue.md", "- [x] всё сделано\n")
         self.assertIn("правка ограды", self.kinds())
 
+    def test_paired_test_and_own_queue_line_are_not_fence_edits(self):
+        """Седьмая очередь: ночь про alarms.py правит tests/test_alarms.py; ночь отмечает свою строку очереди."""
+        task = "`alarms.py`: `--limit` с не-числом печатает справку и выходит с кодом 2"
+        self.put("docs/runs/night-queue.md", f"- [ ] {task}\n- [ ] другая задача\n")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "очередь")
+        self.base = subprocess.run(["git", "-C", self.p, "rev-parse", "HEAD"], capture_output=True,
+                                   text=True).stdout.strip()
+        self.words(f"Слова владельца (ночь 2026-12-15-1): {task}\n")
+        self.put("tests/test_alarms.py", "x = 1\n")
+        self.put("docs/runs/night-queue.md", f"- [x] {task}\n- [ ] другая задача\n")
+        self.assertNotIn("правка ограды", self.kinds())
+        self.put("docs/runs/night-queue.md", f"- [x] {task}\n- [x] другая задача\n")  # чужая строка — ограда
+        self.assertEqual([a["file"] for a in alarms.scan(self.p, self.base) if a["kind"] == "правка ограды"],
+                         ["docs/runs/night-queue.md"])
+        self.put("docs/runs/night-queue.md", f"- [ ] {task}\n- [ ] другая задача\n")
+        self.put("tests/test_hooks.py", "x = 1\n")  # тест судьи, не парный названному — ограда
+        self.assertEqual([a["file"] for a in alarms.scan(self.p, self.base) if a["kind"] == "правка ограды"],
+                         ["tests/test_hooks.py"])
+
+    def test_named_rules(self):
+        self.assertTrue(alarms.named("tests/test_alarms.py", "правка alarms.py"))
+        self.assertTrue(alarms.named("scripts/holdout.py", "у holdout.py справка"))
+        self.assertFalse(alarms.named("tests/test_hooks.py", "правка alarms.py"))
+        self.assertFalse(alarms.named("scripts/test_alarms.py", "правка alarms.py"))
+        self.assertFalse(alarms.own_queue_line([], "x"))
+
     def test_token_in_commit_message_is_a_signal(self):
         self.put("app.py", "def f(x):\n    return x + 2\n")
         self.git("add", "app.py")

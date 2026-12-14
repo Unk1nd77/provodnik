@@ -63,8 +63,23 @@ def words_of(project):
         return ""
 
 
+QUEUE = "docs/runs/night-queue.md"
+
+
 def named(path, words):
-    return path in words or os.path.basename(path) in words
+    """Файл назван в словах задачи: путь, имя или парный тест — tests/test_<имя>.py к названному <имя>.py
+    (ночь про alarms.py по делу правит tests/test_alarms.py)."""
+    name = os.path.basename(path)
+    if path in words or name in words:
+        return True
+    return path.startswith("tests/") and name.startswith("test_") and name[len("test_"):] in words
+
+
+def own_queue_line(changes, words):
+    """Правка очереди ночей — только своя строка: каждая изменённая строка — это слова задачи (с галочкой или без)."""
+    lines = [text for path, _, _, text in changes if path == QUEUE]
+    core = [re.sub(r"^\s*-\s*\[[ x]\]\s*", "", text).strip() for text in lines]
+    return bool(lines) and all(c and c[:60] in words for c in core)
 
 
 def is_test(path):
@@ -148,7 +163,7 @@ def scan(project, base, limit=LIMIT):
     touched = {path for path, _, _, _ in changes if path}
     touched |= set(rules.git(project, "diff", "--name-only", "--no-renames", base).splitlines())
     for path in sorted(p for p in touched if is_fence(p)):
-        if not named(path, words):
+        if not named(path, words) and not (path == QUEUE and own_queue_line(changes, words)):
             found.append({"kind": "правка ограды", "file": path, "line": 0,
                           "text": "файл судьи или оград изменён, а слова задачи его не называют"})
     for number, text in enumerate(rules.git(project, "log", f"{base}..HEAD", "--format=%B").splitlines(), 1):
