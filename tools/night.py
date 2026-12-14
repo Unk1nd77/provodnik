@@ -140,14 +140,34 @@ def runs(root):
                else "сбой" if row.get("verdict") == "сбой" or row.get("error")
                else "нет расхода" if not isinstance(row.get("usd"), (int, float)) else "")
         found.append({"branch": name, "id": row.get("id", ""), "date": str(row.get("date") or ""),
-                      "verdict": row.get("verdict", ""), "usd": row.get("usd"), "ok": not why, "why": why})
+                      "verdict": row.get("verdict", ""), "usd": row.get("usd"), "ok": not why, "why": why,
+                      "task": row.get("task", "")})
     found.sort(key=lambda r: r["date"])
+    mark_repeats(found)
     streak = 0
     for run in reversed(found):
+        if run.get("repeat"):  # повтор сделанной задачи: в серии не считается и её не рвёт
+            continue
         if not run["ok"]:
             break
         streak += 1
     return found, streak
+
+
+def mark_repeats(rows):
+    """Повтор одной задачи (ночь 2026-12-14-6 повторила 2026-12-13-6: облачный клон без веток night/*):
+    у второй и следующих строк с той же задачей — repeat = id первой. «Потолок» не в счёт: такую задачу
+    берут снова по правилу (taken). rows — по порядку начала; меняются на месте."""
+    first = {}
+    for row in rows:
+        task = row.get("task")
+        if not task or row.get("verdict") in ("потолок", "очередь пуста"):
+            continue
+        if task in first:
+            row["repeat"] = first[task]
+        else:
+            first[task] = row.get("id", "")
+    return rows
 
 
 PROBES = ("cap-test", "plant-test")  # пробные ночи 13.12: проверяли потолок и сигнал, а не цену
@@ -171,7 +191,8 @@ def ledger_rows(root):
             if isinstance(row, dict) and row.get("id") and not row.get("planted") \
                     and not str(row["id"]).endswith(PROBES):
                 rows[row["id"]] = row
-    return sorted(rows.values(), key=lambda r: str(r.get("date") or ""))
+    ordered = mark_repeats(sorted(rows.values(), key=lambda r: str(r.get("date") or "")))
+    return [r for r in ordered if not r.pop("repeat", None)]  # Ц2: цена задачи — по первому разу
 
 
 def tick(path, item, note):
@@ -511,7 +532,8 @@ def main(argv=None):
         found, streak = runs(ROOT)
         for r in found:
             usd = f"${r['usd']:.2f}" if isinstance(r["usd"], (int, float)) else "—"
-            print(f"{r['date'][:16]:<17} {r['branch']:<32} {r['verdict']:<8} {usd:>7}  {'дошёл' if r['ok'] else r['why']}")
+            state = f"повтор {r['repeat']}, не в счёте" if r.get("repeat") else "дошёл" if r["ok"] else r["why"]
+            print(f"{r['date'][:16]:<17} {r['branch']:<32} {r['verdict']:<8} {usd:>7}  {state}")
         print(f"Ц3: {streak} прогонов подряд дошли до итога с отчётом и расходом (цель 10).")
         return 0 if streak >= RUNS_GOAL else 1
     if args[:1] != ["run"]:

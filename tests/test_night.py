@@ -502,6 +502,23 @@ class NightTest(unittest.TestCase):
         self.assertNotIn("Traceback", done.stderr)
         self.assertIn("Ц2: 1 из последних 2 внутри вилки", done.stdout)  # проба и подложка не в счёте
 
+    def test_repeat_of_a_task_counts_once_for_c2_and_c3(self):
+        """Ночь 14-6 повторила задачу 13-6: в серии Ц3 и в счёте Ц2 — только первая; повтор помечен."""
+        self.windows, self.verdicts = [20, 21, 22], [True, True, True]
+        first = night.night(today="2026-12-13")
+        with mock.patch.object(night, "taken", lambda root: set()):  # как в облаке до 0c5c840
+            again = night.night(today="2026-12-14")
+        self.assertEqual(again["task"], first["task"])
+        found, streak = night.runs(self.repo)
+        self.assertEqual([r.get("repeat") for r in found], [None, first["id"]])
+        self.assertEqual(streak, 1)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            night.main(["runs", "--jsonl"])
+        self.assertEqual([json.loads(l)["id"] for l in out.getvalue().splitlines()], [first["id"]])
+        nxt = night.night(today="2026-12-15")
+        self.assertEqual((nxt["task"], night.runs(self.repo)[1]), ("вторая задача", 2))
+
     def test_same_branch_local_and_origin_is_one_run(self):
         self.windows, self.verdicts = [20], [True]
         log = night.night(today="2026-12-14")
