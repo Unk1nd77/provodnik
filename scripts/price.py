@@ -8,6 +8,7 @@
 Задача — строка JSON: usd (факт, доллары по ценам API), date (для порядка) и вилка, названная ДО работы:
   "forecast": {"low": 0.5, "high": 2.0, "named": "2026-12-14T10:00"}
 Вилку называют до первого шага задачи; «named» позже «date» — вилка задним числом, она не считается.
+Пробы и подложенные задачи (planted, id …-test) не считаются ни в check, ни в spread.
 Задача без вилки — не «внутри»: цель меряет, держится ли названная цена, а не расход сам по себе.
 Ничего не меняет и никуда не отправляет. Код выхода check: 0 — цель достигнута, 1 — нет, 2 — ошибка входа.
 """
@@ -50,7 +51,7 @@ def fork(row):
 def check(rows, last=LAST, need=NEED):
     """{'inside', 'total', 'need', 'rows': [(задача, usd, вилка, итог)]} по последним last задачам."""
     out = []
-    for row in rows[-last:]:
+    for row in real(rows)[-last:]:
         usd = row.get("usd")
         name = row.get("words") or row.get("task") or str(row.get("n", "?"))
         bounds, why = fork(row)
@@ -66,9 +67,16 @@ def check(rows, last=LAST, need=NEED):
     return {"inside": inside, "total": len(out), "need": need, "rows": out}
 
 
+def is_probe(row):
+    """Не задача, а проверка судьи: подложенная (planted — обрывается сигналом на первом круге и тянет вилку вниз)
+    или проба ночи (id …-test: cap-test, plant-test, любая --label …-test). Одно определение для price, observe
+    и night: tools/night.py PROBES — частный случай «-test»."""
+    return bool(row.get("planted")) or str(row.get("id", "")).endswith("-test")
+
+
 def real(rows):
-    """Без подложенных задач (planted: обрываются сигналом на первом круге и тянут вилку вниз)."""
-    return [r for r in rows if not r.get("planted")]
+    """Строки задач без проб и подложенных: по ним строится и проверяется вилка."""
+    return [r for r in rows if not is_probe(r)]
 
 
 def spread(rows, last=LAST, need=NEED):

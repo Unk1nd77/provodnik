@@ -77,7 +77,7 @@ class CommandTest(unittest.TestCase):
         """Ц2 на 20 задачах В1: вилку никто не называл — 0 из 20 (docs/runs/c2-price.md)."""
         rows = price.load(os.path.join(ROOT, "docs", "runs", "v1-results.jsonl"))
         result = price.check(rows)
-        self.assertEqual((result["total"], result["inside"]), (20, 0))
+        self.assertEqual((result["total"], result["inside"]), (16, 0))  # 4 подложенные задачи В1 не в счёт
         self.assertEqual({r[3] for r in result["rows"]}, {"вилку не называли"})
 
 
@@ -197,6 +197,24 @@ class RoundsTest(unittest.TestCase):
                                                                "раздувать вилку."), price.rounds_line(rows, 5, 4))
         self.assertIn("5 кругов — 1", price.rounds_line([{"usd": 1, "rounds": 5}], 1, 1))
         self.assertEqual(price.rounds_line([{"usd": 1}], 1, 1), "")
+
+    def test_probes_and_planted_are_not_tasks_anywhere(self):
+        fork = {"low": 0.5, "high": 1.0}
+        rows = [{"id": "a", "usd": 0.7, "forecast": fork}, {"id": "2026-12-13-cap-test", "usd": 0.1, "forecast": fork},
+                {"id": "b", "usd": 0.2, "planted": True, "forecast": fork}, {"id": "x-test", "usd": 3},
+                {"id": "c", "usd": 0.8, "forecast": fork, "planted": False}]
+        self.assertEqual([r["id"] for r in price.real(rows)], ["a", "c"])
+        result = price.check(rows, last=20, need=2)
+        self.assertEqual((result["total"], result["inside"]), (2, 2))
+        self.assertEqual(price.spread(rows, last=20, need=2)[:2], (0.7, 0.8))
+        self.assertFalse(price.is_probe({"id": "test-1"}))
+        self.assertTrue(price.is_probe({"id": "2026-12-13-plant-test"}))
+
+    def test_observe_uses_the_same_rule(self):
+        sys.path.insert(0, os.path.join(ROOT, "scripts"))
+        import observe
+        for row in ({"id": "n-test"}, {"id": "n", "planted": True}, {"id": "n"}, {}):
+            self.assertEqual(observe.is_probe(row), price.is_probe(row), row)
 
     def test_planted_tasks_do_not_shape_the_fork(self):
         rows = [{"usd": u, "rounds": 1} for u in (0.6, 0.7, 0.8)] + [{"usd": 0.1, "rounds": 1, "planted": True}]

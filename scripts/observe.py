@@ -84,7 +84,8 @@ def mark_repeats(rows):
 
 
 def is_probe(row):
-    return str(row.get("id", "")).endswith("-test") or bool(row.get("planted"))
+    import price  # одно определение пробы на всю оболочку
+    return price.is_probe(row)
 
 
 def charter(root=ROOT):
