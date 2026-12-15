@@ -133,6 +133,9 @@ def need(opt):
         print(f"Убран из списка: {gone}")
     if opt.get("scan"):
         base = os.path.expanduser(opt["scan"])
+        if not os.path.isdir(base):  # опечатка в пути — не то же, что пустая папка
+            print(f"папки нет: {base}")
+            return 1
         for depth in ("*", "*/*"):
             import glob
             for route in glob.glob(os.path.join(base, depth, "ROUTE.md")):

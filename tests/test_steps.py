@@ -444,6 +444,18 @@ class NeedOutputTests(Stand):
         out = self.steps_py("need", "--forget", "/srv/a")
         self.assertTrue(out.stdout.startswith("Убран из списка: /srv/a\n"))
 
+    def test_scan_missing_folder_fails_but_empty_folder_does_not(self):
+        missing = os.path.join(self.base, "нет-такой")
+        out = self.steps_py("need", "--scan", missing)
+        self.assertEqual(out.returncode, 1)
+        self.assertIn(f"папки нет: {missing}", out.stdout)
+        self.assertNotIn("ещё не знает", out.stdout)
+        empty = os.path.join(self.base, "empty")
+        os.makedirs(empty)
+        out = self.steps_py("need", "--scan", empty)
+        self.assertEqual((out.returncode, out.stdout.strip()),
+                         (0, "Проводник ещё не знает ни одного проекта: steps.py need --scan <папка с проектами>"))
+
 
 if __name__ == "__main__":
     unittest.main()
