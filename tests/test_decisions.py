@@ -271,6 +271,16 @@ class UncoveredTest(Cards):
             self.assertNotIn("Больших файлов", done.stdout)
         self.assertFalse(os.path.exists(ghost))  # baseline не создаёт папку по опечатке
 
+    def test_baseline_on_missing_folder_creates_nothing_and_exits_1(self):
+        ghost = os.path.join(self.p, "опечатка")
+        done = subprocess.run([sys.executable, os.path.join(SCRIPTS, "decisions.py"), "baseline", ghost],
+                              capture_output=True, text=True, timeout=60,
+                              env=dict(os.environ, HOME=os.path.realpath(self.tmp.name)))
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("Папки нет", done.stdout)
+        self.assertFalse(os.path.exists(ghost))  # ни папки, ни route/baseline.json
+        self.assertFalse(os.path.exists(os.path.join(ghost, "route", "baseline.json")))
+
     def test_empty_existing_folder_is_clean_as_before(self):
         done = self.run_cli("check")
         self.assertEqual(done.returncode, 0)
