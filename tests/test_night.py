@@ -285,6 +285,49 @@ class NightTest(unittest.TestCase):
                 contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(night.main(["run"]), 0)  # очередь пуста
 
+    def test_each_task_result_and_push_come_right_after_it(self):
+        """Ночь 15.12: облако оборвало фоновую команду через 30 мин — итоги печатались в конце, ветки не ушли.
+        Теперь итог и push — сразу после задачи, до начала следующей."""
+        remote = os.path.join(os.path.dirname(self.repo), "origin.git")
+        subprocess.run(GIT + ["init", "-q", "--bare", remote], check=True, capture_output=True)
+        self.git(self.repo, "remote", "add", "origin", remote)
+        out, seen = io.StringIO(), []
+        real_night = night.night
+        def watched(**kw):
+            seen.append(out.getvalue())  # что уже напечатано к началу задачи
+            return real_night(**kw)
+        self.windows, self.verdicts = [20, 21], [True, True]
+        with mock.patch.object(night, "fetch_nights", lambda root: ""), mock.patch.object(night, "night", watched), \
+                contextlib.redirect_stdout(out):
+            night.main(["run", "--tasks", "2", "--push"])
+        self.assertNotIn(": принять", seen[0])
+        self.assertRegex(seen[1], r"Ночь 2026-\d\d-\d\d-\d+: принять\nВетка night/\S+: запушена")
+        pushed = subprocess.run(GIT + ["--git-dir", remote, "for-each-ref", "--format=%(refname)", "refs/heads/night/"],
+                                capture_output=True, text=True).stdout.split()
+        self.assertEqual(len(pushed), 2)
+
+    def test_failed_push_is_said_and_does_not_stop_the_run(self):
+        self.git(self.repo, "remote", "add", "origin", os.path.join(os.path.dirname(self.repo), "нет такого"))
+        self.windows, self.verdicts = [20, 21], [True, True]
+        out = io.StringIO()
+        with mock.patch.object(night, "fetch_nights", lambda root: ""), contextlib.redirect_stdout(out):
+            night.main(["run", "--tasks", "2", "--push"])
+        self.assertEqual(out.getvalue().count("пуш не прошёл"), 2)
+        self.assertEqual(out.getvalue().count(": принять"), 2)
+
+    def test_minutes_stops_starting_new_tasks(self):
+        """--minutes N: после N минут от начала запуска новая задача не начинается (облако обрывает на ~30)."""
+        clock = iter([0, 0, 13 * 60, 13 * 60, 13 * 60])
+        self.windows, self.verdicts = [20, 21], [True, True]
+        with mock.patch.object(night.time, "time", lambda: next(clock, 13 * 60)):
+            logs = night.nights(3, today="2026-12-14", minutes=12)
+        self.assertEqual([l["verdict"] for l in logs], ["принять", "потолок"])
+        self.assertIn("прошло 13.0 мин из 12 (--minutes)", logs[1]["stop"])
+        out = io.StringIO()
+        with contextlib.redirect_stderr(out):
+            self.assertEqual(night.main(["run", "--tasks", "2", "--minutes", "abc"]), 2)
+        self.assertIn("--minutes ждёт число", out.getvalue())
+
     def test_main_tasks_without_a_number_is_code_2_not_a_traceback(self):
         for args in (["run", "--tasks", "abc"], ["run", "--tasks"], ["run", "--tasks", "0"]):
             out, err = io.StringIO(), io.StringIO()

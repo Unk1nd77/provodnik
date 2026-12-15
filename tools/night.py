@@ -5,6 +5,8 @@
   python3 tools/night.py queue          # что в очереди
   python3 tools/night.py queue --lint [файл]   # строки очереди без модели: мера названа, файлы есть, мера достижима
   python3 tools/night.py run --tasks 3   # до трёх задач очереди подряд, потолок окна общий
+  python3 tools/night.py run --tasks 6 --minutes 12 --push   # облако: итог и push после каждой задачи,
+                                        # новые задачи — только первые 12 мин (фоновую команду обрывают на ~30)
   python3 tools/night.py run --audit-gate   # аудит до «принять»: брак — один круг строителю, брак снова — «вернуть»
   python3 tools/night.py runs           # Ц3: сколько прогонов подряд дошли до итога (по веткам night/*)
   python3 tools/night.py merge-check [--no-ci] [--out файл.md]   # утром: какие ночные ветки сливать и как
@@ -908,12 +910,45 @@ def finish(wt, item, log):
         log["error"] = "коммит отчёта не сделан: " + (done.stderr or done.stdout).strip()[-300:]
 
 
-def nights(count=1, cap=CAP, stop_at=STOP_AT, today=None, planted=False, audit_gate=False):
+def push(log):
+    """Отдать ветку ночи сразу после её итога (--push): облако обрывает фоновую команду через ~30 мин
+    (ночь 15.12: три задачи начаты, ни одной ветки) — обрыв теряет не больше задачи, что шла."""
+    wt = os.path.join(WORK, log["id"])
+    try:
+        done = sh(["git", "push", "origin", log["branch"]], wt, timeout=120,
+                  env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
+    except subprocess.TimeoutExpired:
+        return "пуш не прошёл: таймаут 120 с"
+    if done.returncode:
+        return "пуш не прошёл: " + (done.stderr or done.stdout).strip()[-200:]
+    return ""
+
+
+def report_line(log, pushed=None):
+    """Строки итога одной задачи для вывода; печатаются сразу после неё, не в конце запуска."""
+    lines = [f"Ночь {log.get('id', '—')}: {log['verdict']}" + (f" · {log['stop']}" if log.get("stop") else "")]
+    if log.get("error"):
+        lines.append("Сбой: " + log["error"])
+    if log.get("abandoned"):
+        lines.append("Брошенные ночи (ветка есть, итога нет): " + ", ".join(log["abandoned"]))
+    if pushed is not None:
+        lines.append(f"Ветка {log['branch']}: " + (pushed or "запушена"))
+    return lines
+
+
+def nights(count=1, cap=CAP, stop_at=STOP_AT, today=None, planted=False, audit_gate=False, minutes=None,
+           done=None):
     """До count задач очереди подряд за один запуск (--tasks N): у каждой своя ветка, отчёт и строка журнала,
     потолок окна общий — отсчёт от начала первой задачи. Следующая не начинается, если окно уже у потолка,
-    если очередь пуста или задача кончилась сбоем либо потолком. Возвращает строки итогов по порядку."""
-    logs, start = [], None
+    если очередь пуста, если задача кончилась сбоем либо потолком или если с начала запуска прошло minutes
+    минут (--minutes: облако обрывает фоновую команду). done(log) зовётся сразу после каждой задачи.
+    Возвращает строки итогов по порядку."""
+    logs, start, t0 = [], None, time.time()
     for _ in range(max(1, count)):
+        if logs and minutes is not None and time.time() - t0 >= minutes * 60:
+            logs.append({"verdict": "потолок", "stop": f"следующая задача не начата: прошло "
+                         f"{round((time.time() - t0) / 60, 1)} мин из {minutes:g} (--minutes)"})
+            break
         if logs:
             last = logs[-1]
             if last["verdict"] in ("сбой", "потолок", "очередь пуста") or last.get("error"):
@@ -927,6 +962,8 @@ def nights(count=1, cap=CAP, stop_at=STOP_AT, today=None, planted=False, audit_g
                 break
         logs.append(night(cap=cap, stop_at=stop_at, today=today, planted=planted, start=start,
                           audit_gate=audit_gate))
+        if done:
+            done(logs[-1])
         if start is None:
             start = logs[-1].get("start")
     return logs
@@ -1002,17 +1039,28 @@ def main(argv=None):
         opts["audit_gate"] = True
     if "--install-hooks" in args:
         sh([sys.executable, os.path.join(ROOT, "scripts", "install_hooks.py")], ROOT)
+    minutes = None
+    if "--minutes" in args:
+        value = args[args.index("--minutes") + 1:][:1]
+        if not value or not re.fullmatch(r"[0-9]+(\.[0-9]+)?", value[0]) or float(value[0]) <= 0:
+            print("--minutes ждёт число больше нуля", file=sys.stderr)
+            return 2
+        minutes = float(value[0])
+    pushing = "--push" in args
+
+    def done(log):  # итог и ветка — сразу после задачи: обрыв облака не уносит готовые
+        pushed = push(log) if pushing and log.get("branch") else None
+        for line in report_line(log, pushed):
+            print(line, flush=True)
+
     if "task" in opts or count <= 1:
         logs = [night(**opts)]
+        done(logs[0])
     else:
         opts.pop("label", None)
-        logs = nights(count, **opts)
-    for log in logs:
-        print(f"Ночь {log.get('id', '—')}: {log['verdict']}" + (f" · {log['stop']}" if log.get("stop") else ""))
-        if log.get("error"):
-            print("Сбой: " + log["error"])
-        if log.get("abandoned"):
-            print("Брошенные ночи (ветка есть, итога нет): " + ", ".join(log["abandoned"]))
+        logs = nights(count, minutes=minutes, done=done, **opts)
+        if logs and "branch" not in logs[-1] and not logs[-1].get("id"):  # «следующая не начата» — без done
+            done(logs[-1])
     done = [log for log in logs if log["verdict"] != "потолок" or log.get("id")]  # «следующая не начата» — не провал
     return 0 if all(log["verdict"] in ("принять", "очередь пуста") and not log.get("error") for log in done) else 1
 
