@@ -301,6 +301,23 @@ class NeedTests(Stand):
         with open(path) as handle:
             self.assertEqual((handle.read(), os.stat(path).st_mtime_ns), before)
 
+    def test_forget_empty_path_fails_and_keeps_list(self):
+        state = os.path.join(self.home, ".claude", "provodnik")
+        os.makedirs(state)
+        path = os.path.join(state, "projects.json")
+        with open(path, "w") as handle:
+            json.dump(["/srv/a"], handle)
+        os.utime(path, (1_000_000_000, 1_000_000_000))
+        with open(path) as handle:
+            before = (handle.read(), os.stat(path).st_mtime_ns)
+        for value in ("", "  "):
+            with self.subTest(value=value):
+                out = self.steps_py("need", "--forget", value)
+                self.assertEqual(out.returncode, 1)
+                self.assertIn("Такого проекта в списке нет", out.stdout)
+                self.assertNotIn("Ждёт человека", out.stdout)
+                with open(path) as handle:
+                    self.assertEqual((handle.read(), os.stat(path).st_mtime_ns), before)
 
 
 class MessagesTests(Stand):

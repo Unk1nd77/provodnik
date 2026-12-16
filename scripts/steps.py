@@ -127,7 +127,10 @@ def show(project):
 
 def need(opt):
     known = rules.projects()
-    if opt.get("forget"):  # заброшенный или учебный проект — убрать из списка, файлы не трогаются
+    if "forget" in opt:  # заброшенный или учебный проект — убрать из списка, файлы не трогаются
+        if not opt["forget"].strip():
+            print("Такого проекта в списке нет: путь пустой")
+            return 1
         gone = os.path.realpath(os.path.expanduser(opt["forget"]))
         if gone not in known:
             print(f"Такого проекта в списке нет: {gone}")
