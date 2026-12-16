@@ -37,6 +37,7 @@ import datetime
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -277,6 +278,16 @@ CI_STEPS = (  # четыре шага .github/workflows/check.yml
     ("Тесты скриптов", TESTS),
 )
 CI_STEP_SECONDS = 900  # предел шага CI в merge-check: весь набор тестов идёт ~3 мин; дольше — шаг упал, а не висит
+
+
+def awake():
+    """На Mac не засыпать, пока идёт этот процесс: merge-check 16.12 шёл 31 мин вместо ~9 — машина уснула посреди CI.
+    caffeinate -i -w <pid> сам выходит вместе с процессом. Нет caffeinate (облако, Linux) — ничего."""
+    path = shutil.which("caffeinate")
+    if path:
+        subprocess.Popen([path, "-i", "-w", str(os.getpid())], stdin=subprocess.DEVNULL,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return bool(path)
 
 
 def say(text):
@@ -1022,6 +1033,7 @@ def main(argv=None):
                                     "Конфликтов не осталось: `git commit --no-edit`."))
         return 1 if left else 0
     if args[:1] == ["merge-check"]:
+        awake()
         fetch_nights(ROOT)
         result = merge_check(ROOT, run_ci="--no-ci" not in args)
         text = merge_report(result)

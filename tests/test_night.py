@@ -729,6 +729,15 @@ class NightTest(unittest.TestCase):
         self.assertIn("CI ", said.getvalue())
         self.assertNotIn("merge-check-", self.git(self.repo, "worktree", "list"))  # копия убрана и после таймаута
 
+    def test_merge_check_keeps_the_mac_awake(self):
+        started = []
+        with mock.patch.object(night.shutil, "which", lambda name: "/usr/bin/caffeinate"), \
+                mock.patch.object(night.subprocess, "Popen", lambda args, **kw: started.append(args)):
+            self.assertTrue(night.awake())
+        self.assertEqual(started, [["/usr/bin/caffeinate", "-i", "-w", str(os.getpid())]])
+        with mock.patch.object(night.shutil, "which", lambda name: None):
+            self.assertFalse(night.awake())  # облако: caffeinate нет — ничего не запускается
+
     def test_merge_fix_joins_ledger_and_queue_of_two_nights(self):
         """Владелец сливает вторую ночь после первой: конфликт учёта — merge-fix, обе строки и обе галочки."""
         first, second = self.two_accepted_nights()
