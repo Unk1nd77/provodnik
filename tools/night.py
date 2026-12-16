@@ -276,6 +276,14 @@ CI_STEPS = (  # четыре шага .github/workflows/check.yml
     ("Книга крафта годна", "python3 scripts/craft.py lint"),
     ("Тесты скриптов", TESTS),
 )
+CI_STEP_SECONDS = 900  # предел шага CI в merge-check: весь набор тестов идёт ~3 мин; дольше — шаг упал, а не висит
+
+
+def say(text):
+    """Ход долгой команды — в stderr сразу: merge-check идёт минуты (CI на каждой ветке), молчание выглядит зависанием."""
+    print(text, file=sys.stderr, flush=True)
+
+
 CHECK_ID = {"GIT_AUTHOR_NAME": "merge-check", "GIT_AUTHOR_EMAIL": "merge-check@localhost",
             "GIT_COMMITTER_NAME": "merge-check", "GIT_COMMITTER_EMAIL": "merge-check@localhost"}
 
@@ -368,7 +376,12 @@ def ci(root, commit, steps=None):
     try:
         result = []
         for name, command in steps or CI_STEPS:
-            done = sh(["bash", "-c", command], copy, timeout=1800)
+            say(f"  CI {commit[:7]}: {name}…")
+            try:
+                done = sh(["bash", "-c", command], copy, timeout=CI_STEP_SECONDS)
+            except subprocess.TimeoutExpired:
+                result.append((name, False, f"таймаут {CI_STEP_SECONDS} с"))
+                break
             tail = (done.stdout + done.stderr).strip().splitlines()[-1:] if done.returncode else []
             result.append((name, done.returncode == 0, " ".join(tail)[-200:]))
             if done.returncode:
@@ -395,6 +408,7 @@ def merge_check(root, main="origin/main", run_ci=True):
     ordered = mark_repeats(sorted(rows.values(), key=lambda r: str(r.get("date") or "")))
     checked, together, conflicts_all = [], sh(["git", "rev-parse", main], root).stdout.strip(), []
     for row in ordered:
+        say(f"merge-check: {row['ref']}")
         item = {"ref": row["ref"], "id": row["id"], "task": row.get("task", ""), "verdict": row.get("verdict", ""),
                 "audit": row.get("audit") or "нет", "conflicts": [], "ci": [], "note": ""}
         tip = sh(["git", "rev-parse", row["ref"]], root).stdout.strip()
@@ -424,6 +438,8 @@ def merge_check(root, main="origin/main", run_ci=True):
                             if item.get("nights_conflicts") else "кандидат")
         checked.append(item)
     candidates = [c for c in checked if c["note"] == "кандидат"]
+    if run_ci and candidates and together:
+        say("merge-check: CI на слиянии всех кандидатов")
     combined = ci(root, together) if run_ci and candidates and together else []
     return {"main": main, "branches": checked, "together_conflicts": conflicts_all, "together_ci": combined}
 

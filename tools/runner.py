@@ -9,6 +9,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 
@@ -31,7 +32,21 @@ ROUTE = """# {title}
 
 
 def sh(args, cwd, timeout=3600, env=None):
-    return subprocess.run(args, cwd=cwd, env=env or os.environ, capture_output=True, text=True, timeout=timeout)
+    # stdin закрыт: внешний вызов (git, тесты, хук), ждущий ввода, не повиснет на открытом вводе того, кто запустил.
+    # Своя группа процессов: на таймауте гибнут и дети (bash -c → python3 …), иначе они держат вывод открытым
+    # и ожидание длится дальше предела (merge-check 16.12).
+    with subprocess.Popen(args, cwd=cwd, env=env or os.environ, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                          stdin=subprocess.DEVNULL, text=True, start_new_session=True) as proc:
+        try:
+            out, err = proc.communicate(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            proc.communicate()
+            raise
+    return subprocess.CompletedProcess(args, proc.returncode, out, err)
 
 
 def money(text):

@@ -61,6 +61,18 @@ class RunnerTest(unittest.TestCase):
         self.assertEqual(runner.accept(ROOT, self.wt, run=self.writes(("1.md", "старый"), ("2.md", "новый")))[1],
                          "новый")
 
+    def test_external_call_does_not_wait_for_input(self):
+        """merge-check 16.12 висел без вывода: внешний вызов, ждущий ввода, не должен ждать ввода запустившего."""
+        code = ("import sys; sys.path.insert(0, %r); import runner; "
+                "print(runner.sh(['cat'], '.', 10).returncode)") % os.path.join(ROOT, "tools")
+        reader, writer = os.pipe()  # ввод, который никто не закроет
+        try:
+            done = subprocess.run([sys.executable, "-c", code], stdin=reader, capture_output=True, text=True, timeout=30)
+        finally:
+            os.close(reader)
+            os.close(writer)
+        self.assertEqual(done.stdout.strip(), "0")
+
     def test_report_planted_before_acceptance_is_not_read(self):
         """Угрозы 14.12, п. 12: строитель кладёт в route/acceptance свой отчёт с поздним именем."""
         folder = os.path.join(self.wt, "route", "acceptance")

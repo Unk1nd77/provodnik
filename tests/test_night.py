@@ -9,6 +9,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 import warnings
 from unittest import mock
@@ -710,6 +711,23 @@ class NightTest(unittest.TestCase):
         result = night.merge_check(self.repo, main="main", run_ci=False)
         result["together_ci"] = [("Тесты скриптов", False, "FAILED")]
         self.assertIn("# годных к слиянию нет", night.merge_report(result))
+
+    def test_merge_check_says_its_progress_and_a_hung_ci_step_fails(self):
+        """16.12: merge-check молчал минутами (CI на каждой ветке) и выглядел зависшим. Ход — в stderr,
+        шаг CI дольше предела — «таймаут», а не вечное ожидание."""
+        self.two_accepted_nights()
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            result = night.merge_check(self.repo, main="main", run_ci=False)
+        self.assertEqual(err.getvalue().count("merge-check: "), len(result["branches"]))
+        commit = self.git(self.repo, "rev-parse", "HEAD").strip()
+        t0 = time.time()
+        with mock.patch.object(night, "CI_STEP_SECONDS", 1), contextlib.redirect_stderr(io.StringIO()) as said:
+            steps = night.ci(self.repo, commit, steps=[("быстрый", "true"), ("висит", "sleep 30"), ("после", "true")])
+        self.assertLess(time.time() - t0, 15)  # дети bash гибнут вместе с ним, а не держат вывод 30 с
+        self.assertEqual(steps, [("быстрый", True, ""), ("висит", False, "таймаут 1 с")])
+        self.assertIn("CI ", said.getvalue())
+        self.assertNotIn("merge-check-", self.git(self.repo, "worktree", "list"))  # копия убрана и после таймаута
 
     def test_merge_fix_joins_ledger_and_queue_of_two_nights(self):
         """Владелец сливает вторую ночь после первой: конфликт учёта — merge-fix, обе строки и обе галочки."""
