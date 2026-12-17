@@ -96,9 +96,7 @@ def turns_of(path, found=None):
         if not ts:
             continue
         content = message.get("content")
-        prompt = (row.get("type") == "user" and not row.get("isMeta")
-                  and (isinstance(content, str) or (isinstance(content, list) and not any(
-                      isinstance(b, dict) and b.get("type") == "tool_result" for b in content))))
+        prompt = tracing.is_prompt(row, content)
         if cur is None and not prompt and row.get("type") != "assistant":
             continue
         if prompt or cur is None:
