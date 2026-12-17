@@ -56,7 +56,16 @@ def main(argv=None):
         project = argv[i + 1]
         del argv[i:i + 2]
     args = [a for a in argv if not a.startswith("--")]
+    if not args:
+        print(__doc__)
+        return 1
     path = args[0]
+    if not os.path.exists(path):
+        print(f"measure_cost_memory: нет такого файла: {path}", file=sys.stderr)
+        return 2
+    if not os.path.isfile(path) or not os.access(path, os.R_OK):
+        print(f"measure_cost_memory: не читается как файл: {path}", file=sys.stderr)
+        return 2
     table = tracing.prices(tracing.config())
     found = cost.pattern_for(project) if project else None
     if old:
