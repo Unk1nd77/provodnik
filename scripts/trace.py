@@ -188,6 +188,13 @@ def message_of(row):
     return message if isinstance(message, dict) else {}
 
 
+def is_prompt(row, content):
+    """Строка — запрос человека: запись user, не isMeta, текст или список без tool_result (иначе это ответ инструмента)."""
+    return bool(row.get("type") == "user" and not row.get("isMeta")
+                and (isinstance(content, str) or (isinstance(content, list) and not any(
+                    isinstance(b, dict) and b.get("type") == "tool_result" for b in content))))
+
+
 def rows_of(path, broken=None):
     """Строки записи по одной, не читая файл целиком: записи бывают по сотне мегабайт и больше.
     broken — список: в него кладётся число испорченных строк, когда чтение дошло до конца."""
@@ -228,9 +235,7 @@ def parse(path):
         if not ts:
             continue
         content = message.get("content")
-        prompt = (row.get("type") == "user" and not row.get("isMeta")
-                  and (isinstance(content, str) or (isinstance(content, list) and not any(
-                      isinstance(b, dict) and b.get("type") == "tool_result" for b in content))))
+        prompt = is_prompt(row, content)
         if cur is None and not prompt and row.get("type") != "assistant":
             continue  # служебные строки до первого запроса (queue-operation и др.) ходом не являются
         if prompt or cur is None:
