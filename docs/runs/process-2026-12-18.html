@@ -4,222 +4,145 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Проводник: путь фабрики</title>
-<meta name="claude:search" content="Инфографика проекта Проводник на 18 декабря 2026: как устроена ночная фабрика кода, что сделано с 12 декабря, счётчики пяти целей, находки и следующие шаги. Одна страница-схема в стиле технического чертежа: конвейер, лента дат, шкалы прогресса, столбцы по ночам, список дел владельца.">
+<meta name="claude:search" content="Канбан-доска проекта Проводник на 18 декабря 2026: что запланировано, что в работе, что ждёт слова владельца и что готово. Четыре колонки карточек с метками целей и вех, над ними полоса счётчиков пяти целей. Оформлена как лист технического чертежа; другое название — доска задач, статус проекта.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Unbounded:wght@500;700&display=swap" rel="stylesheet">
 <style>
 :root{
-  /* Чертёж цеха: холодная бумага, тушь, сигнальный оранжевый только для того, что ждёт человека */
-  --paper:#eef1f4; --sheet:#f9fafb; --ink:#12233b; --muted:#56657a; --line:#c3ccd7;
-  --accent:#e2560f; --good:#1f7a55; --warn:#a86a00; --bad:#b3261e;
+  /* Доска цеха: холодная бумага, тушь; оранжевый только у колонки, где нужен человек */
+  --paper:#eef1f4; --sheet:#f9fafb; --card:#ffffff; --ink:#12233b; --muted:#56657a; --line:#c3ccd7;
+  --accent:#e2560f; --good:#1f7a55; --warn:#a86a00; --plan:#5b6f8c;
   --display:"Unbounded","Golos Text",system-ui,sans-serif;
   --body:"Golos Text",system-ui,-apple-system,"Segoe UI",sans-serif;
   --mono:"JetBrains Mono",ui-monospace,Menlo,monospace;
 }
 @media (prefers-color-scheme: dark){
   :root:not([data-theme="light"]){
-    --paper:#0c1626; --sheet:#132136; --ink:#e6edf6; --muted:#9aa9bd; --line:#2b3d57;
-    --accent:#ff8a4c; --good:#58c79a; --warn:#e2b04a; --bad:#ff8f86; color-scheme:dark;
+    --paper:#0c1626; --sheet:#132136; --card:#1a2a43; --ink:#e6edf6; --muted:#9aa9bd; --line:#2b3d57;
+    --accent:#ff8a4c; --good:#58c79a; --warn:#e2b04a; --plan:#8fa3c2; color-scheme:dark;
   }
 }
 :root[data-theme="dark"]{
-  --paper:#0c1626; --sheet:#132136; --ink:#e6edf6; --muted:#9aa9bd; --line:#2b3d57;
-  --accent:#ff8a4c; --good:#58c79a; --warn:#e2b04a; --bad:#ff8f86; color-scheme:dark;
+  --paper:#0c1626; --sheet:#132136; --card:#1a2a43; --ink:#e6edf6; --muted:#9aa9bd; --line:#2b3d57;
+  --accent:#ff8a4c; --good:#58c79a; --warn:#e2b04a; --plan:#8fa3c2; color-scheme:dark;
 }
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.5;
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--body);font-size:15.5px;line-height:1.45;
   background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);
   background-size:32px 32px;background-attachment:fixed}
-.wrap{max-width:1080px;margin:0 auto;padding:28px 16px 56px;display:flex;flex-direction:column;gap:20px}
-section,header{background:var(--sheet);border:1px solid var(--line);border-radius:6px;padding:24px}
+.wrap{max-width:1280px;margin:0 auto;padding:24px 16px 48px;display:flex;flex-direction:column;gap:16px}
+header,.goals{background:var(--sheet);border:1px solid var(--line);border-radius:6px;padding:20px 22px}
 h1,h2{font-family:var(--display);text-wrap:balance;margin:0;letter-spacing:-.01em}
-h1{font-size:clamp(26px,4.6vw,42px);line-height:1.12;font-weight:700}
-h2{font-size:clamp(17px,2.4vw,21px);font-weight:500;margin-bottom:6px}
-p{margin:0;max-width:65ch}
-.lead{color:var(--muted);margin-top:10px;font-size:17px}
-.sub{color:var(--muted);margin-bottom:18px}
-.stamp{font-family:var(--mono);font-size:13px;color:var(--muted);margin-bottom:10px}
-.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
-.halves{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:20px}
-.half{border:1px solid var(--line);border-radius:4px;padding:14px}
-.half b{font-family:var(--display);font-weight:500;font-size:15px;display:block;margin-bottom:4px}
-.half span{color:var(--muted);font-size:15px}
+h1{font-size:clamp(24px,4vw,36px);line-height:1.12;font-weight:700}
+h2{font-size:15px;font-weight:500}
+.stamp{font-family:var(--mono);font-size:12.5px;color:var(--muted);margin-bottom:8px}
+.lead{color:var(--muted);margin:8px 0 0;max-width:68ch;font-size:16.5px}
 
-/* конвейер */
-.belt{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;list-style:none;margin:0;padding:0}
-.belt li{flex:1 1 130px;min-width:130px;border:1.5px solid var(--ink);border-radius:4px;padding:12px 12px 14px;position:relative;background:var(--sheet)}
-.belt li .n{font-family:var(--mono);font-size:12px;color:var(--muted)}
-.belt li b{display:block;font-weight:600;line-height:1.25;margin:2px 0 4px}
-.belt li small{color:var(--muted);font-size:13.5px;line-height:1.35;display:block}
-.belt li.you{border-color:var(--accent);box-shadow:inset 0 3px 0 var(--accent)}
-.belt li.gate{border-style:dashed}
-.legend{display:flex;flex-wrap:wrap;gap:16px;margin-top:14px;font-size:14px;color:var(--muted)}
-.legend i{display:inline-block;width:18px;height:12px;border:1.5px solid var(--ink);border-radius:2px;vertical-align:-1px;margin-right:6px}
-.legend i.you{border-color:var(--accent);box-shadow:inset 0 3px 0 var(--accent)}
-.legend i.gate{border-style:dashed}
-
-/* лента дат */
-.tl{list-style:none;margin:0;padding:0;display:grid;gap:0}
-.tl li{display:grid;grid-template-columns:86px 18px 1fr;gap:12px;align-items:start;padding:9px 0}
-.tl .d{font-family:var(--mono);font-size:14px;color:var(--muted);padding-top:2px}
-.tl .dot{width:12px;height:12px;border-radius:50%;border:2px solid var(--ink);background:var(--sheet);margin-top:5px;position:relative}
-.tl li:not(:last-child) .dot::after{content:"";position:absolute;left:3px;top:12px;width:2px;height:calc(100% + 34px);background:var(--line)}
-.tl .ok .dot{background:var(--good);border-color:var(--good)}
-.tl .fail .dot{background:var(--bad);border-color:var(--bad)}
-.tl .next .dot{border-color:var(--accent);border-style:dashed}
-.tl b{font-weight:600}
-.tl span{color:var(--muted);display:block;font-size:15px}
-
-/* цели */
-.goals{display:grid;gap:14px}
-.goal{display:grid;grid-template-columns:minmax(150px,220px) 1fr auto;gap:14px;align-items:center}
-.goal .name b{display:block;font-weight:600;line-height:1.2}
-.goal .name small{color:var(--muted);font-size:13.5px}
-.bar{height:16px;border:1.5px solid var(--ink);border-radius:2px;position:relative;background:transparent;overflow:hidden}
+/* счётчики целей */
+.goals{display:grid;grid-template-columns:repeat(5,1fr);gap:18px}
+.g b{display:block;font-weight:600;line-height:1.2;font-size:14.5px}
+.g .v{font-family:var(--mono);font-variant-numeric:tabular-nums;font-size:13.5px;color:var(--muted);display:block;margin:2px 0 6px}
+.bar{height:10px;border:1.5px solid var(--ink);border-radius:2px;position:relative;overflow:hidden}
 .bar i{display:block;height:100%;background:var(--ink)}
-.bar.done i{background:var(--good)} .bar.done{border-color:var(--good)}
-.bar .need{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--accent)}
-.goal .val{font-family:var(--mono);font-variant-numeric:tabular-nums;font-size:15px;white-space:nowrap;text-align:right;min-width:92px}
-.chip{display:inline-block;font-size:12.5px;font-weight:600;padding:2px 8px;border-radius:999px;border:1.5px solid currentColor;white-space:nowrap}
-.chip.good{color:var(--good)} .chip.warn{color:var(--warn)} .chip.bad{color:var(--bad)} .chip.you{color:var(--accent)}
+.bar.done{border-color:var(--good)} .bar.done i{background:var(--good)}
+.bar.you{border-color:var(--accent)} .bar.you i{background:var(--accent)}
 
-/* ночи */
-.nights{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;align-items:end;height:190px;border-bottom:1.5px solid var(--ink);padding:0 4px}
-.night{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;gap:6px}
-.night .col{width:min(64px,100%);background:var(--ink);border-radius:2px 2px 0 0}
-.night .col.zero{height:3px;background:var(--bad)}
-.night .v{font-family:var(--mono);font-size:15px;font-weight:600}
-.nlabels{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;padding:8px 4px 0;text-align:center;font-size:13.5px;color:var(--muted)}
-.nlabels b{display:block;font-family:var(--mono);color:var(--ink);font-weight:600}
-
-.two{display:grid;grid-template-columns:1fr 1fr;gap:20px}
-.list{list-style:none;margin:0;padding:0;display:grid;gap:12px}
-.list li{display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:start}
-.list .k{font-family:var(--mono);font-size:13px;border:1.5px solid var(--ink);border-radius:2px;width:28px;height:28px;display:grid;place-items:center;flex:none}
-.list b{font-weight:600}
-.list span{display:block;color:var(--muted);font-size:15px}
-.list span.chip{display:inline-block;margin-top:4px;color:inherit}
-.list span.chip.good{color:var(--good)}.list span.chip.warn{color:var(--warn)}.list span.chip.you{color:var(--accent)}
-.you-box{border-color:var(--accent);box-shadow:inset 0 4px 0 var(--accent)}
-footer{color:var(--muted);font-size:13.5px;font-family:var(--mono);padding:0 4px}
-@media (max-width:720px){
-  .halves,.two{grid-template-columns:1fr}
-  .goal{grid-template-columns:1fr auto}.goal .bar{grid-column:1/-1;order:3}
-  .tl li{grid-template-columns:62px 18px 1fr}
-  section,header{padding:18px}
-}
+/* доска */
+.board{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;align-items:start}
+.col{background:var(--sheet);border:1px solid var(--line);border-radius:6px;padding:12px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.col>header{all:unset;display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:2px 2px 10px;border-bottom:2px solid var(--ink)}
+.col .cnt{font-family:var(--mono);font-size:13px;color:var(--muted)}
+.col .hint{color:var(--muted);font-size:13.5px;margin:0 2px}
+.col.plan>header{border-color:var(--plan)}
+.col.work>header{border-color:var(--warn)}
+.col.you{border-color:var(--accent)} .col.you>header{border-color:var(--accent)} .col.you h2{color:var(--accent)}
+.col.done>header{border-color:var(--good)}
+.card{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--ink);border-radius:4px;padding:10px 11px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.plan .card{border-left-color:var(--plan)} .work .card{border-left-color:var(--warn)}
+.you .card{border-left-color:var(--accent)} .done .card{border-left-color:var(--good)}
+.card b{font-weight:600;line-height:1.25;overflow-wrap:anywhere}
+.card p{margin:0;color:var(--muted);font-size:14px;line-height:1.35;overflow-wrap:anywhere}
+.meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:3px}
+.tag{font-family:var(--mono);font-size:11.5px;padding:1px 6px;border:1px solid var(--line);border-radius:3px;color:var(--muted);white-space:nowrap}
+.tag.who{border-color:var(--ink);color:var(--ink)}
+.done .card b::before{content:"✓ ";color:var(--good)}
+footer{color:var(--muted);font-size:12.5px;font-family:var(--mono);padding:0 4px}
+@media (max-width:1000px){.board{grid-template-columns:repeat(2,minmax(0,1fr))}.goals{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:560px){.board,.goals{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
 <div class="wrap">
 
 <header>
-  <div class="stamp">ЛИСТ 1 ИЗ 1 · СОСТОЯНИЕ НА 18.12.2026</div>
+  <div class="stamp">ДОСКА ЦЕХА · СОСТОЯНИЕ НА 18.12.2026</div>
   <h1>Проводник: путь фабрики</h1>
-  <p class="lead">Проводник строит фабрику кода, которая работает ночью без человека и сама доказывает, что не выпускает брак. Здесь: как она устроена, что уже сделано и что впереди.</p>
-  <div class="halves">
-    <div class="half"><b>Устав</b><span>Правила и ограды для агентов: роли, ворота, скрытая приёмка, журнал брака. Строим сами.</span></div>
-    <div class="half"><b>Цех</b><span>Агенты работают в облаке по расписанию, без открытой сессии. Исполнение берём готовое.</span></div>
-  </div>
+  <p class="lead">Фабрика кода, которая работает ночью без человека и сама доказывает, что не выпускает брак. На доске всё, что сделано, что идёт, что ждёт вашего слова и что впереди.</p>
 </header>
 
-<section>
-  <h2>Как идёт одна ночная задача</h2>
-  <p class="sub">Семь станций. Человек нужен на первой и на последней.</p>
-  <ol class="belt">
-    <li class="you"><span class="n">01</span><b>Очередь задач</b><small>Сессии готовят пачку из 20, вы утверждаете одним словом</small></li>
-    <li><span class="n">02</span><b>Запуск в облаке</b><small>03:00, 04:00 и 05:00 по Еревану</small></li>
-    <li><span class="n">03</span><b>Строитель</b><small>Пишет правку и тест в отдельной ветке, до трёх кругов</small></li>
-    <li class="gate"><span class="n">04</span><b>Скрытая приёмка</b><small>Сценарии, которых строитель не видел</small></li>
-    <li class="gate"><span class="n">05</span><b>Теневой аудит</b><small>Другая модель ищет брак в принятом</small></li>
-    <li><span class="n">06</span><b>Ветка и отчёт</b><small>Ветка на GitHub, уведомление на телефон</small></li>
-    <li class="you"><span class="n">07</span><b>Слияние</b><small>В main только по вашему слову</small></li>
-  </ol>
-  <div class="legend"><span><i class="you"></i>нужен человек</span><span><i class="gate"></i>ворота: не прошёл — возврат</span><span><i></i>работает само</span></div>
-</section>
-
-<section>
-  <h2>Что было</h2>
-  <p class="sub">Шесть дней от плана до фабрики, которая работает три ночи подряд без срывов.</p>
-  <ol class="tl">
-    <li class="ok"><span class="d">12.12</span><i class="dot"></i><div><b>План: семь вех и пять целей</b><span>Дорожная карта после аудита и разбора спора о software factory.</span></div></li>
-    <li class="ok"><span class="d">13.12</span><i class="dot"></i><div><b>Честные счётчики и опыт на 20 задачах</b><span>Приёмщик поймал 4 подложенных дефекта из 4. Работа переехала с Mac в облако.</span></div></li>
-    <li class="ok"><span class="d">14.12</span><i class="dot"></i><div><b>Первая ночь тёмной фабрики</b><span>11 облачных прогонов за $8.81. Главная находка: приёмщик принимает настоящий брак.</span></div></li>
-    <li class="ok"><span class="d">14.12</span><i class="dot"></i><div><b>Ответ на находку</b><span>Аудит встал до приёмки. Новый тест обязан падать на сломанном коде. Строитель больше не может править судью.</span></div></li>
-    <li class="fail"><span class="d">15.12</span><i class="dot"></i><div><b>Ночь сорвалась</b><span>Облако оборвало запуск через 30 минут, три задачи потеряны. Прогонщик починен: итог и ветка после каждой задачи.</span></div></li>
-    <li class="ok"><span class="d">16–18.12</span><i class="dot"></i><div><b>Три ночи без срывов и брака</b><span>5 задач, 5 приняты, 5 аудитов чисто, $6.18. В main влито 12 ночных веток.</span></div></li>
-    <li class="next"><span class="d">19.12</span><i class="dot"></i><div><b>Три запуска за ночь</b><span>Ожидается от трёх до шести задач за ночь, около $1.1 за задачу.</span></div></li>
-  </ol>
-</section>
-
-<section>
-  <h2>Пять целей</h2>
-  <p class="sub">Цель достигнута, когда выполнены все пять. Оранжевая риска показывает, сколько нужно.</p>
-  <div class="goals">
-    <div class="goal"><div class="name"><b>Брак измерен</b><small>59 принятых подряд без находок</small></div><div class="bar"><i style="width:11.9%"></i><span class="need" style="left:calc(100% - 2px)"></span></div><div class="val">7 из 59</div></div>
-    <div class="goal"><div class="name"><b>Цена держится</b><small>16 из 20 задач в названной вилке</small></div><div class="bar"><i style="width:35%"></i><span class="need" style="left:80%"></span></div><div class="val">7 из 13</div></div>
-    <div class="goal"><div class="name"><b>Цех без сессии</b><small>10 облачных прогонов подряд</small></div><div class="bar done"><i style="width:100%"></i></div><div class="val">15 из 10 <span class="chip good">есть</span></div></div>
-    <div class="goal"><div class="name"><b>Цех виден</b><small>страница «что от меня нужно»</small></div><div class="bar"><i style="width:100%"></i></div><div class="val"><span class="chip you">ваша проверка</span></div></div>
-    <div class="goal"><div class="name"><b>Фабрика — это код</b><small>videogen и третья фабрика из файла</small></div><div class="bar"><i style="width:0%"></i><span class="need" style="left:calc(100% - 2px)"></span></div><div class="val">0 из 2</div></div>
-  </div>
-</section>
-
-<section>
-  <h2>Ночи в цифрах</h2>
-  <p class="sub">Задачи, принятые с чистым аудитом, по ночам.</p>
-  <div class="nights" role="img" aria-label="Принятых с чистым аудитом: 14.12 — 6, 15.12 — 0, 16.12 — 2, 17.12 — 1, 18.12 — 2">
-    <div class="night"><span class="v">6</span><div class="col" style="height:100%"></div></div>
-    <div class="night"><span class="v">0</span><div class="col zero"></div></div>
-    <div class="night"><span class="v">2</span><div class="col" style="height:33.3%"></div></div>
-    <div class="night"><span class="v">1</span><div class="col" style="height:16.7%"></div></div>
-    <div class="night"><span class="v">2</span><div class="col" style="height:33.3%"></div></div>
-  </div>
-  <div class="nlabels">
-    <div><b>14.12</b>11 прогонов · $8.81</div>
-    <div><b>15.12</b>сорвалась</div>
-    <div><b>16.12</b>$2.06</div>
-    <div><b>17.12</b>$1.51</div>
-    <div><b>18.12</b>$2.61</div>
-  </div>
-</section>
-
-<div class="two">
-<section>
-  <h2>Что нашли по дороге</h2>
-  <p class="sub">Каждая находка стала правилом или починкой.</p>
-  <ul class="list">
-    <li><span class="k">А</span><div><b>Приёмщик пропускает брак</b><span>В перегоне шести задач брак нашёлся в четырёх из пяти принятых.</span><span class="chip good">закрыто воротами аудита</span></div></li>
-    <li><span class="k">Б</span><div><b>Облако обрывает запуск через 30 минут</b><span>Одна ночь потеряна целиком.</span><span class="chip good">починено</span></div></li>
-    <li><span class="k">В</span><div><b>Цена не учитывает аудит</b><span>Ворота добавляют $0.47–0.81, вилка этого не знает.</span><span class="chip you">ждёт вашего слова</span></div></li>
-    <li><span class="k">Г</span><div><b>Три дыры в оградах</b><span>Чужая подпись под приёмкой; правка вне проекта; код мимо ворот через копирование.</span><span class="chip warn">чинят сегодня</span></div></li>
-  </ul>
-</section>
-
-<section>
-  <h2>Что дальше</h2>
-  <p class="sub">По порядку: что держит остальное, идёт первым.</p>
-  <ul class="list">
-    <li><span class="k">1</span><div><b>Очередь ночей</b><span>Нужно около 60 задач. Первая пачка из 20 вносится, ещё две готовы.</span></div></li>
-    <li><span class="k">2</span><div><b>Вилка цены</b><span>Новое правило: полоса плюс двойная цена аудита.</span></div></li>
-    <li><span class="k">3</span><div><b>Третья фабрика: посты videogen-tg</b><span>Файл устава и пилот из шести задач, около $6.</span></div></li>
-    <li><span class="k">4</span><div><b>Страница «что от меня нужно»</b><span>Вы проверяете её за минуту. Закрывает четвёртую цель.</span></div></li>
-    <li><span class="k">5</span><div><b>Вторая фабрика: videogen</b><span>После того как утверждена карта работ по каналу и движку.</span></div></li>
-  </ul>
-</section>
+<div class="goals" aria-label="Пять целей">
+  <div class="g"><b>Брак измерен</b><span class="v">7 из 59 подряд</span><div class="bar"><i style="width:12%"></i></div></div>
+  <div class="g"><b>Цена держится</b><span class="v">7 из 13, нужно 16 из 20</span><div class="bar"><i style="width:35%"></i></div></div>
+  <div class="g"><b>Цех без сессии</b><span class="v">15 из 10 — есть</span><div class="bar done"><i style="width:100%"></i></div></div>
+  <div class="g"><b>Цех виден</b><span class="v">ждёт вашей проверки</span><div class="bar you"><i style="width:90%"></i></div></div>
+  <div class="g"><b>Фабрика — это код</b><span class="v">0 из 2 фабрик</span><div class="bar"><i style="width:0%"></i></div></div>
 </div>
 
-<section class="you-box">
-  <h2>За вами</h2>
-  <p class="sub">Пять действий, которые никто не может сделать за вас.</p>
-  <ul class="list">
-    <li><span class="k">1</span><div><b>Отозвать ключ OpenRouter</b><span>Старый попал в локальный журнал; вписать новый в <span class="num">.env</span> проекта shortgpt.</span></div></li>
-    <li><span class="k">2</span><div><b>Убрать пять дублей хуков из настроек</b><span>Сейчас каждый вызов проверяется дважды.</span></div></li>
-    <li><span class="k">3</span><div><b>Ссылка на канал в шапке YouTube</b><span>Открывает четвёртый шаг маршрута канала.</span></div></li>
-    <li><span class="k">4</span><div><b>Решить правило вилки цены</b><span>Да или нет предложению из находки В.</span></div></li>
-    <li><span class="k">5</span><div><b>Утвердить вторую и третью пачки задач</b><span>Принесу одним списком, когда закроют дыры в оградах.</span></div></li>
-  </ul>
-</section>
+<div class="board">
+
+  <div class="col plan">
+    <header><h2>Впереди</h2><span class="cnt">6</span></header>
+    <p class="hint">По порядку сверху вниз.</p>
+    <div class="card"><b>Устав videogen-tg и пилот</b><p>Третья фабрика: файл устава и шесть пробных задач, около $6.</p><div class="meta"><span class="tag">фабрика — код</span></div></div>
+    <div class="card"><b>Устав videogen</b><p>Ветка и запрос на слияние в репозитории с соавтором.</p><div class="meta"><span class="tag">фабрика — код</span></div></div>
+    <div class="card"><b>Вторая фабрика: ролики videogen</b><p>Скрытые сценарии для судьи, журнал брака на 20 роликах.</p><div class="meta"><span class="tag">веха 5</span></div></div>
+    <div class="card"><b>Выборочный контроль</b><p>После 59 чистых подряд человек читает одну задачу из десяти.</p><div class="meta"><span class="tag">веха 4</span></div></div>
+    <div class="card"><b>Замер двух оставшихся файлов</b><p>Мутанты для stop_check и night: тесты идут дольше минуты.</p><div class="meta"><span class="tag">качество тестов</span></div></div>
+    <div class="card"><b>Наблюдатели правят устав</b><p>Агенты читают оценки прогонов и предлагают правки, принимает человек.</p><div class="meta"><span class="tag">веха 6</span></div></div>
+  </div>
+
+  <div class="col work">
+    <header><h2>В работе</h2><span class="cnt">6</span></header>
+    <p class="hint">Идёт сейчас, без вашего участия.</p>
+    <div class="card"><b>Серия без брака</b><p>7 из 59. Ночи идут сами: с 19.12 три запуска, от трёх до шести задач за ночь.</p><div class="meta"><span class="tag who">облако</span><span class="tag">брак измерен</span></div></div>
+    <div class="card"><b>Дыра: чужая подпись под приёмкой</b><p>Отчёт ревьюера проходил как приёмка. Чинится днём, с ревью безопасности.</p><div class="meta"><span class="tag who">Починка</span></div></div>
+    <div class="card"><b>Две дыры в воротах</b><p>Правка кода вне проекта и код мимо ворот через копирование.</p><div class="meta"><span class="tag who">Библиотека</span></div></div>
+    <div class="card"><b>Тесты сторожа до порога</b><p>guard.py: убито 78 % мутантов, порог 80 %.</p><div class="meta"><span class="tag who">Библиотека</span></div></div>
+    <div class="card"><b>Карта работ: канал и videogen</b><p>Цели, задачи, порядок, исполнители. Изучено 57 каналов Telegram и 27 YouTube.</p><div class="meta"><span class="tag who">отдельная сессия</span></div></div>
+    <div class="card"><b>Очередь ночей: 28 задач</b><p>Хватит примерно на пять–девять ночей при трёх запусках.</p><div class="meta"><span class="tag who">облако</span></div></div>
+  </div>
+
+  <div class="col you">
+    <header><h2>Ждёт вас</h2><span class="cnt">8</span></header>
+    <p class="hint">Никто не может сделать это за вас.</p>
+    <div class="card"><b>Правило вилки цены</b><p>Полоса плюс двойная цена аудита. Да или нет.</p><div class="meta"><span class="tag">цена держится</span></div></div>
+    <div class="card"><b>Пачки задач 2 и 3</b><p>Сорок задач готовы. Утвердить одним словом, когда закроют дыры.</p><div class="meta"><span class="tag">брак измерен</span></div></div>
+    <div class="card"><b>Проверить страницу за минуту</b><p>Отвечает ли она на «что от меня нужно». Закрывает цель.</p><div class="meta"><span class="tag">цех виден</span></div></div>
+    <div class="card"><b>Приёмка только при чистом аудите</b><p>Включить ворота аудита везде, не только ночью.</p><div class="meta"><span class="tag">брак измерен</span></div></div>
+    <div class="card"><b>Отозвать ключ OpenRouter</b><p>Старый попал в локальный журнал. Новый вписать в настройки shortgpt.</p><div class="meta"><span class="tag">безопасность</span></div></div>
+    <div class="card"><b>Убрать пять дублей хуков</b><p>Каждый вызов сейчас проверяется дважды.</p><div class="meta"><span class="tag">настройки</span></div></div>
+    <div class="card"><b>Ссылка на канал в шапке YouTube</b><p>Открывает четвёртый шаг маршрута канала.</p><div class="meta"><span class="tag">канал</span></div></div>
+    <div class="card"><b>GTA-поток: да или нет</b><p>Вопрос сессии с картой работ по каналу.</p><div class="meta"><span class="tag">канал</span></div></div>
+  </div>
+
+  <div class="col done">
+    <header><h2>Готово</h2><span class="cnt">11</span></header>
+    <p class="hint">С 12 по 18 декабря.</p>
+    <div class="card"><b>План: семь вех, пять целей</b><div class="meta"><span class="tag">12.12</span></div></div>
+    <div class="card"><b>Честные счётчики</b><p>Расход и журнал брака считаются без ручной записи.</p><div class="meta"><span class="tag">13.12</span><span class="tag">веха 0</span></div></div>
+    <div class="card"><b>Опыт на 20 задачах</b><p>Приёмщик поймал 4 подложенных дефекта из 4.</p><div class="meta"><span class="tag">13.12</span><span class="tag">веха 1</span></div></div>
+    <div class="card"><b>Облачный цех принят</b><p>Первая ночь: 11 прогонов за $8.81.</p><div class="meta"><span class="tag">14.12</span><span class="tag">веха 2</span></div></div>
+    <div class="card"><b>Аудит до приёмки</b><p>Ответ на находку: приёмщик пропускал брак в 4 из 5 принятых.</p><div class="meta"><span class="tag">14.12</span></div></div>
+    <div class="card"><b>Тест обязан падать на сломанном коде</b><p>И строитель больше не может править судью.</p><div class="meta"><span class="tag">14.12</span></div></div>
+    <div class="card"><b>Обрыв через 30 минут починен</b><p>Итог и ветка после каждой задачи.</p><div class="meta"><span class="tag">15.12</span></div></div>
+    <div class="card"><b>Три ночи без срывов и брака</b><p>5 задач, 5 аудитов чисто, $6.18.</p><div class="meta"><span class="tag">16–18.12</span></div></div>
+    <div class="card"><b>12 ночных веток в main</b><div class="meta"><span class="tag">14 и 18.12</span></div></div>
+    <div class="card"><b>Порог тестов: 80 % убитых мутантов</b><p>Измеренное ядро — от 81 до 97 %.</p><div class="meta"><span class="tag">14–18.12</span></div></div>
+    <div class="card"><b>Три запуска за ночь, первая пачка задач</b><p>03:00, 04:00, 05:00; в очередь внесено 20 задач.</p><div class="meta"><span class="tag">18.12</span></div></div>
+  </div>
+
+</div>
 
 <footer>Источник: docs/runs/audit-2026-12-18.md и docs/work-registry.md в репозитории Проводника.</footer>
 </div>
