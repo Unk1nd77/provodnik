@@ -264,12 +264,18 @@ def main(argv=None):
         since = argv[i + 1] if i + 1 < len(argv) else None
         broken = since is None or since.startswith("--")
         del argv[i:i + 2]
+    else:
+        for i, a in enumerate(argv):
+            if a.startswith("--since="):  # та же запись одним словом
+                since, broken = a[len("--since="):], False
+                del argv[i]
+                break
     as_json = "--json" in argv
     args = [a for a in argv if not a.startswith("--")]
     if not args or broken:
         print(__doc__)
         return 1
-    if since:
+    if since is not None:  # пустая строка — тоже мусор
         try:
             normalize_since(since)  # только проверка: collect приведёт сам
         except ValueError as err:
