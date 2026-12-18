@@ -11,7 +11,8 @@
 
 Доллары — «сколько это стоило бы по ценам API» по таблице цен моделей (та же, что у trace.py:
 Langfuse или снимок `etalon/prices.json`). На подписке это расход лимита, а не деньги.
-Время в --since — UTC (как в записях), формат YYYY-MM-DD[THH:MM[:SS]]; смещение (+03:00, Z) переводится в UTC. Ничего не меняет и никуда не отправляет.
+Время в --since — UTC (как в записях), формат YYYY-MM-DD[(T или пробел)HH:MM[:SS]], после времени можно смещение (Z, +03:00, +0300);
+смещение переводится в UTC. Ничего не меняет и никуда не отправляет.
 """
 import datetime
 import glob
@@ -91,8 +92,13 @@ def normalize_since(value):
         raise ValueError(f"--since: нет такого времени: «{value}»") from None
     if zone and zone != "Z":
         digits = zone[1:].replace(":", "")
+        if int(digits[:2]) > 23 or int(digits[2:]) > 59:
+            raise ValueError(f"--since: нет такого смещения: «{value}»")
         offset = datetime.timedelta(hours=int(digits[:2]), minutes=int(digits[2:]))
-        moment = moment - offset if zone[0] == "+" else moment + offset
+        try:
+            moment = moment - offset if zone[0] == "+" else moment + offset
+        except OverflowError:
+            raise ValueError(f"--since: после перевода в UTC дата вне допустимых: «{value}»") from None
     return moment.strftime("%Y-%m-%dT%H:%M:%S")
 
 

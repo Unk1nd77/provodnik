@@ -47,13 +47,15 @@ class SinceTest(unittest.TestCase):
         self.assertEqual(cost._epoch("2026-12-01T10:00:00+03:00"), cost._epoch("2026-12-01T07:00:00Z"))
 
     def test_junk_is_rejected(self):
-        for bad in ("вчера", "12.12", "", "2026-13-01", "2026-12-01T25:00", "2026-12-01+03:00", "2026-12-01T10:00:00.5Z"):
+        for bad in ("вчера", "12.12", "", "2026-13-01", "2026-12-01T25:00", "2026-12-01+03:00", "2026-12-01T10:00:00.5Z",
+                    "0001-01-01T00:00+01:00", "9999-12-31T23:00-02:00", "2026-12-01T10:00+99:99",
+                    "2026-12-01T10:00+03:60", "2026-12-01T10:00+24:00"):
             with self.subTest(since=bad):
                 with self.assertRaises(ValueError):
                     cost.normalize_since(bad)
 
     def test_cli_junk_gives_help_and_code_1(self):
-        for bad in ("вчера", "12.12"):
+        for bad in ("вчера", "12.12", "0001-01-01T00:00+01:00", "2026-12-01T10:00+99:99"):
             out = io.StringIO()
             with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
                 code = cost.main([self.project, "--since", bad])
