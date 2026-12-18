@@ -42,10 +42,10 @@ class NightFindingTest(unittest.TestCase):
             patcher.start()
             self.addCleanup(patcher.stop)
 
-    def run_night(self, answer, day):
+    def run_night(self, answer, day, audit_gate=True):
         self.night.windows, self.night.verdicts = [20], [True]
         self.night.audit_answer = answer
-        return self.night.ledger_row(test_night.night.night(today=day))
+        return self.night.ledger_row(test_night.night.night(today=day, audit_gate=audit_gate))
 
     def report(self):
         out = io.StringIO()
@@ -55,7 +55,9 @@ class NightFindingTest(unittest.TestCase):
 
     def test_planted_finding_in_a_night_returns_the_class_to_full_control(self):
         self.assertIn("контроль выборочный", self.report())
-        row = self.run_night(("брак", "scripts/a.py:7 граница <= вместо <.\nИТОГ: брак", 0.9), "2026-12-14")
+        # проба без ворот (--no-audit-gate): брак остаётся «принять» и возвращает класс на полный контроль
+        row = self.run_night(("брак", "scripts/a.py:7 граница <= вместо <.\nИТОГ: брак", 0.9), "2026-12-14",
+                             audit_gate=False)
         self.assertEqual((row["verdict"], row["audit"]), ("принять", "брак"))
         st = autonomy.state(autonomy.default_records())
         self.assertEqual((st["mode"], st["streak"], st["findings"]), (autonomy.FULL, 0, 1))

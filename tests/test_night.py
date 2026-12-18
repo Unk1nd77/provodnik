@@ -478,7 +478,7 @@ class NightTest(unittest.TestCase):
         """Ц1: принятая ночь проходит теневой аудит; поле audit и текст — в формате scripts/autonomy.py."""
         self.windows, self.verdicts = [20], [True]
         self.audit_answer = ("брак", "scripts/a.py:7 граница <= вместо <.\nИТОГ: брак", 0.9)
-        log = night.night(today="2026-12-14")
+        log = night.night(today="2026-12-14", audit_gate=False)  # проба без ворот: аудит после «принять»
         self.assertEqual(len(self.audits), 1)
         self.assertEqual(self.audits[0][1], log["base"])  # аудитор видит работу от базы ночи
         row = self.ledger_row(log)
@@ -503,11 +503,31 @@ class NightTest(unittest.TestCase):
         self.windows, self.verdicts = [20], [True]
         answers = iter(["", "", "окно подписки занято на 86 % (предел 85 %)"])
         with mock.patch.object(night, "over", lambda *a: next(answers)):
-            row = self.ledger_row(night.night(today="2026-12-14"))
+            row = self.ledger_row(night.night(today="2026-12-14", audit_gate=False))
         self.assertEqual(row["verdict"], "принять")
         self.assertEqual(self.audits, [])
         self.assertIn("потолок", row["audit_skipped"])
         self.assertNotIn("audit", row)
+
+    def test_with_gate_no_audit_is_no_accept(self):
+        """Решение владельца 18.12: «принять» только при аудите «чисто». Аудит не сделан (потолок) — «потолок»;
+        аудитор без ИТОГа — «вернуть»."""
+        self.windows, self.verdicts = [20], [True]
+        answers = iter(["", "", "окно подписки занято на 86 % (предел 85 %)"])
+        with mock.patch.object(night, "over", lambda *a: next(answers)):
+            log = night.night(today="2026-12-14")
+        self.assertEqual((log["verdict"], self.audits), ("потолок", []))
+        self.assertIn("аудит не сделан", log["stop"])
+        self.windows, self.verdicts = [20], [True]
+        self.audit_answer = ("не ответил", "оборвался", 0.1)
+        log = night.night(today="2026-12-15")
+        self.assertEqual(log["verdict"], "вернуть")
+        self.assertEqual(log["stop"], "аудит без итога: не ответил")
+
+    def test_gate_is_the_default_and_clean_audit_accepts(self):
+        self.windows, self.verdicts = [20], [True]
+        log = night.night(today="2026-12-14")
+        self.assertEqual((log["verdict"], log["audit"], log.get("audit_gate")), ("принять", "чисто", True))
 
     def test_audit_call_is_capped_and_runs_as_auditor(self):
         seen = {}
@@ -671,7 +691,7 @@ class NightTest(unittest.TestCase):
         self.windows, self.verdicts = [20, 21], [True, True]
         night.night(today="2026-12-13")
         self.audit_answer = ("брак", "tests/test_x.py:27 тест не ловит подмену\nИТОГ: брак", 0.0)
-        bad = night.night(today="2026-12-14")
+        bad = night.night(today="2026-12-14", audit_gate=False)  # брак без ворот остаётся «принять» на ветке
         result = night.merge_check(self.repo, main="main", run_ci=False)
         self.assertEqual([b["note"] for b in result["branches"]],
                          ["кандидат", "аудит: брак — не сливать, сначала починка"])
@@ -960,7 +980,7 @@ class NightTest(unittest.TestCase):
     def test_without_audit_gate_defect_stays_accepted_as_before(self):
         self.windows, self.verdicts = [20], [True]
         self.audit_answer = ("брак", "ИТОГ: брак", 0.3)
-        log = night.night(today="2026-12-14")
+        log = night.night(today="2026-12-14", audit_gate=False)
         self.assertEqual((log["verdict"], log["audit"], len(log["rounds"]), self.calls), ("принять", "брак", 1, 1))
         self.assertNotIn("audit_gate", log)
         self.assertEqual(log["audit_usd"], 0.3)
@@ -971,7 +991,8 @@ class NightTest(unittest.TestCase):
                 contextlib.redirect_stdout(io.StringIO()):
             night.main(["run", "--audit-gate"])
             night.main(["run"])
-        self.assertEqual([kw.get("audit_gate", False) for kw in seen], [True, False])
+            night.main(["run", "--no-audit-gate"])
+        self.assertEqual([kw.get("audit_gate", True) for kw in seen], [True, True, False])  # 18.12: по умолчанию
 
     def test_any_test_label_is_a_probe_like_price(self):
         """Проба --audit-gate (--label gate-test) не идёт ни в вилку, ни в слияние — как в price.is_probe."""

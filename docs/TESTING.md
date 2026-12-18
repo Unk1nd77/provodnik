@@ -279,6 +279,8 @@ RSS. `--old` — прежний счёт через `trace.parse`. Запись 
 Замер скриптов этой ночи — `docs/runs/mutants-2026-12-14.md`.
 
 Ц2 по ночам одной командой: `python3 tools/night.py runs --jsonl | python3 scripts/price.py check /dev/stdin`.
+
+Ворота аудита ночи (с 18.12 по умолчанию): `tests/test_night.py` — `test_gate_is_the_default_and_clean_audit_accepts`, `test_with_gate_no_audit_is_no_accept`, `test_audit_gate_*`; режим без ворот (`--no-audit-gate`) — `test_without_audit_gate_defect_stays_accepted_as_before`.
 Берутся строки с веток `night/*` и из main. Пробы cap-test и plant-test и прогоны с `--plant` не в счёте (`b2a46e2`).
 
 Ограды ночи пишут каждое решение в журнал `~/.claude/provodnik/fences.jsonl`:

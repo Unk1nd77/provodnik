@@ -7,7 +7,9 @@
   python3 tools/night.py run --tasks 3   # до трёх задач очереди подряд, потолок окна общий
   python3 tools/night.py run --tasks 6 --minutes 12 --push   # облако: итог и push после каждой задачи,
                                         # новые задачи — только первые 12 мин (фоновую команду обрывают на ~30)
-  python3 tools/night.py run --audit-gate   # аудит до «принять»: брак — один круг строителю, брак снова — «вернуть»
+  python3 tools/night.py run              # ворота аудита по умолчанию: «принять» только при аудите «чисто»;
+                                        # брак — один круг строителю, брак снова — «вернуть»
+  python3 tools/night.py run --no-audit-gate   # проба: аудит после «принять», брак не возвращается
   python3 tools/night.py runs           # Ц3: сколько прогонов подряд дошли до итога (по веткам night/*)
   python3 tools/night.py merge-check [--no-ci] [--out файл.md]   # утром: какие ночные ветки сливать и как
   python3 tools/night.py merge-fix      # посреди git merge ночной ветки: слить журнал и очередь ночей
@@ -743,7 +745,7 @@ def shadow(log, wt, base, start, cap, stop_at, judge, verdict):
 
 
 def night(cap=CAP, stop_at=STOP_AT, today=None, task=None, label=None, planted=False, start=None,
-          audit_gate=False):
+          audit_gate=True):
     """Одна ночь. Возвращает строку итога (она же пишется в журнал на ветке ночи).
     task — слова задачи не из очереди (issue «Почини CI»), label — метка в имени ветки (issue-1).
     start — занятость окна в начале всего запуска (--tasks N): потолок общий на все задачи запуска."""
@@ -834,6 +836,12 @@ def night(cap=CAP, stop_at=STOP_AT, today=None, task=None, label=None, planted=F
                               "passed": tally(report)})
         if passed and audit_gate:  # аудит — ступень до «принять»: брак возвращается строителю один раз
             verdict = shadow(log, wt, base, start, cap, stop_at, judge, verdict)
+            if verdict == "принять" and log.get("audit_skipped"):  # принято — только с аудитом «чисто» (18.12)
+                verdict, log["stop"] = "потолок", "аудит не сделан: " + log["audit_skipped"]
+                break
+            if verdict == "принять" and log.get("audit") not in ("чисто", "брак"):
+                verdict, log["stop"] = "вернуть", f"аудит без итога: {log.get('audit')}"
+                break
             if verdict != "принять" or log.get("audit") != "брак":
                 break
             log["rounds"][-1]["audit"] = "брак"
@@ -963,7 +971,7 @@ def report_line(log, pushed=None):
     return lines
 
 
-def nights(count=1, cap=CAP, stop_at=STOP_AT, today=None, planted=False, audit_gate=False, minutes=None,
+def nights(count=1, cap=CAP, stop_at=STOP_AT, today=None, planted=False, audit_gate=True, minutes=None,
            done=None):
     """До count задач очереди подряд за один запуск (--tasks N): у каждой своя ветка, отчёт и строка журнала,
     потолок окна общий — отсчёт от начала первой задачи. Следующая не начинается, если окно уже у потолка,
@@ -1063,8 +1071,9 @@ def main(argv=None):
         opts["label"] = re.sub(r"[^\w-]", "-", args[args.index("--label") + 1])
     if "--plant" in args:
         opts["planted"] = True
-    if "--audit-gate" in args:  # выключено по умолчанию; включать решает владелец (свод В2, 14.12)
-        opts["audit_gate"] = True
+    # ворота аудита — по умолчанию (решение владельца 18.12: принято только при аудите «чисто»);
+    # --audit-gate принимается по-прежнему, --no-audit-gate — для проб: аудит после «принять», как до 18.12
+    opts["audit_gate"] = "--no-audit-gate" not in args
     if "--install-hooks" in args:
         sh([sys.executable, os.path.join(ROOT, "scripts", "install_hooks.py")], ROOT)
     minutes = None
