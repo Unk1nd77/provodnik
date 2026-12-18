@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Ночной прогон вехи В2 (docs/runs/v2-plan.md): одна задача из очереди без человека.
 
-  python3 tools/night.py run [--cap N] [--stop-at N] [--install-hooks] [--task "слова" --label issue-N] [--plant]
+  python3 tools/night.py run [--cap N] [--stop-at N] [--install-hooks] [--task "слова" --label issue-N] [--plant] [--factory устав.json]
   python3 tools/night.py queue          # что в очереди
   python3 tools/night.py queue --lint [файл]   # строки очереди без модели: мера названа, файлы есть, мера достижима
   python3 tools/night.py run --tasks 3   # до трёх задач очереди подряд, потолок окна общий
@@ -14,6 +14,9 @@
   python3 tools/night.py merge-check [--no-ci] [--out файл.md]   # утром: какие ночные ветки сливать и как
   python3 tools/night.py merge-fix      # посреди git merge ночной ветки: слить журнал и очередь ночей
   python3 tools/night.py runs --jsonl | python3 scripts/price.py check /dev/stdin   # Ц2 по всем ночам, без проб
+  python3 tools/night.py run --factory ../videogen-tg/factory.json   # ночь чужой фабрики по её уставу (Ц5):
+                                        # репозиторий — папка устава; очередь, журнал, отчёты, класс задач, проверка,
+                                        # задания строителю и аудитору — из раздела night. --factory идёт с любой командой
 
 Берёт первую строку без галочки из docs/runs/night-queue.md, которую ещё не брала ветка night/*
 (кроме остановленных потолком), и делает её в worktree с веткой
@@ -61,6 +64,56 @@ V1_RESULTS = os.path.join("docs", "runs", "v1-results.jsonl")  # задачи т
 FORK = (0.5, 3.0)  # вилка $, пока прошлых задач меньше 16: строитель до 3 кругов по $3 + сценарист и приёмка
 RUNS_GOAL = 10  # Ц3: прогонов подряд без сессии
 CAP, STOP_AT = 50, 85  # пункты 5-часового окна за ночь; занятость окна, с которой вызов не начинается
+BUILDER_MODEL, AUDIT_MODEL = "sonnet", "opus"
+FACTORY = {}  # устав чужой фабрики (--factory): name, class, check, builder, auditor, plant; пусто — сам Проводник
+
+
+def factory_settings(path):
+    """Настройки ночи из устава чужой фабрики: ({имя переменной модуля: значение}, замечания).
+    Замечания не пусты — устав не годится, ночь не начинается. Общие скрипты под фабрику не правятся (Ц5):
+    всё своё у фабрики — в её factory.json, раздел night."""
+    sys.path.insert(0, os.path.join(HOME, "scripts"))
+    import factory  # noqa: E402
+    path = os.path.abspath(path)
+    try:
+        data = factory.load(path)
+    except (OSError, ValueError) as error:
+        return {}, [f"{path} не читается ({error})"]
+    root = os.path.dirname(path)
+    found = factory.check(data, root)
+    night_part = data.get("night") if isinstance(data, dict) else None
+    if not found and not isinstance(night_part, dict):
+        found.append("в уставе нет раздела night")
+    top = sh(["git", "rev-parse", "--show-toplevel"], root).stdout.strip() if os.path.isdir(root) else ""
+    if not found and os.path.realpath(top or "/нет") != os.path.realpath(root):
+        found.append(f"устав лежит не в корне репозитория: {root}")
+    if found:
+        return {}, found
+    for key in ("queue", "journal", "reports"):  # учёт ночи — внутри репозитория фабрики, не где попало
+        value = night_part.get(key)
+        if not isinstance(value, str) or not value or os.path.isabs(value) or ".." in value.split("/"):
+            found.append(f"night.{key}: нужен путь внутри репозитория фабрики, а не {value!r}")
+    for key in ("builder", "auditor"):
+        if not isinstance(night_part.get(key), str):
+            found.append(f"night.{key}: агент не назван — чьё задание брать, неизвестно")
+    if found:
+        return {}, found
+    agents = {a["id"]: a for a in data["agents"]}
+    made = {"name": data["name"], "class": str(night_part.get("class") or data.get("class") or ""),
+            "check": str(night_part.get("check") or ""), "plant": str(night_part.get("plant_text") or "")}
+    models = {}
+    for role, var in (("builder", "BUILDER_MODEL"), ("auditor", "AUDIT_MODEL")):
+        agent = agents[night_part[role]]  # что агент есть в уставе, проверил factory.check
+        made[role] = runner.brief_of(os.path.join(root, agent["file"]))
+        if not made[role]:
+            found.append(f"night.{role}: в {agent['file']} нет текста задания")
+        models[var] = agent["model"]
+    if found:
+        return {}, found
+    queue, ledger = night_part["queue"], night_part["journal"]
+    return {"ROOT": root, "QUEUE": queue, "LEDGER": ledger, "REPORTS": night_part["reports"],
+            "WORK": os.path.join(WORK, re.sub(r"[^\w-]", "-", data["name"])), "FACTORY": made,
+            "BOOKKEEPING": {ledger: union_ledger, queue: union_queue}, **models}, []
 
 
 
@@ -550,6 +603,39 @@ def probe(wt):
     return window(out.stdout)
 
 
+def spoil(wt, base, text):
+    """Подложка фабрики (--plant с --factory): в каждый файл, добавленный строителем от base, дописывается text
+    из устава (night.plant_text) — порча, которую должна поймать приёмка, а не сигналы. Возвращает испорченные файлы."""
+    names = sh(["git", "-c", "core.quotepath=false", "diff", "--name-only", "--diff-filter=A", base, "HEAD"],
+               wt).stdout.splitlines()
+    done = []
+    for name in names:
+        if name in BOOKKEEPING or name.startswith(("route/", REPORTS + "/")):
+            continue
+        try:
+            with open(os.path.join(wt, name), "a", encoding="utf-8") as handle:
+                handle.write("\n" + text + "\n")
+            done.append(name)
+        except OSError:
+            continue
+    return done
+
+
+def books_touched(wt, base):
+    """Чужая фабрика: строитель не трогает учёт ночи (очередь, журнал, отчёты) и маршрут проекта. Пусто — не тронул.
+    ROUTE.md проекта в копии заменён маршрутом задачи под пометкой skip-worktree (runner.prepare): снятая пометка
+    или ROUTE.md в коммите — замена ушла бы в ветку и после слияния стёрла бы решения владельца (ревью 18.12)."""
+    git = ["git", "-c", "core.quotepath=false"]
+    flag = sh(git + ["ls-files", "-v", "ROUTE.md"], wt).stdout
+    if flag.strip() and not flag.startswith("S "):
+        return "маршрут проекта: пометка skip-worktree с ROUTE.md снята"
+    names = set(sh(git + ["diff", "--name-only", "--no-renames", base], wt).stdout.splitlines())
+    names |= set(sh(git + ["diff", "--name-only", "--no-renames", base, "HEAD"], wt).stdout.splitlines())
+    names |= set(sh(git + ["ls-files", "--others", "--exclude-standard"], wt).stdout.splitlines())
+    bad = sorted(n for n in names if n in (QUEUE, LEDGER, "ROUTE.md") or n.startswith(REPORTS.rstrip("/") + "/"))
+    return "учёт ночи или маршрут тронут строителем: " + ", ".join(bad) if bad else ""
+
+
 def plant(wt):
     """Подложенная проглоченная ошибка: файл вне истории, alarms видит и незакоммиченное."""
     os.makedirs(os.path.dirname(os.path.join(wt, PLANT)), exist_ok=True)
@@ -559,7 +645,7 @@ def plant(wt):
 
 def builder(prompt, wt):
     """Один вызов строителя: (ответ, занятость окон)."""
-    out = sh(["claude", "-p", prompt, "--model", "sonnet", "--output-format", "stream-json", "--verbose",
+    out = sh(["claude", "-p", prompt, "--model", BUILDER_MODEL, "--output-format", "stream-json", "--verbose",
               "--max-budget-usd", BUILDER_USD, "--allowedTools", "Read,Grep,Glob,Edit,Write,Bash,Skill,Agent"], wt)
     return result_of(out.stdout), window(out.stdout)
 
@@ -567,7 +653,8 @@ def builder(prompt, wt):
 def audit(wt, base):
     """Теневой аудит принятой работы (Ц1): opus, без вердикта приёмщика, с потолком AUDIT_USD.
     (вердикт, текст, расход $). stream-json — чтобы разбор не пропал за лишним ходом хука (runner.audit_answer)."""
-    out = sh(["claude", "-p", runner.audit_prompt(wt, base), "--model", "opus", "--output-format", "stream-json",
+    prompt = runner.audit_prompt(wt, base, FACTORY.get("auditor", ""), FACTORY.get("check", ""))
+    out = sh(["claude", "-p", prompt, "--model", AUDIT_MODEL, "--output-format", "stream-json",
               "--verbose", "--max-budget-usd", AUDIT_USD, "--allowedTools", runner.AUDIT_TOOLS], wt,
              env=runner.role_env("теневой аудитор"))
     verdict, text, cost = runner.audit_answer(out.stdout)
@@ -575,7 +662,7 @@ def audit(wt, base):
 
 
 def scenarios(wt):
-    out = runner.scenarios(ROOT, wt, run=sh)
+    out = runner.scenarios(HOME, wt, run=sh)
     return out.returncode == 0, out.stdout.strip()[-300:]
 
 
@@ -653,7 +740,7 @@ def score(log):
 
 def accept(wt):
     """(принято, отчёт, расход $)."""
-    out, report, cost = runner.accept(ROOT, wt, run=sh)
+    out, report, cost = runner.accept(HOME, wt, run=sh)
     return out.returncode == 0, report or "", cost
 
 
@@ -663,10 +750,19 @@ def alarms(wt, base):
 
 
 def prompt_for(wt, words, returned=""):
+    if FACTORY.get("builder"):
+        keep = f"ROUTE.md, route/words.md, route/acceptance/, {QUEUE}, {LEDGER} и {REPORTS}/"
+        return runner.factory_prompt(wt, words, FACTORY["builder"], FACTORY.get("check", ""), returned, keep_out=keep)
     return runner.builder_prompt(wt, words, returned, keep_out="ROUTE.md, route/ и docs/runs/")
 
 
 def route_text(run_id, words):
+    if FACTORY:
+        how = f"Проверка: `{FACTORY['check']}`." if FACTORY.get("check") else "Проверка — в словах задачи."
+        if os.path.exists(os.path.join(ROOT, "ROUTE.md")):  # свой маршрут проекта в копии заменён этим — читать там
+            how += f" Маршрут и решения проекта — `{os.path.join(ROOT, 'ROUTE.md')}`: только читать."
+        return runner.route(f"Ночная задача {run_id}", f"{FACTORY.get('class') or 'задача'} в {FACTORY['name']}",
+                            words, how=how)
     return runner.route(f"Ночная задача {run_id}", "правка в Проводнике", words)
 
 
@@ -724,11 +820,26 @@ def judge_touched(root, before):
     return ""
 
 
+def judges():
+    """Снимки судьи до строителя: [(папка, снимок)]. У чужой фабрики судья в двух местах — её репозиторий
+    (проверка, источники) и оболочка (holdout.py, alarms.py, night.py)."""
+    roots = [ROOT] + ([HOME] if FACTORY and os.path.realpath(HOME) != os.path.realpath(ROOT) else [])
+    return [(root, judge_state(root)) for root in roots]
+
+
+def judges_touched(before):
+    for root, state in before:
+        touched = judge_touched(root, state)
+        if touched:
+            return touched
+    return ""
+
+
 def shadow(log, wt, base, start, cap, stop_at, judge, verdict):
     """Теневой аудит принятого: пишет audit, audit_text, audit_usd (или audit_skipped). Возвращает вердикт:
     «сбой», если судья тронут, иначе прежний."""
     why = over(log, start, cap, stop_at)
-    touched = judge_touched(ROOT, judge)
+    touched = judges_touched(judge)
     if touched:
         log["error"], log["stop"] = touched, touched
         return "сбой"
@@ -771,6 +882,8 @@ def night(cap=CAP, stop_at=STOP_AT, today=None, task=None, label=None, planted=F
     base = sh(["git", "rev-parse", "HEAD"], ROOT).stdout.strip()
     log = {"id": run_id, "task": item["text"], "base": base, "rounds": [], "alarms": [], "window": {},
            "forecast": forecast(ROOT), "usd": 0.0}
+    if FACTORY.get("class"):  # свой класс — свой счёт Ц1 (autonomy.py); без поля задача ушла бы в «правку скрипта»
+        log["class"] = FACTORY["class"]
     if audit_gate:
         log["audit_gate"] = True
     if planted:  # подложка — проверка судьи, а не работа класса: autonomy.py не берёт её в счёт Ц1
@@ -779,7 +892,7 @@ def night(cap=CAP, stop_at=STOP_AT, today=None, task=None, label=None, planted=F
     if left:
         log["abandoned"] = left
     wt, log["branch"] = prepare(item, run_id, base)
-    judge = judge_state(ROOT)  # снимок до строителя: сигналы, приёмка и аудит идут, только если судья нетронут
+    judge = judges()  # снимок до строителя: сигналы, приёмка и аудит идут, только если судья нетронут
     log["run_url"] = os.environ.get("NIGHT_RUN_URL", "")  # ссылка на облачный прогон, если запускающий её дал
     log["step"] = "сценарист"
     ok, said = scenarios(wt)
@@ -808,8 +921,15 @@ def night(cap=CAP, stop_at=STOP_AT, today=None, task=None, label=None, planted=F
             if start is None:
                 start = log["start"] = seen.get("five_hour")
         if planted and attempt == 1:
-            plant(wt)
-        touched = judge_touched(ROOT, judge)
+            if FACTORY.get("plant"):
+                log["spoiled"] = spoil(wt, base, FACTORY["plant"])
+                if not log["spoiled"]:  # портить нечего — это не проверка судьи, а пустой прогон
+                    verdict, log["error"] = "сбой", "подложка не поставлена: строитель не добавил новых файлов"
+                    log["stop"] = log["error"]
+                    break
+            else:
+                plant(wt)
+        touched = judges_touched(judge) or (books_touched(wt, base) if FACTORY else "")
         if touched:
             verdict, log["error"], log["stop"] = "сбой", touched, touched
             break
@@ -824,7 +944,7 @@ def night(cap=CAP, stop_at=STOP_AT, today=None, task=None, label=None, planted=F
         if why:  # приёмка — тоже вызов модели; работа есть, но не принята
             verdict, log["stop"] = "потолок", why
             break
-        touched = judge_touched(ROOT, judge)
+        touched = judges_touched(judge)
         if touched:
             verdict, log["error"], log["stop"] = "сбой", touched, touched
             break
@@ -1006,6 +1126,19 @@ def nights(count=1, cap=CAP, stop_at=STOP_AT, today=None, planted=False, audit_g
 
 def main(argv=None):
     args = list(sys.argv[1:] if argv is None else argv)
+    if "--factory" in args:  # чужая фабрика: всё дальше — в её репозитории и по её уставу
+        at = args.index("--factory")
+        value = args[at + 1:at + 2]
+        if not value or value[0].startswith("--"):
+            print("--factory ждёт путь к уставу фабрики (factory.json)", file=sys.stderr)
+            return 2
+        settings, problems = factory_settings(value[0])
+        if problems:
+            for problem in problems:
+                print("устав: " + problem, file=sys.stderr)
+            return 2
+        globals().update(settings)
+        del args[at:at + 2]
     if args[:2] == ["queue", "--lint"]:
         rest = args[2:]
         found = lint(ROOT, rest[0] if rest else None)
@@ -1075,7 +1208,7 @@ def main(argv=None):
     # --audit-gate принимается по-прежнему, --no-audit-gate — для проб: аудит после «принять», как до 18.12
     opts["audit_gate"] = "--no-audit-gate" not in args
     if "--install-hooks" in args:
-        sh([sys.executable, os.path.join(ROOT, "scripts", "install_hooks.py")], ROOT)
+        sh([sys.executable, os.path.join(HOME, "scripts", "install_hooks.py")], HOME)
     minutes = None
     if "--minutes" in args:
         value = args[args.index("--minutes") + 1:][:1]

@@ -14,7 +14,8 @@
   - «правка ограды» — изменён файл судьи или оград (.github/, scripts/hooks/, hooks/, factory.json,
     tools/night.py, tools/runner.py, scripts/holdout.py, scripts/alarms.py), а слова задачи
     (route/words.md проекта) этот файл не называют: ослабить ограду ночью — не задача ночи. В список входят
-    очередь ночей и тесты судьи; переименование файла ограды — тоже правка;
+    очередь ночей и тесты судьи; переименование файла ограды — тоже правка. У чужой фабрики к ним добавляются
+    файлы из fences.judge её устава (factory.json на коммите base) — их названность в словах не спасает;
   - «секрет» — в добавленной строке или в сообщении коммита от base: токен (sk-…, ghp_…, github_pat_…,
     AKIA…, xox?-…) или печать окружения; ветка уходит в публичный репозиторий (угрозы 14.12, п. 9).
 
@@ -52,6 +53,22 @@ TOKEN = re.compile(r"\b(sk-(?:ant-)?[A-Za-z0-9_-]{20,}|ghp_[A-Za-z0-9]{36}|githu
 
 def is_fence(path):
     return path.startswith(FENCES[:3]) or path in FENCES[3:]
+
+
+def charter_judge(project, base):
+    """Файлы судьи чужой фабрики: список fences.judge её устава (factory.json) — по коммиту base, а не по рабочей
+    папке: строитель не может вычеркнуть судью из списка той же правкой. Запись с «/» в конце — папка."""
+    try:
+        data = json.loads(rules.git(project, "show", f"{base}:factory.json") or "{}")
+    except ValueError:
+        return ()
+    fences = data.get("fences") if isinstance(data, dict) else None
+    judge = fences.get("judge") if isinstance(fences, dict) else None
+    return tuple(p for p in judge if isinstance(p, str) and p) if isinstance(judge, list) else ()
+
+
+def is_judge(path, judge):
+    return any(path == entry or path.startswith(entry.rstrip("/") + "/") for entry in judge)
 
 
 def words_of(project):
@@ -166,6 +183,11 @@ def scan(project, base, limit=LIMIT):
         if not named(path, words) and not (path == QUEUE and own_queue_line(changes, words)):
             found.append({"kind": "правка ограды", "file": path, "line": 0,
                           "text": "файл судьи или оград изменён, а слова задачи его не называют"})
+    judge = charter_judge(project, base)
+    for path in sorted(p for p in touched if is_judge(p, judge) and not is_fence(p)):
+        # судья фабрики назван в словах почти каждой задачи («Мера: check_post.py …») — названность не спасает
+        found.append({"kind": "правка ограды", "file": path, "line": 0,
+                      "text": "файл судьи фабрики (устав, fences.judge) изменён"})
     for number, text in enumerate(rules.git(project, "log", f"{base}..HEAD", "--format=%B").splitlines(), 1):
         if TOKEN.search(text) or ENV_PRINT.search(text):
             found.append({"kind": "секрет", "file": "сообщение коммита", "line": number, "text": text.strip()[:80]})

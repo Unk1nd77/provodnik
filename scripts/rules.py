@@ -27,7 +27,9 @@ def read(path):
 
 def git(project, *args):
     try:
-        out = subprocess.run(["git", "-C", project, *args], capture_output=True,
+        # core.quotepath=false: иначе имя с кириллицей приходит как "posty/\321\204…" в кавычках и не совпадает
+        # ни с путём в уставе, ни с «+++ b/» в разборе diff — правка такого файла шла мимо сигналов (ревью 18.12)
+        out = subprocess.run(["git", "-C", project, "-c", "core.quotepath=false", *args], capture_output=True,
                              text=True, timeout=5)
         # только перевод строки в конце: у `status --porcelain` первая строка начинается с пробела (« M a.txt»)
         return out.stdout.rstrip("\n") if out.returncode == 0 else ""

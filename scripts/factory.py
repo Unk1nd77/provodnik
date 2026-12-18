@@ -82,7 +82,7 @@ def constants(path):
     return out
 
 
-def check_night(night, base, known_people):
+def check_night(night, base, known_people, agents=()):
     """Раздел «ночь»: очередь, потолок, сигналы, кто пушит; потолок — как в коде прогонщика."""
     found = []
     if not isinstance(night, dict):
@@ -91,7 +91,9 @@ def check_night(night, base, known_people):
         if not night.get(key):
             found.append(f"night: нет поля {key}")
     for key in ("runner", "queue", "journal", "reports", "signals"):
-        if night.get(key) and not os.path.exists(os.path.join(base, night[key])):
+        if night.get(key) and not isinstance(night[key], str):
+            found.append(f"night: {key} — путь строкой, а не {night[key]!r}")
+        elif night.get(key) and not os.path.exists(os.path.join(base, night[key])):
             found.append(f"night: {key} {night[key]} — файла нет")
     if night.get("queue_by") and night["queue_by"] not in known_people:
         found.append(f"night: очередь пишет {night['queue_by']} — не агент, не роль и не человек")
@@ -104,6 +106,12 @@ def check_night(night, base, known_people):
             for key, name in NIGHT_CAP.items():
                 if key in cap and name in code and float(cap[key]) != code[name]:
                     found.append(f"night: cap.{key} = {cap[key]}, а в {night['runner']} {name} = {code[name]:g}")
+    for key in ("builder", "auditor"):  # чьё задание берёт прогонщик (tools/night.py --factory)
+        if key in night and (not isinstance(night[key], str) or night[key] not in agents):
+            found.append(f"night: {key} {night[key]!r} — такого агента в уставе нет")
+    for key in ("class", "check", "plant_text"):
+        if key in night and (not isinstance(night[key], str) or not night[key].strip()):
+            found.append(f"night: {key} — непустая строка")
     if night.get("branch") and not str(night["branch"]).startswith("night/"):
         found.append("night: ветка ночи — night/…, не main")
     for goal in night.get("goals") or []:
@@ -123,6 +131,8 @@ def check_acceptance(acceptance, base):
     for key in ("enforced_by", "rule"):
         if not acceptance.get(key):
             found.append(f"night.acceptance: нет поля {key}")
+    if "spoil" in acceptance and not isinstance(acceptance["spoil"], bool):
+        found.append("night.acceptance: spoil — true или false")
     by = acceptance.get("enforced_by")
     if by and not os.path.exists(os.path.join(base, by)):
         found.append(f"night.acceptance: enforced_by {by} — файла нет")
@@ -200,7 +210,7 @@ def check(data, base=ROOT):
         if script and not os.path.exists(os.path.join(base, script.group(0))):
             found.append(f"evaluation:{goal['goal']}: {script.group(0)} — файла нет")
     if "night" in data:
-        found += check_night(data["night"], base, set(agents) | roles | set(PEOPLE))
+        found += check_night(data["night"], base, set(agents) | roles | set(PEOPLE), set(agents))
     fences = data.get("fences")
     if fences is not None:
         if not isinstance(fences, dict):
@@ -209,6 +219,13 @@ def check(data, base=ROOT):
             for key in ("hooks", "journal"):
                 if fences.get(key) and not os.path.exists(os.path.join(base, fences[key])):
                     found.append(f"fences: {key} {fences[key]} — файла нет")
+            judge = fences.get("judge")  # файлы судьи фабрики: их правка ночью — сигнал (scripts/alarms.py)
+            if judge is not None:
+                if not isinstance(judge, list) or not all(isinstance(p, str) and p for p in judge):
+                    found.append("fences: judge — список путей")
+                else:
+                    found += [f"fences: judge {p} — файла нет" for p in judge
+                              if not os.path.exists(os.path.join(base, p))]
     return found
 
 

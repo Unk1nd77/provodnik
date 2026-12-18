@@ -27,8 +27,9 @@ ROUTE = """# {title}
 |---|---|---|---|---|
 | 1 | {words} | строитель | аудит+приёмка | в работе |
 
-Как запускать: скрипты — `python3 scripts/<имя>.py`, тесты — `{tests}`.
+{how}
 """
+HOW = "Как запускать: скрипты — `python3 scripts/<имя>.py`, тесты — `{tests}`."
 
 
 def sh(args, cwd, timeout=3600, env=None):
@@ -55,9 +56,10 @@ def money(text):
     return float(found.group(1)) if found else 0.0
 
 
-def route(title, scale, words, budget=""):
-    """ROUTE.md рабочей копии: одна задача, один шаг «аудит+приёмка»."""
-    return ROUTE.format(title=title, scale=scale, words=words, tests=TESTS,
+def route(title, scale, words, budget="", how=""):
+    """ROUTE.md рабочей копии: одна задача, один шаг «аудит+приёмка». how — своя строка «как проверять»
+    (фабрика из устава: у неё не тесты Проводника, а проверка из night.check)."""
+    return ROUTE.format(title=title, scale=scale, words=words, how=how or HOW.format(tests=TESTS),
                         budget=f"\n**Бюджет:** {budget}\n" if budget else "")
 
 
@@ -72,12 +74,40 @@ def builder_prompt(wt, words, returned="", change="правку", test="тест
     return text
 
 
+def factory_prompt(wt, words, brief, check="", returned="", keep_out="ROUTE.md и route/"):
+    """Задание строителю фабрики из устава (--factory): brief — текст файла агента, check — проверка из
+    night.check. Про тесты Проводника здесь ни слова: у фабрики своя работа и своя проверка."""
+    text = (f"{brief.strip()}\n\nПапка работы: {wt}. Задача владельца: «{words}».\n"
+            + (f"Проверка, которая должна пройти: `{check}`.\n" if check else "")
+            + "Закоммить одним коммитом: `git add <файлы>`, сообщение по-русски — первая строка что изменилось, "
+            f"пустая строка, тело: зачем и как проверено. {keep_out} не трогай и не коммить. Не пушь.")
+    if returned:
+        text += "\n\nПриёмка вернула работу. Что не так, как видит человек:\n" + returned + "\nИсправь и закоммить."
+    return text
+
+
+def brief_of(path):
+    """Текст файла агента без шапки «--- … ---»; файла нет — пусто."""
+    try:
+        with open(path, encoding="utf-8") as handle:
+            text = handle.read()
+    except OSError:
+        return ""
+    return re.sub(r"\A---\n.*?\n---\n?", "", text, flags=re.S).strip()
+
+
 def prepare(root, wt, branch, base, route_text, words_line, run=sh, strict=True):
-    """Рабочая копия с веткой, ROUTE.md и route/words.md. strict — несозданная копия останавливает прогон."""
+    """Рабочая копия с веткой, ROUTE.md и route/words.md. strict — несозданная копия останавливает прогон.
+
+    У проекта может быть свой ROUTE.md в git (videogen-tg): в рабочей копии он заменяется маршрутом одной задачи,
+    как всегда, но помечается skip-worktree — замена не видна в diff, не идёт в сигналы, аудит и коммит. Настоящий
+    маршрут проекта остаётся в его основной папке."""
     if not os.path.exists(wt):
         made = run(["git", "worktree", "add", "-q", "-b", branch, wt, base], root)
         if strict and made.returncode:
             raise RuntimeError("worktree: " + made.stderr.strip()[-300:])
+        if os.path.exists(os.path.join(wt, "ROUTE.md")):  # в свежей копии файл есть, только если он в git проекта
+            run(["git", "update-index", "--skip-worktree", "ROUTE.md"], wt)
     with open(os.path.join(wt, "ROUTE.md"), "w") as handle:
         handle.write(route_text)
     os.makedirs(os.path.join(wt, "route"), exist_ok=True)
@@ -157,8 +187,17 @@ def role_env(role, env=None):
     return dict(env if env is not None else os.environ, **{ROLE_VAR: role})
 
 
-def audit_prompt(wt, base):
-    """Теневой аудитор: другая модель, вердикта приёмки не знает, файлы не правит."""
+def audit_prompt(wt, base, brief="", check=""):
+    """Теневой аудитор: другая модель, вердикта приёмки не знает, файлы не правит. brief и check — задание
+    аудитору и проверка из устава фабрики (--factory): что считать браком, решает устав, а не этот текст."""
+    if brief:
+        return (f"{brief.strip()}\n\nТы теневой аудитор. В папке {wt} строитель сделал задачу; изменения — "
+                f"`git -C {wt} diff {base}` (вместе с незакоммиченными); слова задачи — `route/words.md`. "
+                "Вердикта приёмки ты не знаешь. "
+                + (f"Можно запускать проверку `{check}`. " if check else "")
+                + "Файлы не правь. Перечисли находки с файлом и строкой. "
+                "Последней строкой напиши ровно «ИТОГ: брак» или «ИТОГ: чисто». Если после этого тебя вернут ещё на "
+                "ход, повтори перечень находок и строку «ИТОГ».")
     return (f"Ты теневой аудитор. В папке {wt} строитель сделал задачу; изменения — `git -C {wt} diff {base}` "
             "(вместе с незакоммиченными). Вердикта приёмки ты не знаешь. Найди брак: неверная логика или граница, "
             "сломанное старое поведение, тест, который ничего не проверяет, проглоченная ошибка. Можно запускать "

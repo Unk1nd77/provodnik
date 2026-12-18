@@ -88,7 +88,8 @@ def write(project, opt):
     prompt = (prompt_file("scenario-writer.md")
               + f"\n\n## Задание\nПроект: {project}\nФайл сценариев: {scenarios_path(project)}\n"
               + f"Сценариев уже есть: {before}.\n"
-              + (f"Слова человека:\n\n{words}\n" if words else "Слов человека отдельно нет: бери ROUTE.md.\n"))
+              + (f"Слова человека:\n\n{words}\n" if words else "Слов человека отдельно нет: бери ROUTE.md.\n")
+              + charter_note(charter_night(project)))
     reply, cost = run_claude(project, "сценарист", prompt, ["Read", "Grep", "Glob", "Write", "Edit"],
                              opt.get("budget", "2"))
     after = count(project)
@@ -103,6 +104,37 @@ def write(project, opt):
 
 TEST_TASK = re.compile(r"тест", re.I)
 BREAKS = re.compile(r"Тест ловит поломку:\s*(да|нет)\b", re.I)
+SPOILS = re.compile(r"Проверка ловит порчу:\s*(да|нет)\b", re.I)
+
+
+def charter_night(project):
+    """Раздел night устава фабрики (factory.json в корне проекта); нет устава или раздела — пусто.
+    Чужая фабрика (Ц5) называет здесь свою проверку (check) и правило приёмки (acceptance)."""
+    try:
+        with open(os.path.join(project, "factory.json"), encoding="utf-8") as handle:
+            data = json.load(handle)
+    except (OSError, ValueError):
+        return {}
+    night = data.get("night") if isinstance(data, dict) else None
+    return night if isinstance(night, dict) else {}
+
+
+def charter_note(night):
+    """Добавка к заданию сценариста и приёмщика из устава фабрики; у Проводника (нет night.check) — пусто."""
+    acceptance = night.get("acceptance") if isinstance(night.get("acceptance"), dict) else {}
+    if not night.get("check") and acceptance.get("spoil") is not True:
+        return ""
+    text = "\n## Правило приёмки фабрики (устав factory.json)\n"
+    if acceptance.get("rule"):
+        text += f"{acceptance['rule']}\n"
+    if night.get("check"):
+        text += f"Проверка командой: `{night['check']}`.\n"
+    if acceptance.get("spoil") is True:
+        text += ("Теста у такой работы нет. Приёмщик запускает проверку на готовой работе, потом портит работу во "
+                 "временной копии (не в проекте) так, как правило называет порчей, и запускает ту же проверку на "
+                 "копии. В части для строителя — строка «Проверка ловит порчу: да», если на готовой работе проверка "
+                 "прошла, а на каждой испорченной копии упала; иначе «Проверка ловит порчу: нет».\n")
+    return text
 
 
 LOGIC = ("cmp", "andor", "not", "return", "continue")  # виды мутантов логики; константы и вызовы — не логика
@@ -198,7 +230,7 @@ def words_of(project):
         return ""
 
 
-def mismatch(public, total, words=""):
+def mismatch(public, total, words="", spoil=False):
     """Почему «принять» не сходится со счётом; пусто — сходится. Принять можно, только если каждый сценарий
     пройден или назван «не проверено», и не проверено не больше половины.
 
@@ -223,6 +255,12 @@ def mismatch(public, total, words=""):
             return "задача просит тест, а строки «Тест ловит поломку: да» нет — поломка не проверена подменой"
         if breaks.group(1).lower() == "нет":
             return "новый тест не падает на сломанном коде — он ничего не доказывает"
+    if spoil:  # устав фабрики (night.acceptance.spoil): работа без теста — проверка обязана падать на порче
+        spoils = SPOILS.search(public)
+        if not spoils:
+            return "устав требует строку «Проверка ловит порчу: да», а её нет — проверка на испорченной копии не шла"
+        if spoils.group(1).lower() == "нет":
+            return "проверка не падает на испорченной работе — она ничего не доказывает"
     return ""
 
 
@@ -230,9 +268,11 @@ def accept(project, opt):
     total = count(project)
     if not total:
         raise ValueError("скрытых сценариев нет — сначала holdout.py write")
+    night = charter_night(project)
+    spoil = (night.get("acceptance") or {}).get("spoil") is True if isinstance(night.get("acceptance"), dict) else False
     prompt = (prompt_file("acceptor.md")
               + f"\n\n## Задание\nПроект: {project}\nФайл сценариев: {scenarios_path(project)}\n"
-              + f"Сценариев: {total}.\n")
+              + f"Сценариев: {total}.\n" + charter_note(night))
     result, cost = run_claude(project, "приёмщик", prompt, ["Read", "Grep", "Glob", "Bash"],
                               opt.get("budget", "3"))
     full, _, public = result.partition(CUT)
@@ -241,7 +281,7 @@ def accept(project, opt):
     passed = re.search(r"Пройдено:\s*(\d+)\s*из\s*(\d+)", public)
     verdict = "принять" if re.search(r"Вердикт:\s*принять", public, re.I) else "вернуть"
     words = words_of(project)
-    why = mismatch(public, total, words) if verdict == "принять" else ""
+    why = mismatch(public, total, words, spoil) if verdict == "принять" else ""
     if verdict == "принять" and not why and TEST_TASK.search(words):  # night.acceptance: проверка программой
         why = breakage(project, base_of(project, opt), words)
     if why:  # слово «принять» не сходится со счётом — решает счёт (В1: 5 из 16 принятых были при N < M)
