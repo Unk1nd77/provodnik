@@ -11,8 +11,9 @@
 
 Доллары — «сколько это стоило бы по ценам API» по таблице цен моделей (та же, что у trace.py:
 Langfuse или снимок `etalon/prices.json`). На подписке это расход лимита, а не деньги.
-Время в --since — UTC, как в записях разговоров. Ничего не меняет и никуда не отправляет.
+Время в --since — UTC (как в записях), формат YYYY-MM-DD[THH:MM[:SS]]; смещение (+03:00, Z) переводится в UTC. Ничего не меняет и никуда не отправляет.
 """
+import datetime
 import glob
 import json
 import os
@@ -67,6 +68,32 @@ def merge(a, b):
     for key, _ in KEYS:
         out["tokens"][key] = a["tokens"][key] + b["tokens"][key]
     return out
+
+
+_SINCE = re.compile(r"^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2}))?"
+                    r"(Z|[+-]\d{2}:?\d{2})?)?$")
+
+
+def normalize_since(value):
+    """--since в вид, который честно сравнивается с метками записей («2026-12-01T08:00:00.000Z»):
+    UTC, «YYYY-MM-DDTHH:MM:SS» без хвоста — он короче любой метки того же момента, так что граница входит.
+    Принимает YYYY-MM-DD[THH:MM[:SS]] и необязательное смещение (Z, +03:00, +0300): смещение переводится в UTC.
+    Время без смещения — уже UTC. Остальное — ValueError."""
+    match = _SINCE.match(value.strip()) if isinstance(value, str) else None
+    if not match:
+        raise ValueError(f"--since: не понял «{value}»")
+    y, mo, d, h, mi, sec, zone = match.groups()
+    if zone and h is None:
+        raise ValueError(f"--since: смещение без времени: «{value}»")
+    try:
+        moment = datetime.datetime(int(y), int(mo), int(d), int(h or 0), int(mi or 0), int(sec or 0))
+    except ValueError:
+        raise ValueError(f"--since: нет такого времени: «{value}»") from None
+    if zone and zone != "Z":
+        digits = zone[1:].replace(":", "")
+        offset = datetime.timedelta(hours=int(digits[:2]), minutes=int(digits[2:]))
+        moment = moment - offset if zone[0] == "+" else moment + offset
+    return moment.strftime("%Y-%m-%dT%H:%M:%S")
 
 
 def tally_turns(turns, since, table, unpriced, keep, seen):
@@ -155,6 +182,7 @@ def session(path, since, table, unpriced, seen, found=None):
 def collect(project, since=None, table=None, projects=PROJECTS):
     """Все разговоры, где шла работа с проектом: свои целиком, чужие — по ходам с путём проекта."""
     project = os.path.realpath(os.path.expanduser(project))
+    since = normalize_since(since) if since else None
     table = tracing.prices(tracing.config()) if table is None else table
     found, unpriced, out, seen = pattern_for(project), set(), [], set()
     own = os.path.join(projects, folder_name(project))
@@ -177,12 +205,12 @@ def collect(project, since=None, table=None, projects=PROJECTS):
 
 
 def _epoch(since):
-    import datetime
+    """since — UTC; смещение, если оно есть, переводится, а не отбрасывается."""
     try:
-        return datetime.datetime.fromisoformat(since.replace("Z", "+00:00")).replace(
-            tzinfo=datetime.timezone.utc).timestamp()
+        moment = datetime.datetime.fromisoformat(since.replace("Z", "+00:00"))
     except ValueError:
         return 0
+    return moment.replace(tzinfo=moment.tzinfo or datetime.timezone.utc).timestamp()
 
 
 def totals(report):
@@ -241,6 +269,13 @@ def main(argv=None):
     if not args or broken:
         print(__doc__)
         return 1
+    if since:
+        try:
+            normalize_since(since)  # только проверка: collect приведёт сам
+        except ValueError as err:
+            print(err, file=sys.stderr)
+            print(__doc__)
+            return 1
     report = collect(args[0], since)
     if as_json:
         own, other, both = totals(report)
