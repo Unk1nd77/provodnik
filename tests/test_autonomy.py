@@ -68,6 +68,20 @@ class StateTest(unittest.TestCase):
         st = autonomy.state(records)
         self.assertEqual((st["streak"], st["findings"], st["unaudited"]), (5, 0, 1))
 
+    def test_only_clean_audit_accepts_a_task(self):
+        """Решение владельца 18.12 «Да, везде»: принята только задача с аудитом «чисто».
+        Без аудита — серию не продлевает и не рвёт; с находкой — рвёт."""
+        head = [clean(i) for i in range(1, 4)]
+        tail = [clean(i) for i in range(5, 7)]
+        cases = {"чисто": (6, 0, 0), None: (5, 0, 1), "брак": (2, 1, 0)}
+        for audit, (streak, findings, unaudited) in cases.items():
+            with self.subTest(audit=audit):
+                st = autonomy.state(head + [clean(4, audit=audit)] + tail)
+                self.assertEqual((st["streak"], st["findings"], st["unaudited"]), (streak, findings, unaudited))
+                self.assertEqual(st["recorded"], streak, "серия по записи — по тому же правилу")
+        st = autonomy.state(head + [clean(4, audit="не ответил")] + tail)  # любое не «чисто» и не «брак» — без аудита
+        self.assertEqual((st["streak"], st["unaudited"]), (5, 1))
+
     def test_classes_are_counted_apart(self):
         records = [clean(i, cls="а") for i in range(59)] + [clean(100, cls="б", audit="брак")]
         self.assertEqual(autonomy.state(records, "а")["mode"], autonomy.SAMPLE)
