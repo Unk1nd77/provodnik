@@ -25,6 +25,7 @@ import rules  # noqa: E402
 import sign  # noqa: E402
 
 SIGNED_KINDS = ("ревью", "аудит", "приёмка")  # их отчёт пишет не строитель, а подписанный процесс
+KIND_ROLES = sign.KIND_ROLES  # чья подпись годится какому виду проверки
 
 
 def inside(project, path, label):
@@ -76,6 +77,14 @@ def record(project, result, step, kind, opt):
         problem = signed and sign.misfit(signed, result, step)
         if problem:
             raise ValueError(f"{row['report']}: {problem}. Решение человека — --by человек --note")
+        if signed:  # подпись чужой роли не годится: отчёт ревьюера не приёмка, карточка разведчика не ревью
+            role = signed.get("role")
+            if role not in KIND_ROLES[kind]:
+                raise ValueError(f"{row['report']}: отчёт подписан ролью «{role}», а «{kind}» записывает только "
+                                 f"{', '.join(KIND_ROLES[kind])}. Решение человека — --by человек --note")
+            if who != role:
+                raise ValueError(f"--by {who} не совпадает с подписью отчёта {row['report']} ({role}): "
+                                 f"проверку записывает тот, кто её подписал — --by {role}")
         if kind == "аудит" and result == "pass":
             if not opt.get("show"):
                 raise ValueError("аудит принят только с тем, что можно показать человеку: --show <файл>")

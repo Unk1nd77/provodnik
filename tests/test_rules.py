@@ -375,7 +375,7 @@ class GateChecksTest(Project):
 
     def test_unsigned_check_record(self):
         self.put("route/reviews/r1.md", "отчёт")
-        recent = {"result": "pass", "date": sign.SINCE, "report": "route/reviews/r1.md"}
+        recent = {"result": "pass", "by": "code-reviewer", "date": sign.SINCE, "report": "route/reviews/r1.md"}
         self.gates({"1": {"ревью": [recent]}})
         self.assertIn("без подписанного отчёта (route/reviews/r1.md)", rules.gate_checks(self.p)[0])
         self.gates({"1": {"ревью": [dict(recent, date="2026-12-04")]}})  # до подписей — не спрашиваем

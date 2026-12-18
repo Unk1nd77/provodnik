@@ -244,9 +244,15 @@ class SignTests(Stand):
         row = self.gates()["3"]["аудит"][-1]
         self.assertEqual((row["result"], row["show"]), ("pass", "route/show/run.txt"))
 
-    def test_kind_option_overrides_default(self):
-        self.review("ИТОГ: return", "--step", "3", "--kind", "аудит", role="code-reviewer")
-        self.assertEqual(list(self.gates()["3"]), ["аудит"])
+    def test_kind_option_cannot_give_a_check_to_another_role(self):
+        """--kind аудит у ревьюера — отказ (18.12: отчёт чужой роли проходил как аудит и как приёмка)."""
+        out = self.review("ИТОГ: return", "--step", "3", "--kind", "аудит", role="code-reviewer")
+        self.assertEqual(out.returncode, 1, out.stdout)
+        self.assertIn("отчёт подписан ролью «code-reviewer», а «аудит» записывает только auditor", out.stdout)
+        self.assertFalse(os.path.exists(os.path.join(self.p, "route", "gates.json")))
+        out = self.review("ИТОГ: return", "--step", "3", "--kind", "ревью", role="security-reviewer")
+        self.assertEqual(out.returncode, 1, "возврат — код 1")
+        self.assertEqual(list(self.gates()["3"]), ["ревью"])
 
     # --- разведчик: карточка, не итог
     def test_scout_card_is_numbered_and_signed(self):

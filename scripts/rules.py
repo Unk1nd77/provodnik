@@ -275,7 +275,8 @@ def returns_in_a_row(history):
 def unsigned(project, kind, row, step=None):
     """Запись проверки с даты подписей, у которой нет подписанного отчёта (решение человека — не в счёт).
 
-    Подписанный отчёт тоже не в счёт, если подписан с другим итогом или для другого шага.
+    Подписанный отчёт тоже не в счёт, если подписан с другим итогом, для другого шага или чужой ролью
+    (отчёт ревьюера — не приёмка), или если «by» записи не та роль, что подписала.
     """
     import sign
     if kind not in ("ревью", "аудит", "приёмка") or row.get("by") == "человек":
@@ -283,7 +284,8 @@ def unsigned(project, kind, row, step=None):
     report = row.get("report") or ""
     if report in sign.signatures(project):  # подписывали — значит, правка после подписи видна при любой дате
         signed = sign.verified(project, report)
-        return not signed or sign.misfit(signed, row.get("result"), step) is not None
+        return (not signed or sign.misfit(signed, row.get("result"), step) is not None
+                or signed.get("role") not in sign.KIND_ROLES[kind] or row.get("by") != signed.get("role"))
     return row.get("date", "") >= sign.SINCE
 
 

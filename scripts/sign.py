@@ -32,6 +32,10 @@ SIGNED = os.path.expanduser("~/.provodnik/signed")
 ROLE_VAR = "PROVODNIK_ROLE"
 ROLES = ("code-reviewer", "security-reviewer", "auditor", "critic", "scout")
 SINCE = "2026-12-05"  # записи и карточки с этой даты принимаются только подписанными
+# Чья подпись годится какому виду проверки шага (skills/provodnik/build.md: ревью — code-reviewer|security-reviewer,
+# аудит — auditor; приёмка — holdout.py, роль «приёмщик»). Разведчик (scout) и критик (critic) шаги не проходят.
+# Сверяют steps.record (при записи) и rules.unsigned (при проверке переходов, в том числе старых записей).
+KIND_ROLES = {"ревью": ("code-reviewer", "security-reviewer"), "аудит": ("auditor",), "приёмка": ("приёмщик",)}
 VERDICT = re.compile(r"ИТОГ:\s*(pass|return)\s*$", re.IGNORECASE)
 
 

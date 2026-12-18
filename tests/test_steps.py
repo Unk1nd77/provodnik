@@ -490,5 +490,94 @@ class NeedOutputTests(Stand):
                          (0, "Проводник ещё не знает ни одного проекта: steps.py need --scan <папка с проектами>"))
 
 
+
+class RoleOfSignatureTests(Stand):
+    """Подпись чужой роли не проходит шаг (18.12: отчёт code-reviewer засчитывался как приёмка приёмщика,
+    карточка scout — как ревью, critic — как аудит; --by не сверялся с подписью)."""
+
+    ROLES = ("code-reviewer", "security-reviewer", "auditor", "приёмщик", "scout", "critic")
+    OWN = {"ревью": ("code-reviewer", "security-reviewer"), "аудит": ("auditor",), "приёмка": ("приёмщик",)}
+
+    def setUp(self):
+        super().setUp()
+        self.put("route/show/run.txt", "вывод\n")
+        self.n = 0
+
+    def signed(self, role, verdict="pass"):
+        self.n += 1
+        rel = f"route/reviews/{self.n}-{role}.md"
+        self.put(rel, f"Отчёт {role}.\nИТОГ: {verdict}\n")
+        self.sign(rel, verdict, role=role)
+        return rel
+
+    def test_each_role_passes_only_its_own_check(self):
+        self.assertEqual(steps.KIND_ROLES, self.OWN)
+        for kind, own in self.OWN.items():
+            for role in self.ROLES:
+                with self.subTest(kind=kind, role=role):
+                    rel = self.signed(role)
+                    out = self.steps_py("pass", self.p, "3", kind, "--by", role, "--report", rel,
+                                        "--show", "route/show/run.txt")
+                    if role in own:
+                        self.assertEqual(out.returncode, 0, out.stdout)
+                        self.assertEqual(self.history("3", kind)[-1]["by"], role)
+                    else:
+                        self.assertEqual(out.returncode, 1, f"{role} прошёл «{kind}»: {out.stdout}")
+                        self.assertIn(f"отчёт подписан ролью «{role}», а «{kind}» записывает только "
+                                      + ", ".join(own), out.stdout)
+        with open(os.path.join(self.p, "route", "gates.json")) as handle:
+            recorded = json.load(handle)["steps"]["3"]
+        self.assertEqual({k: [r["by"] for r in v] for k, v in recorded.items()},
+                         {"ревью": ["code-reviewer", "security-reviewer"], "аудит": ["auditor"], "приёмка": ["приёмщик"]})
+
+    def test_return_by_another_role_is_refused_too(self):
+        rel = self.signed("code-reviewer", "return")
+        out = self.steps_py("return", self.p, "3", "приёмка", "--by", "приёмщик", "--report", rel)
+        self.assertEqual(out.returncode, 1, out.stdout)
+        self.assertTrue(self.no_gates())
+
+    def test_by_must_name_the_signer(self):
+        for kind, role, by in (("ревью", "code-reviewer", "security-reviewer"), ("аудит", "auditor", "code-reviewer"),
+                               ("приёмка", "приёмщик", "наблюдатель")):
+            with self.subTest(kind=kind, by=by):
+                rel = self.signed(role)
+                out = self.steps_py("pass", self.p, "3", kind, "--by", by, "--report", rel,
+                                    "--show", "route/show/run.txt")
+                self.assertEqual(out.returncode, 1, out.stdout)
+                self.assertIn(f"--by {by} не совпадает с подписью отчёта {rel} ({role})", out.stdout)
+        self.assertTrue(self.no_gates())
+
+    def test_human_and_observer_are_not_affected(self):
+        self.assertEqual(self.record("pass", "3", "приёмка", by="человек", note="принимаю сам"), 0)
+        self.assertEqual(self.record("pass", "3", "наблюдатель", by="observer", report="report.md"), 0)
+
+    def test_old_records_of_another_role_are_still_read(self):
+        """Записи, сделанные до правки, читаются: list и проверка переходов не падают и не меняют записи."""
+        rel = self.signed("code-reviewer")
+        self.put("ROUTE.md", ROUTE.replace("| готово | наблюдатель |", "| в работе | приёмка |"))
+        self.put("route/gates.json", json.dumps({"steps": {"3": {"приёмка": [
+            {"result": "pass", "by": "приёмщик", "date": "2026-12-14T05:00", "report": rel}]}}}, ensure_ascii=False))
+        out = self.steps_py("list", self.p)
+        self.assertNotIn("Traceback", out.stdout + out.stderr)
+        self.assertIn("приёмка: пройдено (приёмщик)", out.stdout)
+        self.assertEqual(self.history("3", "приёмка")[-1]["by"], "приёмщик", "запись не переписана")
+        # проверка переходов (rules.unsigned) такую запись в счёт не берёт — ревью безопасности 18.12, MEDIUM
+        self.assertEqual(out.returncode, 1)
+        self.assertIn("шаг 3: запись «приёмка» в route/gates.json без подписанного отчёта", out.stdout)
+        own = self.signed("приёмщик")
+        self.put("route/gates.json", json.dumps({"steps": {"3": {"приёмка": [
+            {"result": "pass", "by": "приёмщик", "date": "2026-12-14T05:00", "report": own}]}}}, ensure_ascii=False))
+        out = self.steps_py("list", self.p)
+        self.assertEqual(out.returncode, 0, "своя роль в старой записи — в порядке: " + out.stdout)
+
+    def test_scout_card_and_role_spelling_do_not_pass(self):
+        for role, verdict in (("scout", "card"), ("Code-Reviewer", "pass"), (" code-reviewer", "pass")):
+            with self.subTest(role=role, verdict=verdict):
+                rel = self.signed(role, verdict)
+                out = self.steps_py("pass", self.p, "3", "ревью", "--by", role, "--report", rel)
+                self.assertEqual(out.returncode, 1, out.stdout)
+        self.assertTrue(self.no_gates())
+
+
 if __name__ == "__main__":
     unittest.main()
