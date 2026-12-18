@@ -61,6 +61,75 @@ def after_edit(tool, data, old):
     return text
 
 
+COPY_VERBS = ("cp", "mv", "install", "ln", "rsync")
+SHELL_PREFIX = ("sudo", "command", "exec", "nohup", "time", "env", "nice")
+
+
+def without_redirects(args):
+    """Слова команды без перенаправлений: «2>/dev/null», «&> log», «2>&1», «> out» — не пути копии
+    (ревью 18.12: `cp a.py src/b.py 2>/dev/null` выдавал /dev/null за цель)."""
+    out, skip = [], False
+    for arg in args:
+        if skip:
+            skip = False
+            continue
+        found = re.match(r"^(\d*|&)(>>?|<)\|?(&\d*)?", arg)
+        if found and found.group(0):
+            skip = found.group(0) == arg and not found.group(3)  # «2>» отдельно — следующий токен его файл
+            continue
+        out.append(arg)
+    return out
+
+
+def copied_to(command, cwd):
+    """Файлы, которые команда кладёт копией или загрузкой: последний путь cp/mv/install/ln/rsync (в папку — под
+    именем источника), -o/--output у curl, -O/--output-document у wget. Код, написанный в /tmp и скопированный
+    в проект, — тоже новый код (пачка 5, строка 7: так обходились ворота «до скрытых сценариев»)."""
+    import shlex
+    out = []
+    for segment in re.split(r"&&|\|\||[;|\n]", command):
+        try:
+            args = shlex.split(segment, comments=True)
+        except ValueError:
+            args = segment.split()
+        while args and (args[0] in SHELL_PREFIX or re.match(r"^\w+=", args[0])):
+            args = args[1:]
+        if not args:
+            continue
+        verb, rest = os.path.basename(args[0]), without_redirects(args[1:])
+        if verb in COPY_VERBS:
+            folder, sources, i = None, [], 0
+            while i < len(rest):  # -t <папка>, -rt <папка>, --target-directory=<папка>: остальные — источники
+                arg = rest[i]
+                if arg.startswith("--target-directory="):
+                    folder = arg.split("=", 1)[1]
+                elif re.match(r"^-[a-zA-Z]*t$", arg) and i + 1 < len(rest):
+                    folder, i = rest[i + 1], i + 1
+                elif not arg.startswith("-"):
+                    sources.append(arg)
+                i += 1
+            if folder:
+                out += [os.path.join(folder, os.path.basename(s.rstrip("/"))) for s in sources]
+                continue
+            plain = [a for a in rest if not a.startswith("-")]
+            if len(plain) < 2:
+                continue
+            target = plain[-1]
+            full = os.path.join(cwd, os.path.expanduser(target))
+            if target.endswith("/") or os.path.isdir(full):
+                out += [os.path.join(target, os.path.basename(s.rstrip("/"))) for s in plain[:-1]]
+            else:
+                out.append(target)
+        elif verb in ("curl", "wget"):
+            names = ("-o", "--output") if verb == "curl" else ("-O", "--output-document")
+            for i, arg in enumerate(rest):
+                if arg in names and i + 1 < len(rest):
+                    out.append(rest[i + 1])
+                elif arg.startswith(names[1] + "="):
+                    out.append(arg.split("=", 1)[1])
+    return [p for p in out if re.search(r"\.\w+$", p)]
+
+
 def written_by_command(command, cwd):
     """Файлы, которые команда оболочки создаёт или перезаписывает: перенаправление, tee, open(…, "w")."""
     import re
@@ -68,8 +137,10 @@ def written_by_command(command, cwd):
     lead = re.match(r"\s*cd\s+([^\s;&|]+)\s*&&", command)
     if lead:
         base = os.path.join(cwd, os.path.expanduser(lead.group(1).strip("'\"")))
-    found = re.findall(r"(?<![0-9&])>>?\s*['\"]?([\w./~-]+\.\w+)", command)
+    # >, >>, >|, 1>, 2>, &> — любой поток в файл перезаписывает его; >&2 и 2>&1 — не файл (& не входит в путь)
+    found = re.findall(r"(?<![<>])(?:\d|&)?>>?\|?\s*['\"]?([\w./~-]+\.\w+)", command)
     found += re.findall(r"\btee\s+(?:-a\s+)?['\"]?([\w./~-]+\.\w+)", command)
+    found += copied_to(command, base)
     found += re.findall(r"open\(\s*['\"]([\w./~-]+\.\w+)['\"]\s*,\s*['\"][wax]", command)
     # правка на месте: sed -i, perl -pi — последний путь в сегменте команды
     for segment in re.findall(r"(?:sed\s+(?:-[a-zA-Z]*\s+)*-i|perl\s+-[a-z]*p[a-z]*i)[^;&|\n]*", command):
@@ -103,10 +174,8 @@ def foreign_gate(home, path):
         return  # черновики, настройки Claude, сам Проводник
     patches = read(os.path.join(home, "route", "patches.md")) or ""
     for line in patches.splitlines():
-        for item in re.findall(r"[`\"']?((?:~|/|node_modules|vendor)[^\s`\"']*)", line):
-            base = os.path.normpath(os.path.expanduser(item) if item.startswith(("~", "/"))
-                                    else os.path.join(home, item))
-            if path == base or path.startswith(base.rstrip("/") + "/"):
+        for item in patch_paths(line, home):
+            if path == item or path.startswith(item + "/"):
                 return
     where = "зависимость внутри проекта" if inside else "код вне проекта"
     print(json.dumps({"hookSpecificOutput": {
@@ -121,6 +190,21 @@ def foreign_gate(home, path):
             "повод остановиться и вынести человеку смену подхода (закон 9)."),
     }}, ensure_ascii=False))
     sys.exit(0)
+
+
+def patch_paths(line, home):
+    """Папки, открытые строкой route/patches.md: путь только в кавычках (`…`, "…", '…') — как велит текст отказа.
+    Не папка: «/», домашняя и её родители, корневая папка одного уровня (/opt) — пачка 5, строка 6: слово
+    «искал / нашёл» в строке открывало правку любого кода вне проекта."""
+    home_dir = os.path.realpath(os.path.expanduser("~"))
+    out = []
+    for item in re.findall(r"[`\"']((?:~|/|node_modules|vendor)[^\s`\"']*)[`\"']", line):
+        base = os.path.normpath(os.path.expanduser(item) if item.startswith(("~", "/")) else os.path.join(home, item))
+        real = os.path.realpath(base)
+        if real.count("/") < 2 or real == home_dir or home_dir.startswith(real + "/"):
+            continue
+        out.append(base.rstrip("/"))
+    return out
 
 
 def craft_gate(project, rel, content):
