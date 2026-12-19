@@ -8,11 +8,14 @@ import traceback
 PATH = os.path.expanduser("~/.claude/provodnik/hook-errors.log")
 # папка оболочки: копий бывает несколько (основная, worktree, облако) — сбой одной не выдаём за сбой другой
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+LIMIT = 1024 * 1024   # больше — журнал переезжает в hook-errors.log.1 (как fences.jsonl); хук начала сессии читает его целиком
 
 
 def write(hook, what):
     try:
         os.makedirs(os.path.dirname(PATH), exist_ok=True)
+        if os.path.exists(PATH) and os.path.getsize(PATH) > LIMIT:
+            os.replace(PATH, PATH + ".1")
         with open(PATH, "a") as handle:
             handle.write(f"{datetime.datetime.now().isoformat(timespec='seconds')} {hook}: {what} [{ROOT}]\n")
     except OSError:
