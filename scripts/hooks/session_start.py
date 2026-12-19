@@ -6,8 +6,10 @@
 не запускает другие программы, кроме `git` на чтение через rules.py.
 Любая ошибка — тихий выход: сессия не должна зависеть от хука.
 """
+import datetime
 import json
 import os
+import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -92,6 +94,18 @@ def main():
                           f"могли не работать. Последний сбой: {last[:200]}. Журнал: {journal.PATH}. "
                           "Скажи об этом пользователю одной строкой, если работаешь по маршруту."]
     except Exception:  # noqa: BLE001
+        pass
+
+    try:  # трассы, не дошедшие до Langfuse, не должны пропадать молча (videogen-tg: 4783 записи, 14.12)
+        log = os.path.expanduser("~/.claude/provodnik/trace-send.log")
+        with open(log, encoding="utf-8", errors="replace") as handle:
+            found = [re.search(r"(\d+) записей не дошло до Langfuse", line) for line in handle]
+        lost = [int(m.group(1)) for m in found if m]
+        if lost:
+            sent = datetime.datetime.fromtimestamp(os.path.getmtime(log)).strftime("%Y-%m-%d %H:%M")
+            lines += ["", f"Трассы не доходят до Langfuse: {sum(lost)} записей, последняя отправка {sent}. "
+                          "Скажи об этом пользователю одной строкой."]
+    except OSError:
         pass
 
     print(json.dumps({"hookSpecificOutput": {
