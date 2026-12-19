@@ -121,6 +121,17 @@ def check_night(night, base, known_people, agents=()):
     return found
 
 
+def check_night_process(night, processes):
+    """runner и queue пишутся и в night, и в processes:ночь — они должны совпадать."""
+    if not isinstance(night, dict) or not isinstance(processes, list):
+        return []
+    process = next((p for p in processes if isinstance(p, dict) and p.get("id") == "ночь"), None)
+    if process is None:
+        return []
+    return [f"night и processes:ночь — разные {key}" for key in ("runner", "queue")
+            if night.get(key) and process.get(key) and night[key] != process[key]]
+
+
 def check_acceptance(acceptance, base):
     """night.acceptance: действующее правило — с кодом, который его держит; предложенное — помечено и не включено."""
     if acceptance is None:
@@ -211,6 +222,7 @@ def check(data, base=ROOT):
             found.append(f"evaluation:{goal['goal']}: {script.group(0)} — файла нет")
     if "night" in data:
         found += check_night(data["night"], base, set(agents) | roles | set(PEOPLE), set(agents))
+        found += check_night_process(data["night"], data.get("processes"))
     fences = data.get("fences")
     if fences is not None:
         if not isinstance(fences, dict):
