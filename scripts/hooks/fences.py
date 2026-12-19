@@ -6,7 +6,9 @@
 (вывод отчёта В1, сквозное правило ROADMAP).
 
   python3 fences.py stats  [--days N]   сколько решений по правилам
-  python3 fences.py unused [--days N]   правила, которые ни разу не отказали и не спросили
+  python3 fences.py unused [--days N] [--hook gate|guard|stop]
+                                        правила, которые ни разу не отказали и не спросили (--hook — только правила
+                                        одного хука; неизвестный хук — код 2)
 
 Строка журнала (~/.claude/provodnik/fences.jsonl, JSON): t (время), hook, decision (deny | ask | note | pass),
 decision у хука конца хода — block или pass;
@@ -222,6 +224,13 @@ def main(argv):
             print("--days ждёт число дней больше нуля")
             return 2
         days = int(value)
+    hook = None
+    if "--hook" in argv:
+        i = argv.index("--hook")
+        hook = argv[i + 1] if i + 1 < len(argv) else ""
+        if argv[0] != "unused" or hook not in SOURCES:
+            print("--hook ждёт gate, guard или stop и работает только с unused")
+            return 2
     rows = load(days)
     span = f"за {days} дн." if days else "за всё время журнала"
     if argv[0] == "stats":
@@ -229,11 +238,12 @@ def main(argv):
             print(f"{n:6}  {decision:5} {rule}")
         print(f"\nРешений {span}: {len(rows)}. Журнал: {path()}")
         return 0
-    idle = unused(rows)
+    pool = [r for r in RULES if hook in (None, RULES[r][0])]
+    idle = [r for r in unused(rows) if r in pool]
     for rid in idle:
         hook, _, what = RULES[rid]
         print(f"{rid:24} {hook:6} {what}")
-    print(f"\nНи разу не сработали {span}: {len(idle)} из {len(RULES)} правил (решений в журнале: {len(rows)}). "
+    print(f"\nНи разу не сработали {span}: {len(idle)} из {len(pool)} правил (решений в журнале: {len(rows)}). "
           "Это кандидаты на разбор, а не на удаление: редкое правило может стеречь редкую беду.")
     return 0
 
