@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """В6 «наблюдатель»: по оценкам ночных прогонов и журналу оград — предложения к уставу (factory.json) и очереди.
 
-  observe.py [--rows <ночи.jsonl>] [--fences <журнал.jsonl>] [--date ГГГГ-ММ-ДД] [--tag <метка>] [--print]
+  observe.py [--rows <ночи.jsonl>] [--fences <журнал.jsonl>] [--date ГГГГ-ММ-ДД] [--tag <метка>] [--fetch] [--print]
 
 Строки ночей (как пишет tools/night.py): verdict, rounds (круги), usd против forecast (вилка),
 alarms (сигналы), audit («чисто»/«брак»), stop, window. Без --rows — последние строки веток night/*
 (своих и origin) и docs/runs/night.jsonl, по одной на id. Пробы (id …-test, planted) не считаются.
+С --fetch перед чтением веток — git fetch origin night/* (timeout 60, без запроса пароля); сбой — строка
+«ветки не обновлены: <причина>» в отчёте, разбор идёт по тому, что есть.
 Журнал оград — ~/.claude/provodnik/fences.jsonl (scripts/hooks/fences.py).
 
 Пишет только docs/runs/observer-<дата>[-<метка>].md (с --print — только на экран); метка — буквы, цифры, «-». Устав и очередь не правит:
@@ -68,6 +70,22 @@ def branch_rows(root=ROOT):
             except ValueError:
                 continue
     return last_per_id(rows)
+
+
+def fetch_branches(root=ROOT):
+    """git fetch веток night/*. Возвращает None при успехе, иначе причину сбоя (разбор идёт по тому, что есть)."""
+    env = dict(os.environ, GIT_TERMINAL_PROMPT="0")
+    try:
+        done = subprocess.run(["git", "fetch", "origin", "+refs/heads/night/*:refs/remotes/origin/night/*"],
+                              cwd=root, capture_output=True, text=True, timeout=60, env=env)
+    except subprocess.TimeoutExpired:
+        return "git fetch не уложился в 60 с"
+    except OSError as error:
+        return f"git fetch не запустился ({error})"
+    if done.returncode != 0:
+        lines = (done.stderr or "").strip().splitlines()
+        return lines[-1] if lines else f"git fetch вернул код {done.returncode}"
+    return None
 
 
 def mark_repeats(rows):
@@ -214,13 +232,14 @@ def propose_fences(fence_rows, runs):
     return out
 
 
-def render(found, day, rows, fence_rows):
+def render(found, day, rows, fence_rows, notes=()):
     every = mark_repeats([dict(r) for r in rows if not is_probe(r)])
     runs = [r for r in every if not r.get("repeat")]
     lines = [f"# Наблюдатель {day}: предложения к уставу и очереди", "",
              f"Прогонов ночи: {len(runs)} (проб не считали: {len(rows) - len(every)}, повторов: "
              f"{len(every) - len(runs)}); решений оград: {len(fence_rows)}.",
              "Это предложения: устав (factory.json) и очередь не правились. Принимает человек.", ""]
+    lines[3:3] = [f"{note}" for note in notes] if notes else []
     if not found:
         lines.append("Предложений нет: данные не дают довода менять устав или очередь.")
     for number, (where, what, why) in enumerate(found, 1):
@@ -234,7 +253,8 @@ def main(argv):
         return 0
     opts = {"--rows": None, "--fences": None, "--date": datetime.date.today().isoformat(), "--tag": ""}
     show = "--print" in argv
-    args = [a for a in argv if a != "--print"]
+    fetch = "--fetch" in argv
+    args = [a for a in argv if a not in ("--print", "--fetch")]
     while args:
         key = args.pop(0)
         if key not in opts or not args:
@@ -249,6 +269,11 @@ def main(argv):
     if opts["--tag"] and not re.fullmatch(r"[\w-]+", opts["--tag"]):
         print(f"Не сделано: --tag — буквы, цифры и «-», а не {opts['--tag']}")
         return 2
+    notes = []
+    if fetch:
+        reason = fetch_branches()
+        if reason:
+            notes.append(f"ветки не обновлены: {reason}")
     try:
         rows = last_per_id(read_jsonl(opts["--rows"])) if opts["--rows"] else branch_rows()
         if opts["--fences"]:
@@ -260,7 +285,7 @@ def main(argv):
     except (OSError, ValueError) as error:
         print(f"Не сделано: {error}")
         return 2
-    text = render(propose(rows, fence_rows, charter()), opts["--date"], rows, fence_rows)
+    text = render(propose(rows, fence_rows, charter()), opts["--date"], rows, fence_rows, notes)
     if show:
         print(text, end="")
         return 0

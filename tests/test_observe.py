@@ -197,5 +197,43 @@ class MainTest(unittest.TestCase):
         self.assertEqual((code, out.strip()), (2, "Не сделано: --date ждёт ГГГГ-ММ-ДД, а не ../../x"))
 
 
+class FetchTest(unittest.TestCase):
+    """--fetch: сбой git fetch не валит наблюдателя, а попадает в отчёт строкой."""
+    setUp = MainTest.setUp
+    tearDown = MainTest.tearDown
+    call = MainTest.call
+
+    def fetch_with(self, side_effect=None, result=None):
+        from unittest import mock
+        patch = mock.patch.object(observe.subprocess, "run", side_effect=side_effect, return_value=result)
+        fake = patch.start()
+        self.addCleanup(patch.stop)
+        code, out = self.call("--rows", self.rows, "--fences", self.fences, "--print", "--fetch")
+        return code, out, fake
+
+    def test_timeout_is_a_line_in_the_report_and_code_zero(self):
+        import subprocess
+        code, out, fake = self.fetch_with(side_effect=subprocess.TimeoutExpired(["git", "fetch"], 60))
+        self.assertEqual(code, 0)
+        self.assertIn("ветки не обновлены: git fetch не уложился в 60 с", out)
+        self.assertIn("вилка занижена", out)  # разбор пошёл по тому, что есть
+        args, kwargs = fake.call_args
+        self.assertEqual(args[0], ["git", "fetch", "origin", "+refs/heads/night/*:refs/remotes/origin/night/*"])
+        self.assertEqual(kwargs["timeout"], 60)
+        self.assertEqual(kwargs["env"]["GIT_TERMINAL_PROMPT"], "0")
+
+    def test_failed_fetch_names_the_reason(self):
+        from types import SimpleNamespace
+        code, out, _ = self.fetch_with(result=SimpleNamespace(returncode=128, stderr="fatal: нет доступа\n"))
+        self.assertEqual(code, 0)
+        self.assertIn("ветки не обновлены: fatal: нет доступа", out)
+
+    def test_good_fetch_adds_no_line(self):
+        from types import SimpleNamespace
+        code, out, _ = self.fetch_with(result=SimpleNamespace(returncode=0, stderr=""))
+        self.assertEqual(code, 0)
+        self.assertNotIn("ветки не обновлены", out)
+
+
 if __name__ == "__main__":
     unittest.main()
