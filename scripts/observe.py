@@ -57,13 +57,19 @@ def branch_rows(root=ROOT):
         rows += read_jsonl(os.path.join(root, LEDGER))
     except (OSError, ValueError):
         pass
-    refs = subprocess.run(["git", "for-each-ref", "--format=%(refname)", "refs/heads/night/", "refs/remotes/"],
-                          cwd=root, capture_output=True, text=True, timeout=30).stdout.split()
+    try:
+        refs = subprocess.run(["git", "for-each-ref", "--format=%(refname)", "refs/heads/night/", "refs/remotes/"],
+                              cwd=root, capture_output=True, text=True, timeout=30).stdout.split()
+    except (OSError, subprocess.TimeoutExpired):
+        refs = []  # веток не видно — разбор идёт по рабочей папке
     for ref in refs:
         if "/night/" not in ref:
             continue
-        text = subprocess.run(["git", "show", f"{ref}:{LEDGER}"], cwd=root, capture_output=True, text=True,
-                              timeout=30).stdout
+        try:
+            text = subprocess.run(["git", "show", f"{ref}:{LEDGER}"], cwd=root, capture_output=True, text=True,
+                                  timeout=30).stdout
+        except (OSError, subprocess.TimeoutExpired):
+            continue
         for line in text.splitlines():
             try:
                 rows.append(json.loads(line))
@@ -239,7 +245,8 @@ def render(found, day, rows, fence_rows, notes=()):
              f"Прогонов ночи: {len(runs)} (проб не считали: {len(rows) - len(every)}, повторов: "
              f"{len(every) - len(runs)}); решений оград: {len(fence_rows)}.",
              "Это предложения: устав (factory.json) и очередь не правились. Принимает человек.", ""]
-    lines[3:3] = [f"{note}" for note in notes] if notes else []
+    if notes:
+        lines[5:5] = [*notes, ""]
     if not found:
         lines.append("Предложений нет: данные не дают довода менять устав или очередь.")
     for number, (where, what, why) in enumerate(found, 1):
@@ -270,7 +277,7 @@ def main(argv):
         print(f"Не сделано: --tag — буквы, цифры и «-», а не {opts['--tag']}")
         return 2
     notes = []
-    if fetch:
+    if fetch and opts["--rows"] is None:  # ветки читает только branch_rows
         reason = fetch_branches()
         if reason:
             notes.append(f"ветки не обновлены: {reason}")

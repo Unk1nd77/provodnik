@@ -211,9 +211,20 @@ class FetchTest(unittest.TestCase):
         code, out = self.call("--rows", self.rows, "--fences", self.fences, "--print", "--fetch")
         return code, out, fake
 
+    def fetch_via_branches(self, side_effect=None, result=None):
+        from unittest import mock
+        patch = mock.patch.object(observe.subprocess, "run", side_effect=side_effect, return_value=result)
+        fake = patch.start()
+        self.addCleanup(patch.stop)
+        rows = mock.patch.object(observe, "branch_rows", return_value=observe.last_per_id(observe.read_jsonl(self.rows)))
+        rows.start()
+        self.addCleanup(rows.stop)
+        code, out = self.call("--fences", self.fences, "--print", "--fetch")
+        return code, out, fake
+
     def test_timeout_is_a_line_in_the_report_and_code_zero(self):
         import subprocess
-        code, out, fake = self.fetch_with(side_effect=subprocess.TimeoutExpired(["git", "fetch"], 60))
+        code, out, fake = self.fetch_via_branches(side_effect=subprocess.TimeoutExpired(["git", "fetch"], 60))
         self.assertEqual(code, 0)
         self.assertIn("ветки не обновлены: git fetch не уложился в 60 с", out)
         self.assertIn("вилка занижена", out)  # разбор пошёл по тому, что есть
@@ -224,13 +235,47 @@ class FetchTest(unittest.TestCase):
 
     def test_failed_fetch_names_the_reason(self):
         from types import SimpleNamespace
-        code, out, _ = self.fetch_with(result=SimpleNamespace(returncode=128, stderr="fatal: нет доступа\n"))
+        code, out, _ = self.fetch_via_branches(result=SimpleNamespace(returncode=128, stderr="fatal: нет доступа\n"))
         self.assertEqual(code, 0)
         self.assertIn("ветки не обновлены: fatal: нет доступа", out)
 
+    def test_fetch_error_without_stderr_names_the_code(self):
+        from types import SimpleNamespace
+        from unittest import mock
+        with mock.patch.object(observe.subprocess, "run", return_value=SimpleNamespace(returncode=5, stderr="")):
+            self.assertEqual(observe.fetch_branches(), "git fetch вернул код 5")
+
+    def test_fetch_oserror_is_a_reason(self):
+        from unittest import mock
+        with mock.patch.object(observe.subprocess, "run", side_effect=OSError("нет git")):
+            self.assertEqual(observe.fetch_branches(), "git fetch не запустился (нет git)")
+
+    def test_rows_file_means_no_fetch(self):
+        code, out, fake = self.fetch_with(result=None)
+        self.assertEqual(code, 0)
+        fake.assert_not_called()
+        self.assertNotIn("ветки не обновлены", out)
+
+    def test_fetch_runs_before_branch_rows(self):
+        from unittest import mock
+        order = []
+        with mock.patch.object(observe, "fetch_branches", side_effect=lambda: order.append("fetch") or "сеть"), \
+                mock.patch.object(observe, "branch_rows", side_effect=lambda: order.append("rows") or []):
+            code, out = self.call("--fences", self.fences, "--print", "--fetch")
+        self.assertEqual((code, order), (0, ["fetch", "rows"]))
+        self.assertIn("ветки не обновлены: сеть", out)
+
+    def test_branch_rows_survives_git_timeout(self):
+        import subprocess
+        from unittest import mock
+        import tempfile
+        with tempfile.TemporaryDirectory() as empty, \
+                mock.patch.object(observe.subprocess, "run", side_effect=subprocess.TimeoutExpired(["git"], 30)):
+            self.assertEqual(observe.branch_rows(root=empty), [])
+
     def test_good_fetch_adds_no_line(self):
         from types import SimpleNamespace
-        code, out, _ = self.fetch_with(result=SimpleNamespace(returncode=0, stderr=""))
+        code, out, _ = self.fetch_via_branches(result=SimpleNamespace(returncode=0, stderr=""))
         self.assertEqual(code, 0)
         self.assertNotIn("ветки не обновлены", out)
 
