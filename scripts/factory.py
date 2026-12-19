@@ -184,8 +184,8 @@ def check(data, base=ROOT):
         twice = sorted({i for i in ids if ids.count(i) > 1})
         if twice:
             found.append(f"{section}: повторы {', '.join(map(str, twice))}")
-    if found:
-        return found
+    if found:  # пути ещё не существуют — расхождение night и processes:ночь всё равно видно
+        return found + (check_night_process(data["night"], data.get("processes")) if "night" in data else [])
     agents = {a["id"]: a for a in data["agents"]}
     roles = {r["id"] for r in data["roles"]}
     for agent in data["agents"]:

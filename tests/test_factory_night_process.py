@@ -19,6 +19,23 @@ class NightProcessAgreeTest(FactoryRepo):
         data = self.recharter(lambda d: d["processes"][0].update(runner=shell("tools/v1.py")))
         self.assertEqual(factory.check(data, self.repo), ["night и processes:ночь — разные runner"])
 
+    def test_missing_queue_in_process_still_reports_difference(self):
+        data = self.recharter(lambda d: d["processes"][0].update(queue="route/factory/нет.md"))
+        found = factory.check(data, self.repo)
+        self.assertIn("night и processes:ночь — разные queue", found)
+        self.assertIn("processes:ночь: queue route/factory/нет.md — файла нет", found)
+
+    def test_missing_runner_in_process_still_reports_difference(self):
+        data = self.recharter(lambda d: d["processes"][0].update(runner=shell("tools/нет.py")))
+        self.assertIn("night и processes:ночь — разные runner", factory.check(data, self.repo))
+
+    def test_both_missing_report_both_differences(self):
+        data = self.recharter(lambda d: d["processes"][0].update(
+            runner=shell("tools/нет.py"), queue="route/factory/нет.md"))
+        found = factory.check(data, self.repo)
+        self.assertIn("night и processes:ночь — разные runner", found)
+        self.assertIn("night и processes:ночь — разные queue", found)
+
 
 if __name__ == "__main__":
     unittest.main()
