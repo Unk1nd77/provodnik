@@ -71,10 +71,14 @@ def fixed(line, hooks=HOOKS):
 def recent(hours=24, root=ROOT, hooks=HOOKS):
     """Сколько сбоев этой копии оболочки за последние часы и последний из них (опыт 2, 13.12: SessionStart
     пересказывал агентам сбой из другой копии). root=None — все копии. Сбои уже исправленных хуков не в счёт."""
-    try:
-        with open(PATH) as handle:
-            lines = handle.read().splitlines()
-    except OSError:
+    lines = []
+    for name in (PATH + ".1", PATH):   # как fences.load: после переезда свежие сбои могут лежать в .1
+        try:
+            with open(name) as handle:
+                lines += handle.read().splitlines()
+        except OSError:
+            continue
+    if not lines:
         return 0, ""
     edge = (datetime.datetime.now() - datetime.timedelta(hours=hours)).isoformat(timespec="seconds")
     fresh = [line for line in lines if line[:19] >= edge and (root is None or line.endswith(f" [{root}]"))
