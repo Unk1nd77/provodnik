@@ -436,7 +436,8 @@ def merged(root, ours, theirs):
 def ci(root, commit, steps=None):
     """Четыре шага CI на коммите во временной копии (worktree --detach); копия удаляется. [(шаг, прошёл, хвост)]."""
     copy = os.path.join(WORK, "merge-check-" + commit[:12])
-    made = sh(["git", "worktree", "add", "-q", "--detach", copy, commit], root)
+    made = sh(["git", "worktree", "add", "-q", "--detach", "--lock", "--reason", f"merge-check pid {os.getpid()}",
+               copy, commit], root)
     if made.returncode:
         return [("копия", False, made.stderr.strip()[-200:])]
     try:
@@ -454,12 +455,52 @@ def ci(root, commit, steps=None):
                 break
         return result
     finally:
-        sh(["git", "worktree", "remove", "--force", copy], root)
+        sh(["git", "worktree", "remove", "-f", "-f", copy], root)
+
+
+def alive(pid):
+    """Жив ли процесс с таким pid (не мы сами)."""
+    if pid == os.getpid():
+        return False
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except OSError:
+        return True
+    return True
+
+
+def sweep_abandoned(root):
+    """Убирает брошенные копии `WORK/merge-check-*` (остаются, если процесс убили посреди CI: 16.12 —
+    `merge-check-ed6f958`). Только из `git worktree list` и только прямо в WORK с этим префиксом: чужие пути
+    не трогаем (общий `worktree prune` не зовём). Копия, заблокированная живым merge-check (`ci` ставит
+    `--lock --reason "merge-check pid N"`), не брошена — её пропускаем. Не удалось убрать — сообщаем."""
+    listing = sh(["git", "worktree", "list", "--porcelain"], root).stdout
+    base = os.path.realpath(WORK)
+    for block in listing.split("\n\n"):
+        lines = block.splitlines()
+        path = next((x[len("worktree "):] for x in lines if x.startswith("worktree ")), None)
+        if not path:
+            continue
+        parent, name = os.path.split(path)
+        if os.path.realpath(parent) != base or not name.startswith("merge-check-"):
+            continue
+        lock = next((x for x in lines if x == "locked" or x.startswith("locked ")), None)
+        if lock is not None:
+            found = re.search(r"merge-check pid (\d+)", lock)
+            if found and alive(int(found.group(1))):
+                continue
+        done = sh(["git", "worktree", "remove", "-f", "-f", path], root)  # запись без папки remove тоже берёт
+        if done.returncode:
+            say(f"merge-check: не удалось убрать {path}: {done.stderr.strip()[-200:]}")
 
 
 def merge_check(root, main="origin/main", run_ci=True):
     """Утренний разбор ночных веток (только проверка, ничего не сливается): каждая принятая ветка — сливается ли
-    с main, проходит ли CI на слитом; все вместе — по порядку начала. Повторы и пробы не предлагаются."""
+    с main, проходит ли CI на слитом; все вместе — по порядку начала. Повторы и пробы не предлагаются.
+    В начале убирает свои брошенные копии merge-check-* (sweep_abandoned)."""
+    sweep_abandoned(root)
     rows = {}
     refs = sh(["git", "for-each-ref", "--format=%(refname)", "refs/remotes/origin/night/", "refs/heads/night/"],
               root).stdout.split()
