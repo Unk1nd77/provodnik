@@ -1177,7 +1177,7 @@ def main(argv=None):
         out = ""
         if "--out" in args:  # имя файла проверяем до CI: иначе промах всплывёт через минуты
             value = args[args.index("--out") + 1:][:1]
-            if not value or value[0].startswith("--"):
+            if not value or not value[0].strip() or value[0].startswith("--"):
                 print("--out ждёт файл", file=sys.stderr)
                 return 2
             out = value[0]

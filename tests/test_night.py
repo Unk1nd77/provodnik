@@ -659,7 +659,8 @@ class NightTest(unittest.TestCase):
 
     def test_merge_check_out_without_file_is_code_2_before_any_work(self):
         """`merge-check --out` без имени файла: «--out ждёт файл» и код 2 до разбора веток (не IndexError после CI)."""
-        for argv in (["merge-check", "--out"], ["merge-check", "--out", "--no-ci"]):
+        for argv in (["merge-check", "--out"], ["merge-check", "--out", "--no-ci"],
+                     ["merge-check", "--out", ""], ["merge-check", "--out", "  ", "--no-ci"]):
             err = io.StringIO()
             with mock.patch.object(night, "merge_check", side_effect=AssertionError("до разбора")) as checked, \
                     mock.patch.object(night, "fetch_nights", side_effect=AssertionError("до разбора")), \
