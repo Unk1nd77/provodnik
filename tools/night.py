@@ -40,6 +40,7 @@ night/<дата>-<n>: сценарист (holdout.py write) → строител
 """
 import datetime
 import json
+import math
 import os
 import re
 import shutil
@@ -1197,7 +1198,15 @@ def main(argv=None):
     opts = {"cap": CAP, "stop_at": STOP_AT}
     for name in ("cap", "stop-at"):
         if "--" + name in args:
-            opts[name.replace("-", "_")] = float(args[args.index("--" + name) + 1])
+            value = args[args.index("--" + name) + 1:][:1]
+            try:
+                number = float(value[0]) if value else float("nan")
+            except ValueError:
+                number = float("nan")
+            if not math.isfinite(number):
+                print(f"--{name} ждёт число", file=sys.stderr)
+                return 2
+            opts[name.replace("-", "_")] = number
     if "--task" in args:
         opts["task"] = args[args.index("--task") + 1]
     if "--label" in args:

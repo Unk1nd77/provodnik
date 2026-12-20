@@ -338,6 +338,30 @@ class NightTest(unittest.TestCase):
             self.assertNotIn("Traceback", out.getvalue() + err.getvalue())
         self.assertEqual(self.calls, 0)
 
+    def test_main_cap_and_stop_at_without_a_number_is_code_2_not_a_traceback(self):
+        for name in ("cap", "stop-at"):
+            for args in (["run", "--" + name, "abc"], ["run", "--" + name]):
+                out, err = io.StringIO(), io.StringIO()
+                with mock.patch.object(night, "night", side_effect=AssertionError("night() не должен вызываться")), \
+                        contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                    self.assertEqual(night.main(args), 2, args)
+                self.assertIn(f"--{name} ждёт число", err.getvalue())
+                self.assertNotIn("Traceback", out.getvalue() + err.getvalue())
+
+    def test_main_cap_and_stop_at_accept_every_number_float_accepts(self):
+        for name, key in (("cap", "cap"), ("stop-at", "stop_at")):
+            for text in ("1", "85.5", ".5", "5.", "1e3", "-1"):
+                with mock.patch.object(night, "night", return_value={"verdict": "принять"}) as fake, \
+                        mock.patch.object(night, "report_line", return_value=[]), \
+                        contextlib.redirect_stdout(io.StringIO()):
+                    self.assertEqual(night.main(["run", "--" + name, text]), 0, (name, text))
+                self.assertEqual(fake.call_args.kwargs[key], float(text))
+        for text in ("nan", "inf"):
+            err = io.StringIO()
+            with mock.patch.object(night, "night", side_effect=AssertionError), contextlib.redirect_stderr(err):
+                self.assertEqual(night.main(["run", "--cap", text]), 2)
+            self.assertIn("--cap ждёт число", err.getvalue())
+
     def test_tasks_n_stops_when_the_window_was_never_measured(self):
         """Ревью 8б: без замера окна у первой задачи общий потолок не держится — вторая не начинается."""
         self.windows, self.verdicts = [], [True, True]
