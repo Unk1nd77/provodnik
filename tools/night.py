@@ -1141,6 +1141,9 @@ def main(argv=None):
         del args[at:at + 2]
     if args[:2] == ["queue", "--lint"]:
         rest = args[2:]
+        if rest and not os.path.isfile(rest[0]):
+            print("файла нет: " + rest[0], file=sys.stderr)
+            return 2
         found = lint(ROOT, rest[0] if rest else None)
         for item, problems in found:
             print(("ГОДНА  " if not problems else "НЕ ГОДНА ") + item["text"][:90])

@@ -822,6 +822,22 @@ class NightTest(unittest.TestCase):
             self.assertEqual(night.main(["queue", "--lint"]), 1)  # «вторая задача» без меры
         self.assertIn("НЕ ГОДНА вторая задача", out.getvalue())
 
+    def test_queue_lint_missing_file_is_error_but_empty_file_is_clean(self):
+        """Опечатка в пути не должна выглядеть как чистая очередь."""
+        missing = os.path.join(self.repo, "нет", "такого.md")
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            self.assertEqual(night.main(["queue", "--lint", missing]), 2)
+        self.assertIn("файла нет: " + missing, out.getvalue() + err.getvalue())
+        self.assertNotIn("Строк:", out.getvalue())
+        empty = os.path.join(self.repo, "пустая.md")
+        with open(empty, "w"):
+            pass
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(night.main(["queue", "--lint", empty]), 0)
+        self.assertIn("Строк: 0, не прошли проверку: 0", out.getvalue())
+
     def test_runners_close_every_file(self):
         """Ревью 14.12: ledger_rows читал журнал open(path).read() без закрытия. AST: каждый open() — в with
         (кроме текста подложки, это строка, а не вызов)."""
