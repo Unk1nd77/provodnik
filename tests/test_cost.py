@@ -1,4 +1,6 @@
 """Счётчик расхода cost.py: свои разговоры целиком, чужие — по ходам с путём проекта, без двойного счёта."""
+import contextlib
+import io
 import json
 import os
 import sys
@@ -157,6 +159,24 @@ class CostTest(unittest.TestCase):
         self.assertTrue(found.search('"~/Downloads/proj"'))
         self.assertFalse(found.search("~/Downloads/proj-tests/x"))
         self.assertFalse(found.search("~/Downloads/proj.old"))
+
+
+class ShowEndTimeTest(unittest.TestCase):
+    def shown(self, last):
+        item = {"id": "abcdef012345", "own": True, "folder": "f", "first": "2026-12-01T10:20:30Z",
+                "last": last, "main": cost.zero(), "subs": cost.zero(), "subagents": 0}
+        report = {"project": "p", "since": None, "sessions": [item], "priced": True, "unpriced": []}
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            cost.show(report)
+        return next(line for line in out.getvalue().splitlines() if line.startswith("- abcdef01"))
+
+    def test_unknown_end_prints_question_mark(self):
+        self.assertIn("2026-12-01T10:20 … ?  ", self.shown(None))
+        self.assertIn("2026-12-01T10:20 … ?  ", self.shown(""))
+
+    def test_known_end_prints_hours_and_minutes(self):
+        self.assertIn("2026-12-01T10:20 … 11:45  ", self.shown("2026-12-01T11:45:59Z"))
 
 
 class LeanParseTest(unittest.TestCase):
