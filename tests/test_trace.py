@@ -7,6 +7,7 @@ Langfuse не настроен (HOME подменён), в сеть тесты �
 """
 import datetime
 import gc
+import io
 import json
 import os
 import shutil
@@ -484,6 +485,14 @@ class TextTest(Base):
         self.assertIn("    Read: /a", text)
         self.assertEqual(text.count("агент: думаю"), 1)  # текст ответа — один раз на несколько вызовов
         self.assertEqual(trace.digest(path, len(text)), text)  # ровно в предел — не режется
+
+    def test_digest_max_wants_a_number(self):
+        path = self.session([prompt("2026-12-01T10:00:00Z"), answer("2026-12-01T10:00:01Z", "a", "готово")])
+        for given, code in (("abc", 2), ("1000", 0)):
+            with self.subTest(max=given), mock.patch.object(sys, "argv", ["trace.py", "digest", path, "--max", given]), \
+                    mock.patch("sys.stdout", new_callable=io.StringIO) as out:
+                self.assertEqual(trace.main(), code)
+            self.assertIn("--max ждёт число" if code else trace.digest(path, 1000), out.getvalue())
 
     def test_digest_includes_subagents(self):
         path = self.session([prompt("2026-12-01T10:00:00Z"), answer("2026-12-01T10:00:01Z", "a", "главный")], "m.jsonl")

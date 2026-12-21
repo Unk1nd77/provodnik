@@ -680,7 +680,12 @@ def work(args, opt):
         print(json.dumps(numbers, ensure_ascii=False, indent=1))
         return 0
     if mode == "digest":
-        print(digest(target, int(opt.get("max", 150000))))
+        try:
+            limit = int(opt.get("max", 150000))
+        except ValueError:
+            print("--max ждёт число")
+            return 2
+        print(digest(target, limit))
         return 0
     if mode == "verdict" and len(args) > 2:
         return verdict(cfg, target, os.path.expanduser(args[2]), run_label(target, opt.get("run")))
