@@ -7,6 +7,7 @@ Langfuse не настроен (HOME подменён), в сеть тесты �
 """
 import datetime
 import gc
+import io
 import json
 import os
 import shutil
@@ -492,6 +493,19 @@ class TextTest(Base):
         text = trace.digest(path, 10 ** 6)
         self.assertLess(text.index("главный"), text.index("===== субагент agent ====="))
         self.assertIn("ответ субагента", text)
+
+
+    def test_digest_refuses_a_file_without_turns_like_counts(self):
+        for name, rows in (("empty.jsonl", []), ("braces.jsonl", [{}])):
+            with self.subTest(file=name):
+                path, said = self.session(rows, name), {}
+                for mode in ("counts", "digest"):
+                    with mock.patch.object(sys, "argv", ["trace.py", mode, path]), \
+                            mock.patch("sys.stdout", new_callable=io.StringIO) as out:
+                        said[mode] = (trace.main(), out.getvalue())
+                self.assertEqual(said["digest"], said["counts"])
+                self.assertEqual(said["digest"][0], 1)
+                self.assertIn("это не запись разговора Claude Code", said["digest"][1])
 
 
 class FilesTest(Base):

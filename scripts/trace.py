@@ -306,12 +306,18 @@ def project_of(turns):
 
 # ---------- счёт ----------
 
-def counts(path, table=None):
-    """Всё, что можно посчитать по записи без чтения смысла."""
-    turns, subs = parse(path), subagents(path)
+def talk_of(path):
+    """Ходы разговора; файл без единого хода — не запись разговора, это отказ, а не пустой результат."""
+    turns = parse(path)
     if not any(turn["answers"] or turn["prompt"] for turn in turns):
         raise ValueError(f"{path}: это не запись разговора Claude Code — ходов не найдено"
                          + (f", строк не разобрано: {BROKEN.get(path, 0)}" if BROKEN.get(path) else ""))
+    return turns
+
+
+def counts(path, table=None):
+    """Всё, что можно посчитать по записи без чтения смысла."""
+    turns, subs = talk_of(path), subagents(path)
     table = table or {}
     unpriced = set()
     c = collections.Counter()
@@ -527,7 +533,7 @@ def load_file(cfg, path, run, table, first=1, quiet=False):
 def digest(path, limit):
     """Сжатый ход разговора: что просил человек, что делал агент, чем кончилось. Без значений ключей."""
     lines = []
-    for kind, part in [("", parse(path))] + [(k, parse(s)) for k, s in subagents(path)]:
+    for kind, part in [("", talk_of(path))] + [(k, parse(s)) for k, s in subagents(path)]:
         if kind:
             lines.append(f"\n===== субагент {kind} =====")
         for turn in part:
