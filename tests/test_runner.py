@@ -94,6 +94,13 @@ class RunnerTest(unittest.TestCase):
         for kept in ("scripts/a.py:3 граница.", "ANTHROPIC_API_KEY=[вычищено]", "PATH=/usr/bin", "ИТОГ: брак"):
             self.assertIn(kept, clean)
 
+    def test_scrub_removes_whole_bearer_token(self):
+        token = "Zx9" + "Qw7Lk" + "2Mn4Bv" + "8Cd3Fg5Hj1Rt6Yu0"
+        clean = runner.scrub("Authorization: Bearer " + token + "\nконец")
+        self.assertNotIn(token, clean)
+        self.assertIn("Authorization", clean)
+        self.assertIn("конец", clean)
+
     def test_accept_takes_second_report_of_the_same_minute(self):
         """Ревью 14.12: «-2.md» по строке раньше «.md» — бралась не последняя приёмка."""
         run = self.writes(("2026-12-14-0509.md", "раньше"), ("2026-12-14-0510.md", "первая"),
