@@ -94,6 +94,16 @@ class RunnerTest(unittest.TestCase):
         for kept in ("scripts/a.py:3 граница.", "ANTHROPIC_API_KEY=[вычищено]", "PATH=/usr/bin", "ИТОГ: брак"):
             self.assertIn(kept, clean)
 
+    def test_scrub_removes_google_and_gitlab_keys_but_not_bare_prefixes(self):
+        google = "AIza" + "Sy" + "a" * 33
+        gitlab = "glpat-" + "a" * 10 + "B" * 10
+        clean = runner.scrub("g " + google + " l " + gitlab + " конец")
+        self.assertNotIn(google, clean)
+        self.assertNotIn(gitlab, clean)
+        self.assertEqual(clean.count("[вычищено]"), 2)
+        bare = "слово AIza и glpat- без хвоста"
+        self.assertEqual(runner.scrub(bare), bare)
+
     def test_accept_takes_second_report_of_the_same_minute(self):
         """Ревью 14.12: «-2.md» по строке раньше «.md» — бралась не последняя приёмка."""
         run = self.writes(("2026-12-14-0509.md", "раньше"), ("2026-12-14-0510.md", "первая"),
