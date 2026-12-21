@@ -152,12 +152,15 @@ SECRET = re.compile(r"(sk-ant-[\w-]{8,}|sk-[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0
                     r"|AKIA[0-9A-Z]{16}|xox[abprs]-[\w-]{10,}|eyJ[\w-]{10,}\.[\w-]{10,}\.[\w-]{10,})")
 SECRET_VAR = re.compile(r"(?i)\b([A-Z0-9_]*(?:KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL|AUTH|COOKIE)[A-Z0-9_]*)"
                         r"(['\"]?\s*[:=]\s*['\"]?)([^\s'\",}]{4,})")
+URL_PASSWORD = re.compile(r"(\b[A-Za-z][A-Za-z0-9+.-]*://[^\s:/@]+:)[^\s/@]+(?=@)")
 
 
 def scrub(text):
-    """Вычистить из текста секреты до записи в публичный журнал: токены по виду и значения переменных
-    с KEY/TOKEN/SECRET/PASSWORD в имени («ANTHROPIC_API_KEY=…», "'token': '…'"). Имя остаётся, значение — нет."""
+    """Вычистить из текста секреты до записи в публичный журнал: токены по виду, значения переменных
+    с KEY/TOKEN/SECRET/PASSWORD в имени («ANTHROPIC_API_KEY=…», "'token': '…'») и пароль в адресе
+    («https://имя:пароль@хост/…»). Имя остаётся, значение — нет."""
     text = SECRET.sub("[вычищено]", text or "")
+    text = URL_PASSWORD.sub(lambda m: m.group(1) + "[вычищено]", text)
     return SECRET_VAR.sub(lambda m: m.group(1) + m.group(2) + "[вычищено]", text)
 
 
