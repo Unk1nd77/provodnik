@@ -101,6 +101,18 @@ class RunnerTest(unittest.TestCase):
         self.assertIn("Authorization", clean)
         self.assertIn("конец", clean)
 
+    def test_scrub_auth_scheme_edges(self):
+        short = "a" + "b" + "c"
+        for scheme in ("Bearer", "Basic", "Token"):
+            clean = runner.scrub("Authorization: " + scheme + " " + short)  # токен короче 4 знаков
+            self.assertNotIn(short, clean)
+            self.assertIn("Authorization", clean)
+            long = "q" * 10 + "W" * 10
+            self.assertNotIn(long, runner.scrub("Authorization: " + scheme + " " + long))
+        # «Bearer» в конце строки: перевод строки не съедается, следующая строка цела
+        clean = runner.scrub("Authorization: Bearer\nследующая строка")
+        self.assertIn("\nследующая строка", clean)
+
     def test_accept_takes_second_report_of_the_same_minute(self):
         """Ревью 14.12: «-2.md» по строке раньше «.md» — бралась не последняя приёмка."""
         run = self.writes(("2026-12-14-0509.md", "раньше"), ("2026-12-14-0510.md", "первая"),
