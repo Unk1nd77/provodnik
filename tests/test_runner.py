@@ -100,6 +100,10 @@ class RunnerTest(unittest.TestCase):
         for plain in ("https://github.com/x.git", "https://u@github.com/x.git", "см. http://host:8080/a@b"):
             self.assertEqual(runner.scrub(plain), plain)
 
+    def test_scrub_url_password_empty_name_and_at_sign_inside(self):
+        self.assertEqual(runner.scrub("https://:secret@dev.azure.com/x"), "https://:[вычищено]@dev.azure.com/x")
+        self.assertEqual(runner.scrub("https://u:p@ss@host/x"), "https://u:[вычищено]@host/x")
+
     def test_accept_takes_second_report_of_the_same_minute(self):
         """Ревью 14.12: «-2.md» по строке раньше «.md» — бралась не последняя приёмка."""
         run = self.writes(("2026-12-14-0509.md", "раньше"), ("2026-12-14-0510.md", "первая"),
