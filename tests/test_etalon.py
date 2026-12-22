@@ -498,3 +498,24 @@ class TechLibraryTest(unittest.TestCase):
             sys.argv = ["etalon.py", "find", "npm:no-such-package-xyz"]
             etalon.main()
         self.assertIn("Эталон технологий: карточки npm:no-such-package-xyz нет", out.getvalue())
+
+    def test_versions_rejects_missing_folder(self):
+        def run(path):
+            out = io.StringIO()
+            original = sys.argv
+            sys.argv = ["etalon.py", "versions", path]
+            try:
+                with redirect_stdout(out):
+                    code = etalon.main()
+            finally:
+                sys.argv = original
+            return code, out.getvalue()
+
+        with tempfile.TemporaryDirectory() as empty:
+            code, text = run(empty)
+            self.assertEqual(code, 0)
+            self.assertIn("Зависимостей: 0.", text)
+            missing = os.path.join(empty, "нет-такой")
+            code, text = run(missing)
+            self.assertEqual(code, 1)
+            self.assertEqual(text, f"папки нет: {missing}\n")

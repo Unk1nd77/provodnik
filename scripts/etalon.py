@@ -263,6 +263,9 @@ def main():
         print("\nЭталон технологий: " + (lib.line(card) if card else
               f"карточки {args[1]} нет — `stack_library.py find <слова>`; нет и там — разведчик"))
     elif mode == "versions" and len(args) > 1:
+        if not os.path.isdir(args[1]):  # иначе опечатка в пути выглядит как проект без зависимостей
+            print(f"папки нет: {args[1]}")
+            return 1
         rows_ = versions(args[1])
         for ident, mine, latest, state, verdict in rows_:
             print(f"{ident:40} {mine or '—':>12} → {latest or '?':12} {state:13} {verdict}")
