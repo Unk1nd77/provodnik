@@ -348,6 +348,17 @@ class OptionParsingTest(unittest.TestCase):
         self.assertIn("--days ждёт число", done.stderr)
         self.assertNotIn("Traceback", done.stdout + done.stderr)
 
+    def test_match_without_words_exits_1_with_usage(self):
+        done = self.run_radar("match")
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("match <слово>", done.stderr)
+        self.assertEqual(done.stdout, "")
+
+    def test_match_word_on_empty_store_exits_0(self):
+        done = self.run_radar("match", "слово")
+        self.assertEqual(done.returncode, 0)
+        self.assertIn("В запасе Радара по этим словам ничего нет", done.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()
