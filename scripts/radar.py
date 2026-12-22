@@ -261,6 +261,7 @@ def main():
         print(f"Записей: {len(rows)} из {len(set(r['source'] for r in rows))} источников; файлов для модели: "
               f"{len(parts)}; знаков {total} (около {total // 3} токенов на чтение). Папка: {DATA}")
     elif mode == "topics":
+        top = option(args, "--top", 40)  # до работы: при ошибке в stdout ничего нет
         found = []
         for name in sorted(os.listdir(DATA)):
             if name.startswith("topics-") and name.endswith(".json"):
@@ -277,7 +278,7 @@ def main():
         ranked.sort(reverse=True)
         print(f"Упоминаний: {len(found)}, разных тем: {len(ranked)}. "
               "Сверху — темы, о которых говорят независимые виды источников.\n")
-        for kinds, sources, count, key, rows in ranked[:option(args, "--top", 40)]:
+        for kinds, sources, count, key, rows in ranked[:top]:
             trend = collections.Counter(r.get("kind", "") for r in rows).most_common(2)
             where = ", ".join(sorted({r.get("source", "") for r in rows}))[:90]
             print(f"{key:30} видов {kinds} · источников {sources} · упоминаний {count} · "

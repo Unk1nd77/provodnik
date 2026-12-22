@@ -348,6 +348,12 @@ class OptionParsingTest(unittest.TestCase):
         self.assertIn("--days ждёт число", done.stderr)
         self.assertNotIn("Traceback", done.stdout + done.stderr)
 
+    def test_non_numeric_top_exits_2_with_empty_stdout(self):
+        done = self.run_radar("topics", "--top", "abc")
+        self.assertEqual(done.returncode, 2)
+        self.assertEqual(done.stdout, "")
+        self.assertIn("--top ждёт число", done.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()
