@@ -1009,6 +1009,25 @@ class NightTest(unittest.TestCase):
         self.assertNotIn("audit_gate", log)
         self.assertEqual(log["audit_usd"], 0.3)
 
+    def test_task_and_label_without_value_are_usage_errors(self):
+        seen = []
+        err = io.StringIO()
+        with mock.patch.object(night, "night", lambda **kw: seen.append(kw) or {"verdict": "очередь пуста"}), \
+                contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+            codes = [night.main(["run", "--task"]), night.main(["run", "--label"]),
+                     night.main(["run", "--label", "--plant"])]
+        self.assertEqual(codes, [2, 2, 2])
+        self.assertEqual(seen, [])
+        self.assertIn("--task ждёт слова задачи", err.getvalue())
+        self.assertIn("--label ждёт метку", err.getvalue())
+
+    def test_task_and_label_with_values_reach_the_night(self):
+        seen = []
+        with mock.patch.object(night, "night", lambda **kw: seen.append(kw) or {"verdict": "очередь пуста"}), \
+                contextlib.redirect_stdout(io.StringIO()):
+            night.main(["run", "--task", "слова задачи", "--label", "x"])
+        self.assertEqual((seen[0]["task"], seen[0]["label"]), ("слова задачи", "x"))
+
     def test_audit_gate_flag_reaches_the_night(self):
         seen = []
         with mock.patch.object(night, "night", lambda **kw: seen.append(kw) or {"verdict": "очередь пуста"}), \

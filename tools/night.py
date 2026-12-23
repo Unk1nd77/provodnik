@@ -1207,10 +1207,13 @@ def main(argv=None):
                 print(f"--{name} ждёт число", file=sys.stderr)
                 return 2
             opts[name.replace("-", "_")] = number
-    if "--task" in args:
-        opts["task"] = args[args.index("--task") + 1]
-    if "--label" in args:
-        opts["label"] = re.sub(r"[^\w-]", "-", args[args.index("--label") + 1])
+    for flag, need in (("--task", "слова задачи"), ("--label", "метку")):
+        if flag in args:
+            value = args[args.index(flag) + 1:][:1]
+            if not value or value[0].startswith("--"):
+                print(f"{flag} ждёт {need}", file=sys.stderr)
+                return 2
+            opts[flag[2:]] = value[0] if flag == "--task" else re.sub(r"[^\w-]", "-", value[0])
     if "--plant" in args:
         opts["planted"] = True
     # ворота аудита — по умолчанию (решение владельца 18.12: принято только при аудите «чисто»);
