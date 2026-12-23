@@ -151,7 +151,7 @@ def clear_reports(wt):
 SECRET = re.compile(r"(sk-ant-[\w-]{8,}|sk-[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_\w{20,}"
                     r"|AKIA[0-9A-Z]{16}|xox[abprs]-[\w-]{10,}|eyJ[\w-]{10,}\.[\w-]{10,}\.[\w-]{10,})")
 SECRET_VAR = re.compile(r"(?i)\b([A-Z0-9_]*(?:KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL|AUTH|COOKIE)[A-Z0-9_]*)"
-                        r"(['\"]?\s*[:=]\s*['\"]?)([^\s'\",}]{4,})")
+                        r"(['\"]?\s*[:=]\s*['\"]?)((?:(?:Bearer|Basic|Token|Digest|Negotiate|NTLM)[ \t]+[^\s'\",}]+|[^\s'\",}]{4,}))")
 
 
 def scrub(text):
