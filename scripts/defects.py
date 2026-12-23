@@ -131,7 +131,11 @@ def main(argv=None):
     if rules.route_info(project) is None:
         print(f"Не сделано: в {project} нет ROUTE.md")
         return 1
-    report = journal(project)
+    try:
+        report = journal(project)
+    except ValueError as error:
+        print(f"Не сделано: {error}")
+        return 1
     if "--json" in argv:
         print(json.dumps(report, ensure_ascii=False, indent=1))
     else:

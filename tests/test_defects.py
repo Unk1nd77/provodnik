@@ -144,6 +144,19 @@ class DefectsTest(unittest.TestCase):
         self.accept("5")
         self.assertEqual(self.status("5")[0]["files"], ["b.py"])
 
+    def test_broken_gates_is_a_message_not_a_traceback(self):
+        os.mkdir(os.path.join(self.p, "route"))
+        self.put("route/gates.json", "{bad")
+        script = os.path.abspath(defects.__file__)
+        for flags in ([], ["--json"]):
+            with self.subTest(flags=flags):
+                run = subprocess.run([sys.executable, script, self.p, *flags],
+                                     capture_output=True, text=True, timeout=60)
+                self.assertEqual(run.returncode, 1)
+                self.assertNotIn("Traceback", run.stdout + run.stderr)
+                self.assertIn("Не сделано: route/gates.json не читается (", run.stdout)
+                self.assertIn("— восстанови файл из гита", run.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()
