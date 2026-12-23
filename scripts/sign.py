@@ -211,6 +211,9 @@ def main():
     if len(args) < 2 or args[0] not in ("run", "verify", "list"):
         print(__doc__)
         return 1
+    if args[0] == "verify" and len(args) < 3:  # без имени файла проверять нечего: справка и код 2
+        print(__doc__, file=sys.stderr)
+        return 2
     project = os.path.realpath(os.path.expanduser(args[1]))
     try:
         if rules.route_info(project) is None:

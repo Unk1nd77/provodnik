@@ -307,5 +307,13 @@ class SignTests(Stand):
         self.assertIn("Шаг 3", self.read(report3), "отчёт шага 3 подменён отчётом шага 4")
 
 
+class VerifyUsageTests(Stand):
+    def test_verify_without_file_prints_usage_and_exits_2(self):
+        out = self.script("sign.py", "verify", self.p)
+        self.assertEqual(out.returncode, 2, out.stdout + out.stderr)
+        self.assertNotIn("Traceback", out.stdout + out.stderr)
+        self.assertIn("sign.py verify <проект> <файл>", out.stdout + out.stderr, "справка не названа")
+
+
 if __name__ == "__main__":
     unittest.main()
