@@ -315,6 +315,9 @@ def main():
         print(f"В запасе тем: {len(known)} (новых {len(known) - before}). Файл: {store}")
     elif mode == "match":
         words = [w.lower() for w in args[1:] if not w.startswith("--")]
+        if not words:
+            print("Нужны слова: radar.py match <слово> [слово ...]", file=sys.stderr)
+            return 1
         store = os.path.join(DATA, "store.jsonl")
         rows = []
         if os.path.exists(store):
