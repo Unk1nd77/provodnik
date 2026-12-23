@@ -243,7 +243,8 @@ def show(report):
           f" из других папок {sum(1 for s in report['sessions'] if not s['own'])})\n")
     for item in report["sessions"]:
         where = "своя папка" if item["own"] else f"из {item['folder']}, только ходы с проектом"
-        span = f"{(item['first'] or '?')[:16]} … {(item['last'] or '?')[11:16]}"
+        end = item["last"][11:16] if item["last"] else "?"
+        span = f"{(item['first'] or '?')[:16]} … {end}"
         cost = item["main"]["usd"] + item["subs"]["usd"]
         print(f"- {item['id'][:8]}  {span}  {where}  ≈${cost:.2f}  субагентов: {item['subagents']}")
     print("\nИтого по проекту:")
