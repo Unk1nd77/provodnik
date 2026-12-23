@@ -6,6 +6,7 @@ import gc
 import io
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -710,6 +711,47 @@ class NightTest(unittest.TestCase):
         self.assertIn(f"git merge --no-ff {first['branch']} -m 'Ночь {first['id']}", text)
         self.assertIn("night.py merge-fix && git commit --no-edit", text)
         self.assertLess(text.index(first["branch"] + " -m"), text.index(second["branch"] + " -m"))
+
+    def test_merge_check_sweeps_its_own_abandoned_copies_only(self):
+        """Копия merge-check-<хеш> осталась от убитого процесса (16.12 — ed6f958): merge_check её убирает из
+        git worktree list; копия с другим именем остаётся."""
+        self.two_accepted_nights()
+        mine = os.path.join(night.WORK, "merge-check-ed6f958")
+        other = os.path.join(night.WORK, "other-copy")
+        for path in (mine, other):
+            self.git(self.repo, "worktree", "add", "-q", "--detach", path, "main")
+        night.merge_check(self.repo, main="main", run_ci=False)
+        listed = self.git(self.repo, "worktree", "list")
+        self.assertNotIn("merge-check-ed6f958", listed)
+        self.assertIn(other, listed)
+        self.assertFalse(os.path.exists(mine))
+
+    def test_merge_check_sweep_respects_boundaries(self):
+        """Чистка берёт только merge-check-* прямо в WORK: запись без папки с чужим именем и merge-check-*
+        вне WORK остаются; своя запись без папки уходит; копия живого merge-check (lock с pid) остаётся,
+        копия мёртвого — уходит."""
+        self.two_accepted_nights()
+        outside = os.path.join(os.path.dirname(night.WORK), "elsewhere-" + str(os.getpid()))
+        os.makedirs(outside)
+        self.addCleanup(shutil.rmtree, outside, True)
+        paths = {"gone_mine": os.path.join(night.WORK, "merge-check-aaa111"),
+                 "gone_foreign": os.path.join(night.WORK, "foreign-gone"),
+                 "outside": os.path.join(outside, "merge-check-bbb222"),
+                 "live": os.path.join(night.WORK, "merge-check-ccc333"),
+                 "dead": os.path.join(night.WORK, "merge-check-ddd444")}
+        reasons = {"live": f"merge-check pid {os.getppid()}", "dead": "merge-check pid 2147483646"}
+        for key, path in paths.items():
+            args = ["--lock", "--reason", reasons[key]] if key in reasons else []
+            self.git(self.repo, "worktree", "add", "-q", "--detach", *args, path, "main")
+        for key in ("gone_mine", "gone_foreign"):
+            shutil.rmtree(paths[key])
+        night.merge_check(self.repo, main="main", run_ci=False)
+        listed = self.git(self.repo, "worktree", "list")
+        for key in ("gone_foreign", "outside", "live"):
+            self.assertIn(paths[key], listed, key)
+        for key in ("gone_mine", "dead"):
+            self.assertNotIn(paths[key], listed, key)
+        self.git(self.repo, "worktree", "remove", "-f", "-f", paths["live"])
 
     def test_merge_check_does_not_offer_repeats_or_returned_work(self):
         self.windows, self.verdicts = [20, 21, 22], [True, True, False]
