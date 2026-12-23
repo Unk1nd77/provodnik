@@ -280,6 +280,21 @@ class FreshTest(unittest.TestCase):
         data = json.loads(out.getvalue())
         self.assertEqual([(d["name"], d["declared"], d["where"]) for d in data], [("pkg", "2.0", "pyproject.toml")])
 
+    def test_missing_project_folder_is_one_line_before_network(self):
+        missing = os.path.join(self.tmp.name, "нет", "такой")
+        fresh.fetch = net = Net({})
+        old = sys.argv
+        sys.argv = ["fresh.py", "--project", missing]
+        out = io.StringIO()
+        try:
+            with redirect_stdout(out):
+                code = fresh.main()
+        finally:
+            sys.argv = old
+        self.assertEqual(code, 1)
+        self.assertEqual(out.getvalue(), f"папки нет: {missing}\n")
+        self.assertEqual(net.calls, [])
+
     def test_json_output_for_programs(self):
         fresh.fetch = Net({"https://pypi.org/pypi/my-pkg/json": pypi(version="1.2.0"), **self.osv()})
         old = sys.argv

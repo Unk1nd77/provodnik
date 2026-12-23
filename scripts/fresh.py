@@ -199,7 +199,11 @@ def main():
     args = [a for a in args if a != "--json"]
     deps = []
     if args[:1] == ["--project"] and len(args) > 1:
-        deps = manifests.project_deps(os.path.realpath(os.path.expanduser(args[1])))
+        root = os.path.realpath(os.path.expanduser(args[1]))
+        if not os.path.isdir(root):
+            print(f"папки нет: {args[1]}")
+            return 1
+        deps = manifests.project_deps(root)
     else:
         for arg in args:
             eco, _, rest = arg.partition(":")
