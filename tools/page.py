@@ -21,6 +21,7 @@
     проектов, кроме устава самой оболочки.
 Страница — один файл HTML без сети: ничего не загружает (ни скриптов, ни стилей, ни шрифтов, ни картинок);
 ссылки на отчёты ночей — обычные ссылки. Ничего в проектах не меняет.
+Папки для файла --out нет — «папки нет: <папка>», код 2, страница не собирается.
 """
 import datetime
 import html
@@ -386,6 +387,10 @@ def main(argv=None):
             i += 2
         else:
             i += 1
+    folder = os.path.dirname(out or "") or "."
+    if not os.path.isdir(folder):  # до сборки: она долгая, а записать страницу будет некуда
+        print(f"папки нет: {folder}", file=sys.stderr)
+        return 2
     data = collect(projects or None)
     data["note"] = note
     if "--public" in argv:

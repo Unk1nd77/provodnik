@@ -6,7 +6,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from html.parser import HTMLParser
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -330,6 +330,18 @@ class PageTest(unittest.TestCase):
             text = handle.read()
         self.assertIn('data-k="waiting">2<', text)
         self.assertIn('data-k="note">Засеки &lt;время&gt;<', text)
+
+    def test_cli_out_into_missing_folder_is_refused_before_collecting(self):
+        folder = os.path.join(os.path.realpath(self.tmp.name), "нет", "такой")
+        args = ["--project", self.alpha, "--out", os.path.join(folder, "p.html")]
+        run = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "page.py"), *args],
+                             capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(run.returncode, 2, run.stderr)
+        self.assertIn(f"папки нет: {folder}", run.stderr)
+        self.assertNotIn("Traceback", run.stdout + run.stderr)
+        page.collect = lambda *a, **k: self.fail("страница собирается")  # setUp вернёт настоящую
+        with redirect_stderr(io.StringIO()):
+            self.assertEqual(page.main(args), 2)
 
 
 if __name__ == "__main__":
