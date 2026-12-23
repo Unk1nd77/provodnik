@@ -290,6 +290,17 @@ class EtalonTest(unittest.TestCase):
         self.assertNotIn("jwt-python", out)
         self.assertIn("Строк: 1 из 2", out)
 
+    def test_list_rejects_unknown_option(self):
+        self.save([row()])
+        for args in (("list", "--bad"), ("list", "jwt", "--bad")):
+            code, out = self.run_main(*args)
+            self.assertEqual(code, 2)
+            self.assertEqual(out, "неизвестная опция: --bad\n")
+        for args in (("list",), ("list", "jwt")):
+            code, out = self.run_main(*args)
+            self.assertEqual(code, 0)
+            self.assertIn("Строк: 1 из 1", out)
+
 
 def solution(ident="reddit-access", **extra):
     base = {"id": ident, "task": "посты Reddit без договора", "project": "новости",
