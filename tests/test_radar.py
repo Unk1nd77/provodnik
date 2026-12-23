@@ -366,6 +366,12 @@ class OptionParsingTest(unittest.TestCase):
                     with open(os.path.join(folder, name)) as handle:
                         self.assertEqual(handle.read(), "old " + name)
 
+    def test_non_numeric_top_exits_2_with_empty_stdout(self):
+        done = self.run_radar("topics", "--top", "abc")
+        self.assertEqual(done.returncode, 2)
+        self.assertEqual(done.stdout, "")
+        self.assertIn("--top ждёт число", done.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()
