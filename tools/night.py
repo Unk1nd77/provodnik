@@ -1154,6 +1154,10 @@ def main(argv=None):
             print(("[x] " if item["done"] else "[ ] ") + item["text"][:120])
         return 0
     if args[:1] == ["runs"]:
+        unknown = [a for a in args[1:] if a != "--jsonl"]
+        if unknown:  # опечатка в --jsonl молча давала таблицу, и price.py check получал мусор
+            print(f"неизвестная опция: {unknown[0]}; есть --jsonl", file=sys.stderr)
+            return 2
         missed = fetch_nights(ROOT)
         if missed:
             print(missed, file=sys.stderr if "--jsonl" in args else sys.stdout)

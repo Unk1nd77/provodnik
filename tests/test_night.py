@@ -636,6 +636,16 @@ class NightTest(unittest.TestCase):
         self.assertNotIn("Traceback", done.stderr)
         self.assertIn("Ц2: 1 из последних 2 внутри вилки", done.stdout)  # проба и подложка не в счёте
 
+    def test_runs_with_unknown_option_is_code_2_not_a_table(self):
+        """Опечатка в --jsonl не должна молча давать обычный отчёт."""
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            self.assertEqual(night.main(["runs", "--jsnol"]), 2)
+            self.assertEqual(night.main(["runs", "--jsonl", "--bad"]), 2)
+        self.assertEqual(out.getvalue(), "")
+        self.assertIn("неизвестная опция: --jsnol; есть --jsonl", err.getvalue())
+        self.assertIn("неизвестная опция: --bad; есть --jsonl", err.getvalue())
+
     def test_repeat_of_a_task_counts_once_for_c2_and_c3(self):
         """Ночь 14-6 повторила задачу 13-6: в серии Ц3 и в счёте Ц2 — только первая; повтор помечен."""
         self.windows, self.verdicts = [20, 21, 22], [True, True, True]
