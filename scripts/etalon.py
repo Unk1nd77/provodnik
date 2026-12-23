@@ -245,6 +245,10 @@ def main():
     mode = args[0] if args else ""
     rows = load()
     if mode == "list":
+        unknown = [a for a in args[1:] if a.startswith("-")]
+        if unknown:  # иначе опечатка в опции читается как «такой работы нет»
+            print(f"неизвестная опция: {unknown[0]}")
+            return 2
         word = args[1].lower() if len(args) > 1 else ""
         picked = [r for r in rows if word in json.dumps(r, ensure_ascii=False).lower()]
         for row in picked:
