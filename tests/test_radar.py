@@ -348,6 +348,24 @@ class OptionParsingTest(unittest.TestCase):
         self.assertIn("--days ждёт число", done.stderr)
         self.assertNotIn("Traceback", done.stdout + done.stderr)
 
+    def test_zero_or_negative_days_exits_2_and_keeps_digests(self):
+        for value in ("0", "-1"):
+            with self.subTest(days=value), tempfile.TemporaryDirectory() as home:
+                folder = os.path.join(home, ".claude", "ecc-local", "radar")
+                os.makedirs(folder)
+                for name in ("digest-1.md", "digest-2.md"):
+                    with open(os.path.join(folder, name), "w") as handle:
+                        handle.write("old " + name)
+                done = subprocess.run(
+                    [sys.executable, os.path.join(REPO, "scripts", "radar.py"), "digest", "--days", value],
+                    capture_output=True, text=True, env=dict(os.environ, HOME=home), timeout=30)
+                self.assertEqual(done.returncode, 2, done.stdout + done.stderr)
+                self.assertIn("--days ждёт число больше нуля", done.stderr)
+                self.assertEqual(sorted(os.listdir(folder)), ["digest-1.md", "digest-2.md"])
+                for name in ("digest-1.md", "digest-2.md"):
+                    with open(os.path.join(folder, name)) as handle:
+                        self.assertEqual(handle.read(), "old " + name)
+
 
 if __name__ == "__main__":
     unittest.main()

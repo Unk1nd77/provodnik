@@ -217,6 +217,9 @@ def main():
         return 0
     mode = args[0] if args else ""
     days = option(args, "--days", 30)
+    if days <= 0:
+        print("--days ждёт число больше нуля", file=sys.stderr)
+        return 2
     named = [a for a in args[1:] if ":" in a]
     os.makedirs(os.path.join(DATA, "raw"), exist_ok=True)
 
