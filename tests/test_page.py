@@ -68,6 +68,9 @@ GAMMA = """# Маршрут: Гамма
 """
 
 
+FOLD = '<p class="more">'  # ниже этой строки — свёрнутые блоки, выше — первый экран
+
+
 class Cells(HTMLParser):
     """data-k ячейки страницы: {(проект, класс или None): {ключ: текст}} и итоги страницы."""
 
@@ -148,8 +151,8 @@ class PageTest(unittest.TestCase):
     def test_numbers_match_route_checks_and_defect_journal_on_three_projects(self):
         got = self.cells()
         rows = got.rows
-        self.assertEqual({k: got.top[k] for k in ("projects", "waiting-total", "need-total", "runs-total")},
-                         {"projects": "3", "waiting-total": "3", "need-total": "3", "runs-total": "0"})
+        self.assertEqual({k: got.top[k] for k in ("projects", "waiting-total", "runs-total")},
+                         {"projects": "3", "waiting-total": "3", "runs-total": "0"})
         # что ждёт слова — столько же, сколько у rules.waiting (основа steps.py need)
         for p, name, n in ((self.alpha, "alpha", 2), (self.gamma, "gamma", 1)):
             self.assertEqual(len(rules.waiting(p)), n)
@@ -160,10 +163,9 @@ class PageTest(unittest.TestCase):
             row = rows[(name, None)]
             self.assertEqual((row["ceiling"], row["spent"], row["left"], row["steps"]), (ceiling, spent, left, count))
         self.assertEqual(rows[("alpha", None)]["now"], "4. Ключ — в работе")  # как status.py
-        # шаг «ждёт приёмки» в «Сейчас» не попадает (как status.py), зато стоит строкой в «Что от меня нужно»
+        # шаг «ждёт приёмки» в «Сейчас» не попадает (как status.py), зато стоит карточкой на первом экране
         text = page.render(page.collect([self.alpha], root=self.alpha))
-        need = text[text.index("Что от меня нужно"):text.index("Цели Ц1–Ц5")]
-        self.assertIn("<li>шаг 3 «Сайт» ждёт твоей приёмки</li>", need)
+        self.assertIn('<p class="q">Принять шаг 3 «Сайт»?</p>', text[:text.index(FOLD)])
         self.assertEqual(rows[("beta", None)]["mode"], "Продукт")
         # брак — как в журнале defects.py, разложенный по колонке «Класс»
         self.assertEqual({k: rows[("alpha", "скрипты")][k] for k in ("accepted", "defects", "unmarked", "share")},
@@ -257,8 +259,8 @@ class PageTest(unittest.TestCase):
         text = page.render(page.collect([self.gamma], root=repo))
         self.assertIn('data-k="runs-total">3<', text)
         self.assertIn('<a href="https://github.com/o/r/blob/night/n2/x.md">отчёт</a>', text)
-        self.assertLess(text.index("Что от меня нужно"), text.index("Цели Ц1–Ц5"))
-        self.assertIn('data-k="need-total">1<', text)
+        self.assertLess(text.index("Ждёт вас"), text.index("Цели Ц1–Ц5"))
+        self.assertIn('data-k="waiting-total">1<', text)
 
     def test_public_page_has_counts_but_no_paths_names_or_tasks(self):
         out = os.path.join(os.path.realpath(self.tmp.name), "public.html")
@@ -307,6 +309,59 @@ class PageTest(unittest.TestCase):
         self.assertFalse(c4(old + fresh[:4])[3])  # старый прогон без полей попал в последние пять
         self.assertFalse(c4(fresh[:4])[3])  # прогонов меньше пяти
         self.assertFalse(c4(fresh[:4] + [dict(fresh[4], score="")])[3])
+
+    def test_first_screen_is_counter_and_cards_and_the_rest_is_folded(self):
+        text = page.render(page.collect([self.alpha, self.beta, self.gamma], root=self.alpha))
+        first, rest = text[text.index("<body>"):text.index(FOLD)], text[text.index(FOLD):]
+        self.assertIn('<p class="count">Ждёт вас: <b data-k="waiting-total">3</b></p>', first)
+        self.assertIn("решения в 2 проектах", first)
+        self.assertEqual(first.count('<article class="card'), 3)  # по карточке на решение
+        for junk in ("<table", "<details", "<li", self.alpha, os.path.realpath(self.tmp.name)):
+            self.assertNotIn(junk, first)  # ни таблиц, ни путей на первом экране
+        self.assertLess(first.index('data-project="alpha"'), first.index('data-project="gamma"'))  # приёмка раньше
+        alpha = first[first.index('data-project="alpha"'):first.index('data-project="gamma"')]
+        self.assertLess(alpha.index("Принять шаг 3"), alpha.index("Ключ API"))
+        self.assertIn("После этого: пойдёт шаг 4", alpha)
+        self.assertIn("Когда: к шагу 4, ждёт с 12.12", alpha)
+        # всё остальное — в свёрнутых блоках со строкой-итогом в заголовке; таблиц вне блоков нет
+        self.assertEqual(rest.count("<details>"), 4)
+        self.assertNotIn("<details open", rest)
+        self.assertEqual(rest.count("<table"), rest.count("</table>"))
+        for part in rest.split("</details>")[:-1]:
+            self.assertIn('<span class="sum">', part[:part.index("</summary>")])
+            self.assertNotIn("<table", part[:part.index("<details>")])
+        self.assertIn('<span class="sum">достигнуто 0 из 5</span>', rest)
+        self.assertIn('<span class="sum">принято шагов 3, брак 1, правок без отметки 1</span>', rest)
+        self.assertIn("width=device-width", text)
+        self.assertIn("prefers-color-scheme:dark", text)
+
+    def test_nothing_waits_says_so_in_one_big_line(self):
+        text = page.render(page.collect([self.beta], root=self.alpha))
+        first = text[text.index("<body>"):text.index(FOLD)]
+        self.assertIn('<p class="count zero">Сейчас от вас ничего не нужно</p>', first)
+        self.assertIn('data-k="waiting-total">0<', first)
+        self.assertNotIn("<article", first)
+
+    def test_card_from_waiting_line_and_order(self):
+        urgent = page.card("**заменить ключ** и вписать в `.env` — сейчас")
+        self.assertEqual((urgent["q"], urgent["when"], urgent["urgent"], urgent["order"]),
+                         ("**Заменить ключ** и вписать в `.env`", "сейчас", True, (0, 0)))
+        step = page.card("Поставить ссылку — к шагу 4")
+        self.assertEqual((step["q"], step["then"], step["when"], step["order"]),
+                         ("Поставить ссылку", "пойдёт шаг 4", "", (2, 4.0)))
+        self.assertEqual(page.card("Пройти сценарий — к этапу 5")["then"], "пойдёт этап 5")
+        other = page.card("Цифры по рекламе — к инфоповоду, не к шагу 2")  # «не к шагу» — не ссылка на шаг
+        self.assertEqual((other["then"], other["when"], other["order"]),
+                         ("пункт закроется, проект пойдёт дальше", "к инфоповоду, не к шагу 2", (3, 0)))
+        plain = page.card("выбрать вариант — А или Б")  # хвост не про срок — вопрос целиком
+        self.assertEqual((plain["q"], plain["when"]), ("Выбрать вариант — А или Б", ""))
+        old, new = page.card("ключ — ждёт с 12.12"), page.card("оплата — ждёт с 3.11")
+        self.assertLess(new["order"], old["order"])  # давнее — выше
+        gate = page.card("шаг 2: приёмка вернуло работу 3 раза подряд — не чини дальше, вынеси человеку с вариантами")
+        self.assertEqual((gate["q"], gate["urgent"], gate["order"]),
+                         ("шаг 2: приёмка вернуло работу 3 раза подряд", True, (0, 0)))
+        self.assertEqual([page.plural(n, "решение", "решения", "решений") for n in (1, 3, 5, 11, 21)],
+                         ["решение", "решения", "решений", "решений", "решение"])
 
     def test_inline_markdown_after_escaping(self):
         self.assertEqual(page.inline("**Утвердить** `docs/a.md` <b>"),

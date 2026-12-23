@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""Одна страница по всем проектам Проводника: что идёт, что ждёт слова, расход против бюджета, брак по классам.
+"""Одна страница по всем проектам Проводника: что ждёт слова владельца — крупно и сверху, остальное свёрнуто.
+
+Первый экран — счётчик «Ждёт вас: N» и карточки, по одной на решение: вопрос, что будет после, когда нужно.
+Карточки собраны по проектам; срочное и давнее — сверху. Ничего не ждёт — одна крупная строка.
+Ниже, в свёрнутых блоках со строкой-итогом в заголовке: цели Ц1–Ц5, ночные прогоны, проекты и расход против
+бюджета, брак по классам задач. Читается с телефона и в тёмной теме.
 
 Запуск:  python3 tools/page.py [--out page.html] [--project <папка> …] [--note <текст сверху>] [--public] [--json]
 
@@ -13,7 +18,7 @@
 --public — страница для публичного репозитория: только счётчики, цели и ночные прогоны; без путей, имён
 проектов, текста дел и строк бюджета.
 
-Ещё на странице:
+В свёрнутых блоках:
   - ночные прогоны — строки docs/runs/night.jsonl из main и с веток night/*, origin/night/* (git show, без fetch);
   - цели Ц1–Ц5 из docs/ROADMAP.md, одна строка на цель: Ц1 — autonomy.streaks (как `autonomy.py streak`),
     Ц2 — price.check по night.ledger_rows (как `night.py runs --jsonl`: без проб и повторов), Ц3 — night.runs
@@ -227,13 +232,41 @@ def cell(key, value, extra=""):
 
 
 CSS = """
-body{font:15px/1.45 -apple-system,system-ui,sans-serif;margin:24px auto;max-width:1100px;padding:0 16px;color:#1b1b1b}
-h1{font-size:22px;margin:0 0 4px}h2{font-size:17px;margin:28px 0 8px}small,.muted{color:#666}
-table{border-collapse:collapse;width:100%;margin:6px 0 4px}th,td{text-align:left;padding:5px 8px;border-bottom:1px solid #e3e3e3;vertical-align:top}
-th{font-weight:600;color:#444;background:#f6f6f6}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
-.over{color:#b00020;font-weight:600}.wait{background:#fff6e0}ul{margin:4px 0;padding-left:20px}
-@media (prefers-color-scheme:dark){body{background:#151515;color:#e6e6e6}th{background:#222;color:#ccc}
-th,td{border-color:#333}.wait{background:#3a2f12}small,.muted{color:#999}}
+:root{--bg:#f4f3ef;--card:#fff;--ink:#1a1a1a;--muted:#676767;--line:#e2dfd7;--accent:#b8500a;--soft:#fbeedd;--ok:#1f7a3d;--bad:#b00020}
+@media (prefers-color-scheme:dark){:root{--bg:#141414;--card:#1f1f1f;--ink:#ededed;--muted:#a0a0a0;--line:#363636;
+--accent:#ffa24a;--soft:#33260f;--ok:#6fcf8e;--bad:#ff8795}}
+*{box-sizing:border-box}
+body{font:18px/1.5 -apple-system,system-ui,sans-serif;margin:0 auto;max-width:760px;padding:20px 16px 72px;
+background:var(--bg);color:var(--ink)}
+small,.muted{color:var(--muted)}a{color:var(--accent)}
+code{font-size:.9em;background:var(--soft);padding:1px 5px;border-radius:5px}
+.top{font-size:14px;color:var(--muted);margin:0}
+.wait{background:var(--soft);border-radius:12px;padding:12px 16px;margin:16px 0 0}
+.count{font-size:44px;font-weight:700;line-height:1.1;margin:28px 0 8px;letter-spacing:-.01em}
+.count b{color:var(--accent)}.count.zero{font-size:36px;color:var(--ok)}
+.lead{font-size:20px;color:var(--muted);margin:0}
+.group{margin:40px 0 0}.group h2{font-size:24px;line-height:1.2;margin:0}
+.group .sub{font-size:15px;color:var(--muted);margin:4px 0 14px}
+.card{background:var(--card);border:1px solid var(--line);border-left:6px solid var(--accent);border-radius:14px;
+padding:18px 20px;margin:0 0 14px}.card.urgent{border-left-color:var(--bad)}
+.card p{margin:0}.card .q{font-size:21px;font-weight:600;line-height:1.35}
+.card .then,.card .when{font-size:16px;color:var(--muted);margin-top:10px}.card .when{margin-top:2px}
+.badge{display:inline-block;font-size:13px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;
+color:var(--card);background:var(--bad);border-radius:6px;padding:2px 9px;margin:0 0 10px}
+.more{margin:64px 0 12px;font-size:14px;color:var(--muted);text-transform:uppercase;letter-spacing:.07em}
+details{background:var(--card);border:1px solid var(--line);border-radius:14px;margin:0 0 12px;padding:0 18px}
+summary{cursor:pointer;padding:16px 0;font-size:18px;font-weight:600}
+summary span.sum{display:block;font-size:15px;font-weight:400;color:var(--muted);margin-left:1.1em}
+.scroll{overflow-x:auto;margin:0 -18px;padding:0 18px 14px}
+table{border-collapse:collapse;width:100%;font-size:15px}table.wide{min-width:640px}
+th,td{text-align:left;padding:7px 12px 7px 0;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--muted)}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.over{color:var(--bad);font-weight:600}tr[data-run] td:first-child,td[data-k=date]{white-space:nowrap}
+.goals{list-style:none;padding:0;margin:0 0 14px}.goals li{padding:12px 0;border-top:1px solid var(--line);font-size:16px}
+.goals b{font-size:17px}.goals .done{color:var(--ok);font-weight:600}.goals .open{color:var(--muted)}
+.goals span[data-k=goal]{display:block;color:var(--muted);font-size:15px;margin-top:2px}
+.foot{font-size:14px;color:var(--muted);margin:0 0 14px}
+@media (min-width:700px){body{padding-top:44px}.count{font-size:60px}.count.zero{font-size:44px}.card{padding:22px 26px}}
 """
 
 
@@ -256,114 +289,191 @@ def render_public(data):
     out = ["<!DOCTYPE html>", '<html lang="ru"><head><meta charset="utf-8">',
            '<meta name="viewport" content="width=device-width,initial-scale=1">',
            "<title>Проводник — сводка</title>", f"<style>{CSS}</style></head><body>",
-           "<h1>Проводник — сводка</h1>", f'<p class="muted">Собрано {e(data["made"])}. Только счётчики: '
+           f'<p class="top">Проводник — сводка · собрано {e(data["made"])}. Только счётчики: '
            "без путей, имён проектов и текста дел.</p>"]
     if data.get("note"):
         out.append(f'<p class="wait" data-k="note">{e(data["note"])}</p>')
-    out.append('<table><tr><th>Счётчик</th><th class="n">Значение</th></tr>')
+    out.append('<p class="count">Ждёт владельца: ' + f'<b>{c["waiting"]}</b></p>')
+    out.append('<p class="more">Счётчики</p><table><tr><th>Счётчик</th><th class="n">Значение</th></tr>')
     for key, label in (("projects", "проектов"), ("waiting", "ждёт слова владельца, пунктов"),
                        ("waiting_projects", "проектов, где ждут"), ("accepted", "принято шагов"),
                        ("defects", "брак"), ("unmarked", "правки без отметки")):
         out.append(f"<tr><td>{label}</td>" + cell(key, c[key], ' class="n"') + "</tr>")
-    out.append("</table>")
-    out += goals_and_runs(data)
+    out.append('</table><p class="more">Цех</p>')
+    out += goals_and_runs(data, opened=True)
     out.append("</body></html>")
     return "\n".join(out) + "\n"
 
 
-def goals_and_runs(data):
-    e, out = html.escape, []
-    out.append("<h2>Цели Ц1–Ц5</h2><table><tr><th>№</th><th>Признак</th><th>Сейчас</th><th>Итог</th></tr>")
-    for number, name, now, done in data.get("goals", []):
-        out.append(f'<tr data-goal="{e(number)}"><td>{e(number)}</td><td>{e(name)}</td>' + cell("goal", now)
-                   + cell("done", "достигнута" if done else "нет") + "</tr>")
-    out.append("</table>")
+def plural(n, one, few, many):
+    """1 проект, 2 проекта, 5 проектов."""
+    if n % 10 == 1 and n % 100 != 11:
+        return one
+    return few if n % 10 in (2, 3, 4) and n % 100 not in (12, 13, 14) else many
 
-    runs = data.get("runs", [])
-    out.append(f'<h2>Ночные прогоны — <span data-k="runs-total">{len(runs)}</span></h2>')
+
+def fold(title, summary, body, opened=False):
+    """Свёрнутый блок: заголовок, строка-итог в заголовке, содержимое — по нажатию."""
+    return ([f'<details{" open" if opened else ""}><summary>{title}<span class="sum">{summary}</span></summary>']
+            + body + ["</details>"])
+
+
+def goals_and_runs(data, opened=False):
+    e, goals, runs = html.escape, data.get("goals", []), data.get("runs", [])
+    body = ['<ul class="goals">']
+    for number, name, now, done in goals:
+        body.append(f'<li data-goal="{e(number)}"><b>{e(number)}. {e(name)}</b> — '
+                    f'<span data-k="done" class="{"done" if done else "open"}">{"достигнута" if done else "нет"}</span>'
+                    f'<span data-k="goal">{e(now)}</span></li>')
+    body.append("</ul>")
+    reached = sum(1 for g in goals if g[3])
+    out = fold("Цели Ц1–Ц5", f"достигнуто {reached} из {len(goals)}", body, opened)
+
     if not runs:
-        out.append("<p>Прогонов не записано.</p>")
+        body, summary = ["<p>Прогонов не записано.</p>"], "прогонов не записано"
     else:
-        out.append('<table><tr><th>Прогон</th><th>Начало</th><th>Итог</th><th>Оценка</th><th>Шаг</th>'
-                   '<th class="n">Расход, $</th><th class="n">Минут</th><th>Отчёт</th></tr>')
+        spent = sum(r["usd"] for r in runs if isinstance(r.get("usd"), (int, float)))
+        summary = f'последний — «{e(str(runs[-1].get("verdict") or "—"))}», всего ${spent:.2f}'
+        body = ['<div class="scroll"><table class="wide"><tr><th>Прогон</th><th>Начало</th><th>Итог</th><th>Оценка</th>'
+                '<th>Шаг</th><th class="n">Расход, $</th><th class="n">Минут</th><th>Отчёт</th></tr>']
         for run in reversed(runs):
             usd = run.get("usd")
             link = run_link(run)
             ref = (f'<a href="{e(link)}">отчёт</a>' if link.startswith("https://")
                    else e(run.get("branch") or "—"))
-            out.append(f'<tr data-run="{e(run["id"])}"><td>{e(run["id"])}</td>'
-                       + cell("date", str(run.get("date") or "")[:16].replace("T", " "))
-                       + cell("verdict", run.get("verdict") or "—") + cell("score", run.get("score") or "—")
-                       + cell("step", run.get("step") or "—")
-                       + cell("usd", f"{usd:.2f}" if isinstance(usd, (int, float)) else "—", ' class="n"')
-                       + cell("minutes", num(run.get("minutes")), ' class="n"') + f"<td>{ref}</td></tr>")
-        out.append("</table>")
+            body.append(f'<tr data-run="{e(run["id"])}"><td>{e(run["id"])}</td>'
+                        + cell("date", str(run.get("date") or "")[:16].replace("T", " "))
+                        + cell("verdict", run.get("verdict") or "—") + cell("score", run.get("score") or "—")
+                        + cell("step", run.get("step") or "—")
+                        + cell("usd", f"{usd:.2f}" if isinstance(usd, (int, float)) else "—", ' class="n"')
+                        + cell("minutes", num(run.get("minutes")), ' class="n"') + f"<td>{ref}</td></tr>")
+        body.append("</table></div>")
+    return out + fold(f'Ночные прогоны — <span data-k="runs-total">{len(runs)}</span>', summary, body)
+
+
+ACCEPT = re.compile(r"^шаг (\S+) «(.*)» ждёт твоей приёмки$")  # строка rules.waiting о шаге «ждёт приёмки»
+STEP_REF = re.compile(r"(?<!не )\bк (шагу|этапу|вехе) (\d+(?:\.\d+)?)")
+STEP_WORD = {"шагу": "шаг", "этапу": "этап", "вехе": "веха"}
+SINCE = re.compile(r"ждёт с (\d{1,2})\.(\d{1,2})")
+WHEN = re.compile(r"(?i)^(к |сейчас|срочно|ждёт|до |после |перед |когда )")
+URGENT = re.compile(r"(?i)сейчас|срочно|блокирует")
+
+
+def card(item):
+    """Пункт «ждёт слова» (строка rules.waiting) → карточка: вопрос q, что будет после (then), когда (when),
+    срочно ли и место в очереди order: срочное и стоящее — 0, приёмка и «ждёт с ДД.ММ» (давнее раньше) — 1,
+    «к шагу N» (ближний раньше) — 2, остальное — 3."""
+    accept = ACCEPT.match(item)
+    if accept:
+        return {"q": f"Принять шаг {accept.group(1)} «{accept.group(2)}»?", "when": "", "urgent": False,
+                "then": "шаг закроется, работа пойдёт дальше", "order": (1, 0)}
+    if "вынеси человеку" in item:  # ворота: работа стоит, пока человек не выберет
+        return {"q": item.split(" — ")[0], "when": "", "urgent": True, "order": (0, 0),
+                "then": "работа продолжится — сейчас она стоит и ждёт вашего выбора"}
+    head, dash, tail = item.rpartition(" — ")
+    if not dash or not WHEN.match(tail):
+        head, tail = item, ""
+    ref, since, urgent = STEP_REF.search(tail), SINCE.search(tail), bool(URGENT.search(tail))
+    first = re.search(r"[^\W\d_]", head)
+    if first:
+        head = head[:first.start()] + first.group().upper() + head[first.end():]
+    order = ((0, 0) if urgent else (1, int(since.group(2)) * 100 + int(since.group(1))) if since
+             else (2, float(ref.group(2))) if ref else (3, 0))
+    return {"q": head, "when": "" if ref and tail == ref.group(0) else tail, "urgent": urgent, "order": order,
+            "then": f"пойдёт {STEP_WORD[ref.group(1)]} {ref.group(2)}" if ref else "пункт закроется, проект пойдёт дальше"}
+
+
+def need(data):
+    """Первый экран: счётчик и карточки — по одной на решение, по проектам, срочное и давнее сверху."""
+    e, groups = html.escape, []
+    for p in data["projects"]:
+        cards = sorted((card(item) for item in p["waiting"]), key=lambda c: c["order"])
+        if cards:
+            groups.append((p, cards))
+    groups.sort(key=lambda g: (g[1][0]["order"], -len(g[1])))
+    total = data["waiting"]
+    if not groups:
+        return ['<p class="count zero">Сейчас от вас ничего не нужно</p>',
+                f'<p class="lead">Ждёт вас: <b data-k="waiting-total">{total}</b>. Проекты идут сами.</p>']
+    out = [f'<p class="count">Ждёт вас: <b data-k="waiting-total">{total}</b></p>',
+           f'<p class="lead">{plural(total, "решение", "решения", "решений")} в {len(groups)} '
+           f'{plural(len(groups), "проекте", "проектах", "проектах")}. Самое срочное — сверху.</p>']
+    for p, cards in groups:
+        title = re.sub(r"^Маршрут:\s*", "", p["title"] or "")
+        out.append(f'<div class="group" data-project="{e(p["name"])}"><h2>{e(p["name"])}</h2>'
+                   f'<p class="sub">{e(title)} · ждёт: <span data-k="waiting">{len(cards)}</span></p>')
+        for c in cards:  # внутри группы — без <div>: сверка measure_page.py считает его концом проекта
+            out.append(f'<article class="card{" urgent" if c["urgent"] else ""}">'
+                       + ('<span class="badge">срочно</span>' if c["urgent"] else "")
+                       + f'<p class="q">{inline(c["q"])}</p><p class="then">После этого: {e(c["then"])}</p>'
+                       + (f'<p class="when">Когда: {inline(c["when"])}</p>' if c["when"] else "") + "</article>")
+        out.append("</div>")
     return out
 
 
 def render(data):
     if data.get("public"):
         return render_public(data)
-    e = html.escape
+    e, projects = html.escape, data["projects"]
     out = ["<!DOCTYPE html>", '<html lang="ru"><head><meta charset="utf-8">',
            '<meta name="viewport" content="width=device-width,initial-scale=1">',
-           "<title>Проводник — все проекты</title>", f"<style>{CSS}</style></head><body>",
-           "<h1>Проводник — все проекты</h1>",
-           f'<p class="muted">Собрано {e(data["made"])} из ROUTE.md, файлов проверок и git. '
-           f'Проектов: <b data-k="projects">{len(data["projects"])}</b>. '
-           f'Ждёт твоего слова: <b data-k="waiting-total">{data["waiting"]}</b>.</p>']
+           "<title>Проводник — что от меня нужно</title>", f"<style>{CSS}</style></head><body>",
+           f'<p class="top">Проводник · собрано {e(data["made"])}</p>']
     if data.get("note"):
         out.append(f'<p class="wait" data-k="note">{e(data["note"])}</p>')
+    out += need(data)
 
-    out.append(f'<h2>Что от меня нужно — <span data-k="need-total">{data["waiting"]}</span></h2>')
-    waiting = sorted((p for p in data["projects"] if p["waiting"]), key=lambda p: -len(p["waiting"]))
-    if not waiting:
-        out.append("<p>Ничего: ни один проект не ждёт твоего слова.</p>")
-    for p in waiting:
-        out.append(f'<div class="wait" data-project="{e(p["name"])}"><b>{e(p["name"])}</b> '
-                   f'<small>{e(p["path"])}</small> — <span data-k="waiting">{len(p["waiting"])}</span><ul>')
-        out += [f"<li>{inline(item)}</li>" for item in p["waiting"]]
-        out.append("</ul></div>")
-
+    out.append('<p class="more">Остальное — смотреть не обязательно</p>')
     out += goals_and_runs(data)
 
-    out.append("<h2>Что идёт и расход против бюджета</h2><table><tr><th>Проект</th><th>Режим</th><th>Сейчас</th>"
-               '<th class="n">Шагов</th><th class="n">Потолок, заходов</th><th class="n">Израсходовано</th>'
-               '<th class="n">Остаток</th><th>Строка бюджета</th></tr>')
-    for p in data["projects"]:
+    over, body = 0, ['<div class="scroll"><table class="wide"><tr><th>Проект</th><th>Режим</th><th>Сейчас</th>'
+                     '<th class="n">Шагов</th><th class="n">Потолок, заходов</th><th class="n">Израсходовано</th>'
+                     '<th class="n">Остаток</th><th>Строка бюджета</th></tr>']
+    for p in projects:
         b = p["budget"]
         left = None if b["ceiling"] is None or b["spent"] is None else b["ceiling"] - b["spent"]
-        over = ' class="n over"' if left is not None and left < 0 else ' class="n"'
-        out.append(f'<tr data-project="{e(p["name"])}"><td><b>{e(p["name"])}</b><br><small>{e(p["title"])}</small></td>'
-                   + cell("mode", p["mode"]) + cell("now", p["now"] or "открытых шагов нет")
-                   + cell("steps", p["steps"], ' class="n"') + cell("ceiling", num(b["ceiling"]), ' class="n"')
-                   + cell("spent", num(b["spent"]), ' class="n"') + cell("left", num(left), over)
-                   + f'<td><small>{e(b["text"] or "не записано")}</small></td></tr>')
-    out.append("</table>")
+        over += left is not None and left < 0
+        mark = ' class="n over"' if left is not None and left < 0 else ' class="n"'
+        body.append(f'<tr data-project="{e(p["name"])}"><td><b>{e(p["name"])}</b><br><small>{e(p["title"])}<br>'
+                    f'{e(p["path"])}</small></td>'
+                    + cell("mode", p["mode"]) + cell("now", p["now"] or "открытых шагов нет")
+                    + cell("steps", p["steps"], ' class="n"') + cell("ceiling", num(b["ceiling"]), ' class="n"')
+                    + cell("spent", num(b["spent"]), ' class="n"') + cell("left", num(left), mark)
+                    + f'<td><small>{e(b["text"] or "не записано")}</small></td></tr>')
+    body.append("</table></div>")
+    out += fold(f'Проекты и расход — <span data-k="projects">{len(projects)}</span>',
+                f"сверх бюджета: {over}" if over else "сверх бюджета никого", body)
 
-    out.append("<h2>Брак по классам задач</h2><table><tr><th>Проект</th><th>Класс</th>"
-               '<th class="n">Принято</th><th class="n">Брак</th><th class="n">Правка без отметки</th>'
-               '<th class="n">Доля брака</th></tr>')
-    for p in data["projects"]:
+    sums, broken = {"accepted": 0, "defects": 0, "unmarked": 0}, 0
+    body = ['<div class="scroll"><table><tr><th>Проект</th><th>Класс</th>'
+            '<th class="n">Принято</th><th class="n">Брак</th><th class="n">Правка без отметки</th>'
+            '<th class="n">Доля брака</th></tr>']
+    for p in projects:
         d = p["defects"]
         if d["broken"]:
-            out.append(f'<tr data-project="{e(p["name"])}"><td>{e(p["name"])}</td><td colspan="5" class="over">'
-                       f'{e(d["broken"])}</td></tr>')
+            broken += 1
+            body.append(f'<tr data-project="{e(p["name"])}"><td>{e(p["name"])}</td><td colspan="5" class="over">'
+                        f'{e(d["broken"])}</td></tr>')
             continue
+        for key in sums:
+            sums[key] += d[key]
         if not d["classes"]:
-            out.append(f'<tr data-project="{e(p["name"])}" data-class=""><td>{e(p["name"])}</td>'
-                       '<td class="muted" colspan="5">приёмок не записано</td></tr>')
+            body.append(f'<tr data-project="{e(p["name"])}" data-class=""><td>{e(p["name"])}</td>'
+                        '<td class="muted" colspan="5">приёмок не записано</td></tr>')
             continue
         for name, c in sorted(d["classes"].items()):
             share = f"{c['defects'] / c['accepted']:.0%}" + (
                 f"–{(c['defects'] + c['unmarked']) / c['accepted']:.0%}" if c["unmarked"] else "")
-            out.append(f'<tr data-project="{e(p["name"])}" data-class="{e(name)}"><td>{e(p["name"])}</td>'
-                       f"<td>{e(name)}</td>" + cell("accepted", c["accepted"], ' class="n"')
-                       + cell("defects", c["defects"], ' class="n"') + cell("unmarked", c["unmarked"], ' class="n"')
-                       + cell("share", share, ' class="n"') + "</tr>")
-    out.append("</table>")
-    out.append('<p class="muted">Доля брака — вилкой: от шагов с отметкой «Брак: шаг N» до них же плюс правки '
-               "без отметки. Класс задачи — колонка «Класс» в таблице шагов ROUTE.md.</p></body></html>")
+            body.append(f'<tr data-project="{e(p["name"])}" data-class="{e(name)}"><td>{e(p["name"])}</td>'
+                        f"<td>{e(name)}</td>" + cell("accepted", c["accepted"], ' class="n"')
+                        + cell("defects", c["defects"], ' class="n"') + cell("unmarked", c["unmarked"], ' class="n"')
+                        + cell("share", share, ' class="n"') + "</tr>")
+    body.append('</table></div><p class="foot">Доля брака — вилкой: от шагов с отметкой «Брак: шаг N» до них же плюс '
+                "правки без отметки. Класс задачи — колонка «Класс» в таблице шагов ROUTE.md.</p>")
+    out += fold("Брак по классам задач", f'принято шагов {sums["accepted"]}, брак {sums["defects"]}, правок без '
+                f'отметки {sums["unmarked"]}' + (f"; файл проверок не читается: {broken}" if broken else ""), body,
+                opened=bool(broken))
+    out.append("</body></html>")
     return "\n".join(out) + "\n"
 
 
