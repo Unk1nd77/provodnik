@@ -372,6 +372,14 @@ class OptionParsingTest(unittest.TestCase):
         self.assertEqual(done.stdout, "")
         self.assertIn("--top ждёт число", done.stderr)
 
+    def test_pull_unknown_kind_exits_2_before_collecting(self):
+        done = self.run_radar("pull", "nosuch:src")
+        self.assertEqual(done.returncode, 2)
+        self.assertIn("вид nosuch неизвестен; известные: ", done.stderr)
+        known = done.stderr.strip().split("известные: ")[1].split(", ")
+        self.assertEqual(known, list(radar.PULL))
+        self.assertNotIn("не читается", done.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

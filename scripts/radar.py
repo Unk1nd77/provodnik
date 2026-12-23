@@ -221,6 +221,11 @@ def main():
         print("--days ждёт число больше нуля", file=sys.stderr)
         return 2
     named = [a for a in args[1:] if ":" in a]
+    if mode == "pull":
+        for kind in (source.partition(":")[0] for source in named):
+            if kind not in PULL:
+                print(f"вид {kind} неизвестен; известные: {', '.join(PULL)}", file=sys.stderr)
+                return 2
     os.makedirs(os.path.join(DATA, "raw"), exist_ok=True)
 
     if mode == "pull":
