@@ -681,6 +681,18 @@ class NightTest(unittest.TestCase):
         self.windows, self.verdicts = [20, 21], [True, True]
         return night.night(today="2026-12-13"), night.night(today="2026-12-14")
 
+    def test_merge_check_out_without_file_is_code_2_before_any_work(self):
+        """`merge-check --out` без имени файла: «--out ждёт файл» и код 2 до разбора веток (не IndexError после CI)."""
+        for argv in (["merge-check", "--out"], ["merge-check", "--out", "--no-ci"],
+                     ["merge-check", "--out", ""], ["merge-check", "--out", "  ", "--no-ci"]):
+            err = io.StringIO()
+            with mock.patch.object(night, "merge_check", side_effect=AssertionError("до разбора")) as checked, \
+                    mock.patch.object(night, "fetch_nights", side_effect=AssertionError("до разбора")), \
+                    contextlib.redirect_stderr(err):
+                self.assertEqual(night.main(argv), 2)
+            checked.assert_not_called()
+            self.assertIn("--out ждёт файл", err.getvalue())
+
     def test_merge_check_finds_both_nights_mergeable_and_merges_nothing(self):
         """Утренний разбор: каждая принятая ветка и все вместе сливаются с main (учёт — сам), CI проходит
         на слитом; ветки и main не тронуты, временных копий не осталось."""

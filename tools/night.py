@@ -1175,11 +1175,17 @@ def main(argv=None):
                                     "Конфликтов не осталось: `git commit --no-edit`."))
         return 1 if left else 0
     if args[:1] == ["merge-check"]:
+        out = ""
+        if "--out" in args:  # имя файла проверяем до CI: иначе промах всплывёт через минуты
+            value = args[args.index("--out") + 1:][:1]
+            if not value or not value[0].strip() or value[0].startswith("--"):
+                print("--out ждёт файл", file=sys.stderr)
+                return 2
+            out = value[0]
         awake()
         fetch_nights(ROOT)
         result = merge_check(ROOT, run_ci="--no-ci" not in args)
         text = merge_report(result)
-        out = args[args.index("--out") + 1] if "--out" in args else ""
         if out:
             with open(out, "w") as handle:
                 handle.write(text)
