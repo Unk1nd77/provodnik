@@ -127,14 +127,17 @@ def hunks(project, base):
     diff = rules.git(project, "-c", "color.ui=never", "-c", "diff.noprefix=false", "-c", "diff.mnemonicPrefix=false",
                      "diff", "-U0", "--no-color", "--no-ext-diff", "--src-prefix=a/", "--dst-prefix=b/", base)
     out, old, path, new = [], None, None, 0
+    header = False  # от «diff --git» до первого «@@»: только здесь «--- » и «+++ » — имена файлов
     for line in diff.splitlines():
         if line.startswith("diff --git "):
             old = path = None
-        elif line.startswith("--- "):
+            header = True
+        elif header and line.startswith("--- "):
             old = line[6:] if line.startswith("--- a/") else None
-        elif line.startswith("+++ "):
+        elif header and line.startswith("+++ "):
             path = line[6:] if line.startswith("+++ b/") else None
         elif line.startswith("@@"):
+            header = False
             found = re.search(r"\+(\d+)", line)
             new = int(found.group(1)) if found else 0
         elif line.startswith("+") and path:
