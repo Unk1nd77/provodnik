@@ -135,6 +135,25 @@ class AlarmsTest(unittest.TestCase):
         self.assertEqual(run("--base", "нет-такого")[0], 2)
         self.assertEqual(run()[0], 2)
 
+    def test_cli_limit_zero_or_negative_is_usage_error(self):
+        def run(limit):
+            out = io.StringIO()
+            with redirect_stdout(out):
+                code = alarms.main([self.p, "--base", self.base, "--limit", limit])
+            return code, out.getvalue()
+        self.put("app.py", "def f(x):\n    return x + 2\n")
+        for limit in ("0", "-3"):
+            with self.subTest(limit=limit):
+                code, text = run(limit)
+                self.assertEqual(code, 2)
+                self.assertIn("alarms.py <проект> --base", text)
+                self.assertNotIn("большой diff", text)
+        self.assertEqual(run("5"), (0, "Тревожных сигналов нет.\n"))
+        self.put("app.py", "def f(x):\n" + "    y = 1\n" * 6)
+        code, text = run("5")
+        self.assertEqual(code, 1)
+        self.assertIn("большой diff", text)
+
 
 class FenceAndSecretTest(AlarmsTest):
     """Угрозы ночи 14.12 (night-threats-2026-12-14.md, п. 5–6 и 9): правка судьи без слова задачи и секрет в коммите."""
