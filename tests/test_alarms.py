@@ -254,6 +254,19 @@ class FenceAndSecretTest(AlarmsTest):
         self.git("commit", "-q", "-m", "f: плюс два", "-m", "ghp_ короткий — не токен")
         self.assertNotIn("секрет", self.kinds())
 
+    def test_lines_looking_like_file_headers_are_content(self):
+        """«++ …» и «-- …» внутри куска дают в diff «+++ …» и «--- …» — это строки файла, а не заголовок."""
+        self.put("tests/test_q.sql", "-- assert\nselect 1;\n")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "запрос")
+        self.base = "HEAD"
+        self.put("tests/test_q.sql", "++ note\nkey = ghp_" + "a" * 36 + "\n")
+        found = alarms.scan(self.p, self.base)
+        self.assertEqual([(a["kind"], a["file"], a["line"]) for a in found], [("секрет", "tests/test_q.sql", 2)])
+        changes = alarms.hunks(self.p, self.base)
+        self.assertIn(("tests/test_q.sql", None, "-", "-- assert"), changes)
+        self.assertIn(("tests/test_q.sql", 1, "+", "++ note"), changes)
+
 
 if __name__ == "__main__":
     unittest.main()
