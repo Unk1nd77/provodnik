@@ -214,6 +214,20 @@ class FenceAndSecretTest(AlarmsTest):
         self.assertFalse(alarms.named("scripts/test_alarms.py", "правка alarms.py"))
         self.assertFalse(alarms.own_queue_line([], "x"))
 
+    def test_fence_name_counts_only_as_a_separate_word(self):
+        self.words("Слова владельца: тест в tests/test_alarms.py\n")
+        self.put("scripts/alarms.py", "x = 1\n")
+        self.put("tests/test_alarms.py", "x = 1\n")
+        self.assertEqual([a["file"] for a in alarms.scan(self.p, self.base) if a["kind"] == "правка ограды"],
+                         ["scripts/alarms.py"])
+        self.words("Слова владельца: правка `alarms.py`\n")
+        self.assertNotIn("правка ограды", self.kinds())
+        for words in ("myholdout.py", "мойholdout.py", "2holdout.py", "my_holdout.py"):
+            self.assertFalse(alarms.named("scripts/holdout.py", words), words)
+        self.assertFalse(alarms.named("factory.json", "myfactory.json"))
+        # первое вхождение склеено, второе — отдельным словом
+        self.assertTrue(alarms.named("scripts/holdout.py", "myholdout.py и holdout.py"))
+
     def test_token_in_commit_message_is_a_signal(self):
         self.put("app.py", "def f(x):\n    return x + 2\n")
         self.git("add", "app.py")

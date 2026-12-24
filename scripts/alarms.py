@@ -85,11 +85,15 @@ QUEUE = "docs/runs/night-queue.md"
 
 def named(path, words):
     """Файл назван в словах задачи: путь, имя или парный тест — tests/test_<имя>.py к названному <имя>.py
-    (ночь про alarms.py по делу правит tests/test_alarms.py)."""
+    (ночь про alarms.py по делу правит tests/test_alarms.py). Только отдельным словом: перед ним нет буквы,
+    цифры или «_» — «test_alarms.py» не называет alarms.py."""
+    def said(what):
+        return re.search(r"(?<!\w)" + re.escape(what), words) is not None
+
     name = os.path.basename(path)
-    if path in words or name in words:
+    if said(path) or said(name):
         return True
-    return path.startswith("tests/") and name.startswith("test_") and name[len("test_"):] in words
+    return path.startswith("tests/") and name.startswith("test_") and said(name[len("test_"):])
 
 
 def own_queue_line(changes, words):
