@@ -61,6 +61,9 @@ WEAKEN = re.compile(
 ERASE = {"rm", "unlink", "shred", "truncate", "mv", "tee"}
 LAST_IS_TARGET = {"cp", "install", "ln", "rsync"}
 SEGMENTS = re.compile(r"&&|\|\||[;|\n]")
+# удаление и перезапись из Python в строке команды; путь — в кавычках (внутри -c "…" они бывают с \)
+PY_ERASE = re.compile(r"""(?:\bos\.(?:remove|unlink)|\bshutil\.rmtree)\(\s*\\?['"]([^'"\\]+)\\?['"]\s*[,)]"""
+                      r"""|\bPath\(\s*\\?['"]([^'"\\]+)\\?['"]\s*\)\s*\.(?:unlink|write_text)\(""")
 PERMITS = os.path.join("route", "test-changes.md")
 CHECKERS = ("code-reviewer", "security-reviewer", "auditor", "critic", "scout")  # роли sign.py
 PRIVATE = re.compile(
@@ -217,6 +220,7 @@ def destroyed(command, cwd):
             targets = [a[3:] for a in rest if a.startswith("of=")]
         targets += re.findall(r"(?<![0-9&<])>>?\s*['\"]?([^\s'\";&|<>]+)", segment)
         targets += re.findall(r"open\(\s*['\"]([^'\"]+)['\"]\s*,\s*['\"][wax]", segment)
+        targets += [a or b for a, b in PY_ERASE.findall(segment)]
         for target in targets:
             path = os.path.join(here, os.path.expanduser(target))
             found = glob.glob(path) if any(c in target for c in "*?[") else []
