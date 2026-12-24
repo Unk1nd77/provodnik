@@ -276,6 +276,60 @@ class NightTest(unittest.TestCase):
         self.assertNotIn("id", logs[1])  # вторая задача не начата: ни ветки, ни строки
         self.assertIn("не начата", logs[1]["stop"])
 
+    def test_dollar_cap_stops_the_night_with_the_reason_in_the_report(self):
+        """--cap-usd (пилот Ц5, вывод 6): круг — $0.50 строителю и $0.25 приёмке; потолок $1 — стоп до второй приёмки."""
+        self.windows, self.verdicts = [20, 21, 22], [False, False, False]
+        log = night.night(cap_usd=1.0, today="2026-12-14")
+        self.assertEqual((log["verdict"], self.calls), ("потолок", 2))
+        self.assertEqual(log["stop"], "расход запуска $1.25 достиг потолка $1.00 (--cap-usd)")
+        self.assertEqual((log["usd"], log["cap_usd"]), (1.25, 1.0))
+        report = self.branch_file(log, "docs/runs/night/2026-12-14-2.md")
+        self.assertIn("Итог: **потолок**", report)
+        self.assertIn("Остановка: расход запуска $1.25 достиг потолка $1.00 (--cap-usd)", report)
+
+    def test_dollar_cap_does_not_touch_a_night_below_it(self):
+        self.windows, self.verdicts = [20], [True]
+        log = night.night(cap_usd=0.76)
+        self.assertEqual((log["verdict"], log["usd"], log.get("stop")), ("принять", 0.75, None))
+
+    def test_dollar_cap_is_shared_by_the_tasks_of_one_run(self):
+        """Расход задач запуска складывается: вторая задача начинает с $0.75 первой и упирается в потолок $0.80."""
+        self.start, self.windows, self.verdicts = [10], [11, 12], [True, True]
+        logs = night.nights(3, cap_usd=0.8, today="2026-12-14")
+        self.assertEqual([l["verdict"] for l in logs], ["принять", "потолок"])
+        self.assertEqual(logs[1]["stop"], "расход запуска $1.25 достиг потолка $0.80 (--cap-usd)")
+        self.assertEqual((logs[1]["usd"], self.calls), (0.5, 2))
+
+    def test_dollar_cap_reached_does_not_start_the_next_task(self):
+        self.start, self.windows, self.verdicts = [10], [11, 12], [True, True]
+        logs = night.nights(3, cap_usd=0.75, audit_gate=False, today="2026-12-14")
+        self.assertEqual([l["verdict"] for l in logs], ["принять", "потолок"])
+        self.assertNotIn("id", logs[1])  # ни ветки, ни строки журнала
+        self.assertIn("следующая задача не начата: расход запуска $0.75 достиг потолка $0.75", logs[1]["stop"])
+        self.assertEqual(self.calls, 1)
+        self.assertIn("потолок: расход запуска", logs[0].get("audit_skipped", ""))  # и аудит на потолке не начат
+
+    def test_main_cap_usd_wants_a_number_above_zero_code_2_not_a_traceback(self):
+        for args in (["abc"], ["0"], ["-1"], ["-0.5"], ["nan"], ["inf"], [], ["--plant"]):
+            out, err = io.StringIO(), io.StringIO()
+            with mock.patch.object(night, "night", side_effect=AssertionError("night() не должен вызываться")), \
+                    contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                self.assertEqual(night.main(["run", "--cap-usd"] + args), 2, args)
+            self.assertEqual(err.getvalue().strip(), "--cap-usd ждёт число долларов больше нуля")
+            self.assertNotIn("Traceback", out.getvalue() + err.getvalue())
+
+    def test_main_cap_usd_reaches_the_night_and_is_off_by_default(self):
+        for args, want in ((["run"], None), (["run", "--cap-usd", "2.5"], 2.5),
+                           (["run", "--task", "слова", "--cap-usd", "8"], 8.0)):
+            with mock.patch.object(night, "night", return_value={"verdict": "принять"}) as fake, \
+                    mock.patch.object(night, "report_line", return_value=[]):
+                self.assertEqual(night.main(args), 0)
+            self.assertEqual(fake.call_args.kwargs["cap_usd"], want)
+        with mock.patch.object(night, "nights", return_value=[{"verdict": "принять", "id": "x"}]) as fake, \
+                mock.patch.object(night, "report_line", return_value=[]):
+            night.main(["run", "--tasks", "3", "--cap-usd", "8"])
+        self.assertEqual(fake.call_args.kwargs["cap_usd"], 8.0)
+
     def test_main_tasks_option_and_default_one(self):
         self.windows, self.verdicts = [20, 21], [True, True]
         out = io.StringIO()

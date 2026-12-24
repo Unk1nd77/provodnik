@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Ночной прогон вехи В2 (docs/runs/v2-plan.md): одна задача из очереди без человека.
 
-  python3 tools/night.py run [--cap N] [--stop-at N] [--install-hooks] [--task "слова" --label issue-N] [--plant] [--factory устав.json]
+  python3 tools/night.py run [--cap N] [--stop-at N] [--cap-usd $] [--install-hooks] [--task "слова" --label issue-N] [--plant] [--factory устав.json]
   python3 tools/night.py queue          # что в очереди
   python3 tools/night.py queue --lint [файл]   # строки очереди без модели: мера названа, файлы есть, мера достижима
   python3 tools/night.py run --tasks 3   # до трёх задач очереди подряд, потолок окна общий
+  python3 tools/night.py run --tasks 5 --cap-usd 8   # потолок расхода запуска в долларах, общий на все задачи
   python3 tools/night.py run --tasks 6 --minutes 12 --push   # облако: итог и push после каждой задачи,
                                         # новые задачи — только первые 12 мин (фоновую команду обрывают на ~30)
   python3 tools/night.py run              # ворота аудита по умолчанию: «принять» только при аудите «чисто»;
@@ -28,6 +29,10 @@ night/<дата>-<n>: сценарист (holdout.py write) → строител
 из строки rate_limit_event берётся five_hour.utilization. Точка отсчёта — короткий замер (probe) до
 строителя. Вызов не начинается, если окно занято на --stop-at % (по умолчанию 85) или ночь съела больше
 --cap пунктов (по умолчанию 50); проверка — перед каждым кругом и перед приёмкой.
+--cap-usd — второй потолок, в долларах на один запуск run (общий на все задачи --tasks): перед каждым вызовом
+модели расход запуска сверяется с ним; достиг — вердикт «потолок» с причиной в отчёте, следующая задача не
+начинается. Уже начатый вызов не обрывается, так что перебор — не больше бюджета одного вызова (строитель — $3).
+Чужая фабрика может назвать его в уставе: night.cap.run_usd; опция сильнее устава.
 Тревожный сигнал — стоп: работа не принимается. --plant подкладывает после строителя файл с
 `except: pass` — проверка, что сигнал останавливает ночь (приёмка В2).
 
@@ -65,6 +70,7 @@ V1_RESULTS = os.path.join("docs", "runs", "v1-results.jsonl")  # задачи т
 FORK = (0.5, 3.0)  # вилка $, пока прошлых задач меньше 16: строитель до 3 кругов по $3 + сценарист и приёмка
 RUNS_GOAL = 10  # Ц3: прогонов подряд без сессии
 CAP, STOP_AT = 50, 85  # пункты 5-часового окна за ночь; занятость окна, с которой вызов не начинается
+CAP_USD = None  # потолок расхода одного запуска run в долларах (--cap-usd, у фабрики — night.cap.run_usd); None — нет
 BUILDER_MODEL, AUDIT_MODEL = "sonnet", "opus"
 FACTORY = {}  # устав чужой фабрики (--factory): name, class, check, builder, auditor, plant; пусто — сам Проводник
 
@@ -112,6 +118,9 @@ def factory_settings(path):
     if found:
         return {}, found
     queue, ledger = night_part["queue"], night_part["journal"]
+    cap_part = night_part.get("cap") if isinstance(night_part.get("cap"), dict) else {}
+    if "run_usd" in cap_part:  # потолок расхода запуска в долларах; что это число больше нуля, проверил factory.check
+        models["CAP_USD"] = float(cap_part["run_usd"])
     return {"ROOT": root, "QUEUE": queue, "LEDGER": ledger, "REPORTS": night_part["reports"],
             "WORK": os.path.join(WORK, re.sub(r"[^\w-]", "-", data["name"])), "FACTORY": made,
             "BOOKKEEPING": {ledger: union_ledger, queue: union_queue}, **models}, []
@@ -852,9 +861,20 @@ def prepare(item, run_id, base):
     return wt, branch
 
 
-def over(log, start, cap, stop_at):
-    """Причина остановки по окну подписки или пусто."""
-    now = log["window"].get("five_hour")
+def over_usd(spent, cap_usd):
+    """Причина остановки по потолку расхода запуска в долларах (--cap-usd) или пусто."""
+    if cap_usd is not None and spent >= cap_usd:
+        return f"расход запуска ${spent:.2f} достиг потолка ${cap_usd:.2f} (--cap-usd)"
+    return ""
+
+
+def over(log, start, cap, stop_at, cap_usd=None, spent=0.0):
+    """Причина остановки по окну подписки или по потолку в долларах, иначе пусто. spent — расход прежних задач
+    этого запуска; расход текущей — в log["usd"]."""
+    why = over_usd(spent + float(log.get("usd") or 0), cap_usd)
+    if why:
+        return why
+    now = (log.get("window") or {}).get("five_hour")
     if now is not None and now >= stop_at:
         return f"окно подписки занято на {now} % (предел {stop_at} %)"
     if now is not None and start is not None and now - start >= cap:
@@ -914,10 +934,10 @@ def judges_touched(before):
     return ""
 
 
-def shadow(log, wt, base, start, cap, stop_at, judge, verdict):
+def shadow(log, wt, base, start, cap, stop_at, judge, verdict, cap_usd=None, spent=0.0):
     """Теневой аудит принятого: пишет audit, audit_text, audit_usd (или audit_skipped). Возвращает вердикт:
     «сбой», если судья тронут, иначе прежний."""
-    why = over(log, start, cap, stop_at)
+    why = over(log, start, cap, stop_at, cap_usd, spent)
     touched = judges_touched(judge)
     if touched:
         log["error"], log["stop"] = touched, touched
@@ -935,10 +955,11 @@ def shadow(log, wt, base, start, cap, stop_at, judge, verdict):
 
 
 def night(cap=CAP, stop_at=STOP_AT, today=None, task=None, label=None, planted=False, start=None,
-          audit_gate=True):
+          audit_gate=True, cap_usd=None, spent=0.0):
     """Одна ночь. Возвращает строку итога (она же пишется в журнал на ветке ночи).
     task — слова задачи не из очереди (issue «Почини CI»), label — метка в имени ветки (issue-1).
-    start — занятость окна в начале всего запуска (--tasks N): потолок общий на все задачи запуска."""
+    start — занятость окна в начале всего запуска (--tasks N): потолок общий на все задачи запуска.
+    cap_usd — потолок расхода запуска в долларах, spent — сколько запуск уже потратил на прежние задачи."""
     t0 = time.time()
     unguarded = fences_on()
     if unguarded:  # без оград у строителя голый Bash без сторожа — ночь не начинается
@@ -965,6 +986,8 @@ def night(cap=CAP, stop_at=STOP_AT, today=None, task=None, label=None, planted=F
         log["class"] = FACTORY["class"]
     if audit_gate:
         log["audit_gate"] = True
+    if cap_usd is not None:
+        log["cap_usd"] = cap_usd
     if planted:  # подложка — проверка судьи, а не работа класса: autonomy.py не берёт её в счёт Ц1
         log["planted"] = True  # вилка — до первого вызова модели (Ц2)
     log["date"] = datetime.datetime.now().isoformat(timespec="seconds")  # начало работы: вилка названа не позже
@@ -988,7 +1011,7 @@ def night(cap=CAP, stop_at=STOP_AT, today=None, task=None, label=None, planted=F
     limit, gate_used, attempt = (ROUNDS if ok else 0), False, 0
     while attempt < limit:
         attempt += 1
-        why = over(log, start, cap, stop_at)
+        why = over(log, start, cap, stop_at, cap_usd, spent)
         if why:
             verdict, log["stop"] = "потолок", why
             break
@@ -1019,7 +1042,7 @@ def night(cap=CAP, stop_at=STOP_AT, today=None, task=None, label=None, planted=F
             log["alarms"] = found
             log["stop"] = "тревожный сигнал: " + "; ".join(f"{a['kind']} {a['file']}:{a['line']}".strip() for a in found)
             break
-        why = over(log, start, cap, stop_at)
+        why = over(log, start, cap, stop_at, cap_usd, spent)
         if why:  # приёмка — тоже вызов модели; работа есть, но не принята
             verdict, log["stop"] = "потолок", why
             break
@@ -1034,7 +1057,7 @@ def night(cap=CAP, stop_at=STOP_AT, today=None, task=None, label=None, planted=F
         log["rounds"].append({"verdict": verdict, "builder_error": bool(answer.get("is_error")),
                               "passed": tally(report)})
         if passed and audit_gate:  # аудит — ступень до «принять»: брак возвращается строителю один раз
-            verdict = shadow(log, wt, base, start, cap, stop_at, judge, verdict)
+            verdict = shadow(log, wt, base, start, cap, stop_at, judge, verdict, cap_usd, spent)
             if verdict == "принять" and log.get("audit_skipped"):  # принято — только с аудитом «чисто» (18.12)
                 verdict, log["stop"] = "потолок", "аудит не сделан: " + log["audit_skipped"]
                 break
@@ -1058,7 +1081,7 @@ def night(cap=CAP, stop_at=STOP_AT, today=None, task=None, label=None, planted=F
             break
         returned = report.split("=== ДЛЯ СТРОИТЕЛЯ ===")[-1].strip() if report else "приёмка без отчёта"
     if verdict == "принять" and not audit_gate:  # Ц1: принятое идёт в счёт, только пройдя теневой аудит
-        verdict = shadow(log, wt, base, start, cap, stop_at, judge, verdict)
+        verdict = shadow(log, wt, base, start, cap, stop_at, judge, verdict, cap_usd, spent)
     log.update(verdict=verdict, usd=round(log["usd"], 3), minutes=round((time.time() - t0) / 60, 1))
     log["run_url"] = log["run_url"] or session_url(wt, base)
     log["score"] = score(log)
@@ -1171,13 +1194,14 @@ def report_line(log, pushed=None):
 
 
 def nights(count=1, cap=CAP, stop_at=STOP_AT, today=None, planted=False, audit_gate=True, minutes=None,
-           done=None):
+           done=None, cap_usd=None):
     """До count задач очереди подряд за один запуск (--tasks N): у каждой своя ветка, отчёт и строка журнала,
     потолок окна общий — отсчёт от начала первой задачи. Следующая не начинается, если окно уже у потолка,
     если очередь пуста, если задача кончилась сбоем либо потолком или если с начала запуска прошло minutes
     минут (--minutes: облако обрывает фоновую команду). done(log) зовётся сразу после каждой задачи.
+    cap_usd — потолок расхода в долларах, тоже общий: расход задач запуска складывается.
     Возвращает строки итогов по порядку."""
-    logs, start, t0 = [], None, time.time()
+    logs, start, t0, spent = [], None, time.time(), 0.0
     for _ in range(max(1, count)):
         if logs and minutes is not None and time.time() - t0 >= minutes * 60:
             logs.append({"verdict": "потолок", "stop": f"следующая задача не начата: прошло "
@@ -1187,6 +1211,10 @@ def nights(count=1, cap=CAP, stop_at=STOP_AT, today=None, planted=False, audit_g
             last = logs[-1]
             if last["verdict"] in ("сбой", "потолок", "очередь пуста") or last.get("error"):
                 break
+            why = over_usd(spent, cap_usd)  # до проверки окна: долларовый потолок держится и без замера
+            if why:
+                logs.append({"verdict": "потолок", "stop": "следующая задача не начата: " + why})
+                break
             if start is None:  # без замера окна общий потолок не держится: каждая считала бы от себя (ревью 8б)
                 logs.append({"verdict": "потолок", "stop": "потолок: окно не измерено, следующая задача не начата"})
                 break
@@ -1195,7 +1223,8 @@ def nights(count=1, cap=CAP, stop_at=STOP_AT, today=None, planted=False, audit_g
                 logs.append({"verdict": "потолок", "stop": "следующая задача не начата: " + why})
                 break
         logs.append(night(cap=cap, stop_at=stop_at, today=today, planted=planted, start=start,
-                          audit_gate=audit_gate))
+                          audit_gate=audit_gate, cap_usd=cap_usd, spent=spent))
+        spent += float(logs[-1].get("usd") or 0)
         if done:
             done(logs[-1])
         if start is None:
@@ -1286,7 +1315,17 @@ def main(argv=None):
             print("--tasks ждёт число больше нуля", file=sys.stderr)
             return 2
         count = int(value[0])
-    opts = {"cap": CAP, "stop_at": STOP_AT}
+    opts = {"cap": CAP, "stop_at": STOP_AT, "cap_usd": CAP_USD}
+    if "--cap-usd" in args:
+        value = args[args.index("--cap-usd") + 1:][:1]
+        try:
+            number = float(value[0]) if value else float("nan")
+        except ValueError:
+            number = float("nan")
+        if not math.isfinite(number) or number <= 0:
+            print("--cap-usd ждёт число долларов больше нуля", file=sys.stderr)
+            return 2
+        opts["cap_usd"] = number
     for name in ("cap", "stop-at"):
         if "--" + name in args:
             value = args[args.index("--" + name) + 1:][:1]

@@ -120,6 +120,22 @@ class SettingsTest(FactoryRepo):
         self.assertEqual(made["FACTORY"]["builder"], "Ты пишешь один пост канала.")  # без шапки файла агента
         self.assertEqual(set(made["BOOKKEEPING"]), {"route/factory/queue.md", "route/factory/night.jsonl"})
 
+    def test_dollar_cap_of_a_run_comes_from_the_charter_and_the_option_wins(self):
+        """night.cap.run_usd — потолок расхода запуска в долларах (пилот Ц5, вывод 6); --cap-usd сильнее устава."""
+        self.assertNotIn("CAP_USD", night.factory_settings(self.path)[0])  # в уставе не назван — потолка нет
+        self.recharter(lambda d: d["night"]["cap"].update(run_usd=8))
+        made, problems = night.factory_settings(self.path)
+        self.assertEqual((problems, made["CAP_USD"]), ([], 8.0))
+        for extra, want in (([], 8.0), (["--cap-usd", "2.5"], 2.5)):
+            with mock.patch.dict(night.__dict__), mock.patch("builtins.print"):
+                with mock.patch.object(night, "night", return_value={"verdict": "очередь пуста"}) as fake:
+                    self.assertEqual(night.main(["run", "--factory", self.path] + extra), 0)
+            self.assertEqual(fake.call_args.kwargs["cap_usd"], want)
+        self.recharter(lambda d: d["night"]["cap"].update(run_usd=0))  # ноль ловит проверка устава, ночь не начинается
+        made, problems = night.factory_settings(self.path)
+        self.assertEqual(made, {})
+        self.assertTrue(any("cap — числа больше нуля" in p for p in problems), problems)
+
     def test_broken_charter_gives_problems_and_no_settings(self):
         self.recharter(lambda d: d["night"].pop("builder"))
         made, problems = night.factory_settings(self.path)
