@@ -59,6 +59,7 @@ class NightTest(unittest.TestCase):
         self.real_alarms = night.alarms
         self.real_audit = night.audit
         self.real_fences = night.fences_on
+        self.real_probe = night.probe
         self.start = []     # занятость окна по замеру до строителя
         self.audits = []    # вызовы теневого аудитора: (wt, base)
         self.audit_answer = ("чисто", "Проверил scripts/a.py:3 и tests/test_a.py — находок нет.\nИТОГ: чисто", 0.0)
@@ -1245,6 +1246,195 @@ class NightTest(unittest.TestCase):
         self.assertEqual(log["verdict"], "сбой")
         self.assertEqual(self.calls, 0)
         self.assertIn("сценарист", log["error"])
+
+
+    # --- выжившие мутанты выборки 24.12 (docs/TESTING.md): по тесту на непроверенную ветку ---
+
+    def write(self, name, text, root=None):
+        path = os.path.join(root or self.repo, name)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write(text)
+
+    def test_work_folder_is_night_work_in_home_unless_named(self):
+        env = {k: v for k, v in os.environ.items() if k != "NIGHT_WORK"}
+        env["HOME"] = "/h"
+        for extra, want in (({}, "/h/night-work"), ({"NIGHT_WORK": "/x/w"}, "/x/w")):
+            out = subprocess.run([sys.executable, "-c", "import night; print(night.WORK)"],
+                                 cwd=os.path.join(ROOT, "tools"), env={**env, **extra}, capture_output=True, text=True)
+            self.assertEqual((out.returncode, out.stdout.strip()), (0, want), out.stderr)
+
+    def test_script_runs_main_and_exits_with_its_code(self):
+        out = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "night.py"), "queue", "--lint",
+                              os.path.join(self.repo, "нет-такого.md")], capture_output=True, text=True)
+        self.assertEqual(out.returncode, 2)
+        self.assertIn("файла нет", out.stderr)
+
+    def test_queue_lint_finds_a_script_in_hooks_and_skips_named_paths_and_tests(self):
+        self.write("scripts/hooks/guard.py", "x = 1\n")
+        self.write("library/tool.py", "x = 1\n")
+        self.assertEqual(night.lint_item(self.repo, "Поправь guard.py. Тест: test_guard_new.py."), [])
+        self.assertEqual(night.lint_item(self.repo, "Поправь library/tool.py (он же tool.py). Тест есть."), [])
+        self.assertEqual(night.lint_item(self.repo, "Поправь nowhere.py. Тест есть."), ["скрипта нет: nowhere.py"])
+
+    def test_failed_fetch_says_the_last_200_characters_of_the_error(self):
+        def sh(args, cwd, timeout=3600, env=None):
+            if "fetch" in args:
+                return subprocess.CompletedProcess(args, 1, "", "a" * 150 + "b" * 200 + "\n")
+            return subprocess.CompletedProcess(args, 0, "origin\n" if args[:2] == ["git", "remote"] else "false\n", "")
+        with mock.patch.object(night, "sh", sh):
+            self.assertEqual(night.fetch_nights(self.repo), "ветки прошлых ночей не забраны: " + "b" * 200)
+
+    def branch_with_ledger(self, name, text):
+        self.git(self.repo, "checkout", "-q", "-b", name, "main")
+        self.write(night.LEDGER, text)
+        self.git(self.repo, "add", night.LEDGER)
+        self.git(self.repo, "commit", "-qm", name)
+        self.git(self.repo, "checkout", "-q", "main")
+
+    def test_taken_reads_only_night_branches_and_skips_a_broken_ledger(self):
+        row = {"task": "первая задача с продолжением", "verdict": "принять"}
+        self.branch_with_ledger("night/2026-12-01-1", "{не json\n")  # битый журнал — первым: строки до него нет
+        self.branch_with_ledger("night/2026-12-01-2", json.dumps(row, ensure_ascii=False) + "\n")
+        self.branch_with_ledger("night/2026-12-01-3", "{опять не json\n")  # и после годной: её строка не повторяется
+        self.branch_with_ledger("other", json.dumps(dict(row, task="вторая задача"), ensure_ascii=False) + "\n")
+        self.git(self.repo, "update-ref", "refs/remotes/origin/main", "other")  # журнал в main — не «взято ночью»
+        self.git(self.repo, "branch", "-q", "-D", "other")
+        self.assertEqual(night.taken(self.repo), {"первая задача с продолжением"})
+
+    def test_runs_row_carries_the_spend_of_the_ledger(self):
+        self.windows, self.verdicts = [20], [True]
+        log = night.night(today="2026-12-14")
+        found, _ = night.runs(self.repo)
+        self.assertEqual(found[0]["usd"], self.ledger_row(log)["usd"])
+        self.assertGreater(found[0]["usd"], 0)
+
+    def test_repeat_marks_skip_capped_runs_and_rows_without_a_task(self):
+        rows = [{"id": "1", "task": "а", "verdict": "потолок"}, {"id": "2", "task": "а", "verdict": "принять"},
+                {"id": "3", "task": "а", "verdict": "вернуть"}, {"id": "4", "verdict": "сбой"},
+                {"id": "5", "verdict": "сбой"}, {"id": "6", "task": "б", "verdict": "очередь пуста"},
+                {"id": "7", "task": "б", "verdict": "принять"}]
+        night.mark_repeats(rows)
+        self.assertEqual([r.get("repeat") for r in rows], [None, None, "2", None, None, None, None])
+
+    def test_merge_check_steps_are_the_steps_of_ci(self):
+        sys.path.insert(0, os.path.join(ROOT, "tools"))
+        import precheck  # noqa: E402
+        with open(os.path.join(ROOT, ".github", "workflows", "check.yml"), encoding="utf-8") as handle:
+            ci = precheck.ci_steps(handle.read())
+        self.assertEqual([name for name, _ in night.CI_STEPS], [name for name, _ in ci])
+        for (name, ours), (_, theirs) in zip(night.CI_STEPS, ci):
+            self.assertIn(theirs, (ours, ours + " -v"), name)  # CI печатает имена тестов, проба — нет
+
+    def test_merge_probe_commit_is_signed_by_merge_check(self):
+        for name in ("a", "b"):
+            self.git(self.repo, "checkout", "-q", "-b", name, "main")
+            self.write(name + ".txt", name + "\n")
+            self.git(self.repo, "add", name + ".txt")
+            self.git(self.repo, "commit", "-qm", name)
+        self.git(self.repo, "checkout", "-q", "main")
+        probe, conflicts = night.merged(self.repo, "a", "b")
+        self.assertEqual(conflicts, [])
+        who = self.git(self.repo, "log", "-1", "--format=%an|%ae|%cn|%ce", probe).strip()
+        self.assertEqual(who, "merge-check|merge-check@localhost|merge-check|merge-check@localhost")
+
+    def test_own_process_is_not_someone_else_alive(self):
+        self.assertIs(night.alive(os.getpid()), False)
+        self.assertIs(night.alive(os.getppid()), True)
+
+    def test_probe_and_audit_call_claude_and_the_probe_is_cheap(self):
+        calls = []
+
+        def sh(args, cwd, timeout=3600, env=None):
+            calls.append(args)
+            return subprocess.CompletedProcess(args, 0, stream(40, 7), "")
+        with mock.patch.object(night, "sh", sh):
+            self.assertEqual(self.real_probe("/w"), {"five_hour": 40.0, "seven_day": 7.0})
+            self.real_audit("/w", "abc")
+        probe, audit = calls[0], [c for c in calls[1:] if "--model" in c][0]  # между ними — git служебной записки
+        self.assertEqual(probe[:3], ["claude", "-p", "Ответь одним словом: ок"])
+        self.assertEqual(probe[probe.index("--model") + 1], "haiku")
+        self.assertEqual(probe[probe.index("--max-budget-usd") + 1], "0.05")
+        self.assertEqual(audit[:2], ["claude", "-p"])
+
+    def test_unread_alarms_are_one_alarm_with_the_tail_of_what_was_said(self):
+        with mock.patch.object(night.runner, "alarms", lambda home, wt, base, run=None: (None, "я" * 300)):
+            found = self.real_alarms("/w", "abc")
+        self.assertEqual(found, [{"kind": "сигналы не прочитаны", "file": "", "line": 0, "text": "я" * 200}])
+
+    def test_judge_edited_again_in_an_already_changed_file_is_caught(self):
+        path = os.path.join(self.repo, night.QUEUE)
+        with open(path, "a") as handle:
+            handle.write("правка до ночи\n")
+        before = night.judge_state(self.repo)
+        self.assertEqual(night.judge_touched(self.repo, before), "")
+        with open(path, "a") as handle:
+            handle.write("правка строителя\n")  # статус тот же (« M»), другой только diff
+        self.assertEqual(night.judge_touched(self.repo, before),
+                         f"судья тронут: в {self.repo} изменено — изменён diff")
+
+    def test_moved_judge_head_names_both_commits(self):
+        before = night.judge_state(self.repo)
+        self.git(self.repo, "commit", "-q", "--allow-empty", "-m", "сдвиг")
+        head = self.git(self.repo, "rev-parse", "HEAD").strip()
+        self.assertNotEqual(before[0][:7], head[:7])
+        self.assertEqual(night.judge_touched(self.repo, before),
+                         f"судья тронут: HEAD в {self.repo} сдвинут с {before[0][:7]} на {head[:7]}")
+
+    def test_window_full_before_the_first_round_is_the_cap_without_a_builder_call(self):
+        self.start = [90]
+        log = night.night(stop_at=85, today="2026-12-14")
+        self.assertEqual((log["verdict"], self.calls, log["rounds"]), ("потолок", 0, []))
+        self.assertIn("окно подписки занято на 90", log["stop"])
+
+    def test_audit_return_after_the_last_round_gives_one_more_round_not_two(self):
+        self.windows, self.verdicts = [20, 20, 20, 20], [False, False, True, False]
+        self.audit_answer = ("брак", "scripts/a.py:3 не то\nИТОГ: брак", 0.1)
+        log = night.night(today="2026-12-14")
+        self.assertEqual((log["verdict"], self.calls, len(self.audits)), ("вернуть", night.ROUNDS + 1, 1))
+        self.assertEqual([r["verdict"] for r in log["rounds"]], ["вернуть", "вернуть", "принять", "вернуть"])
+
+    def test_report_names_a_renamed_file_the_window_and_the_queue_tick_names_the_report(self):
+        self.write("old_tool.py", "x = 1\ny = 2\nz = 3\n")
+        self.git(self.repo, "add", "old_tool.py")
+        self.git(self.repo, "commit", "-qm", "старое имя")
+
+        def builder(prompt, wt):
+            self.calls += 1
+            self.git(wt, "mv", "old_tool.py", "new_tool.py")
+            self.git(wt, "commit", "-qm", "tool: новое имя")
+            return {"total_cost_usd": 0.5}, {"five_hour": 30.0, "seven_day": 10.0}
+        self.verdicts = [True]
+        with mock.patch.object(night, "builder", builder):
+            log = night.night(today="2026-12-14")
+        report = os.path.join(night.REPORTS, log["id"] + ".md")
+        text = self.branch_file(log, report)
+        self.assertIn("Файлы: `new_tool.py` (переименован).", text)
+        self.assertIn("\nОкно подписки после ночи: 5 ч — 30.0 %, 7 дн — 10.0 %.\n", text)
+        self.assertIn(f"с продолжением — принять, отчёт `{report}`\n", self.branch_file(log, night.QUEUE))
+
+
+    def test_spoil_adds_the_text_as_its_own_line_to_new_files_only(self):
+        base = self.git(self.repo, "rev-parse", "HEAD").strip()
+        self.write("post.md", "пост без перевода строки")
+        self.write(night.LEDGER, "{}\n")
+        self.git(self.repo, "add", "post.md", night.LEDGER)
+        self.git(self.repo, "commit", "-qm", "пост")
+        self.assertEqual(night.spoil(self.repo, base, "ПОРЧА"), ["post.md"])
+        with open(os.path.join(self.repo, "post.md"), encoding="utf-8") as handle:
+            self.assertEqual(handle.read(), "пост без перевода строки\nПОРЧА\n")
+        with open(os.path.join(self.repo, night.LEDGER), encoding="utf-8") as handle:
+            self.assertEqual(handle.read(), "{}\n")  # учёт ночи не портится
+
+    def test_books_committed_and_then_hidden_in_the_folder_are_still_touched(self):
+        base = self.git(self.repo, "rev-parse", "HEAD").strip()
+        self.assertEqual(night.books_touched(self.repo, base), "")
+        self.write(night.LEDGER, "{}\n")
+        self.git(self.repo, "add", night.LEDGER)
+        self.git(self.repo, "commit", "-qm", "строка в журнал")
+        os.remove(os.path.join(self.repo, night.LEDGER))  # в папке как на base — правка видна только в коммите
+        self.assertEqual(night.books_touched(self.repo, base),
+                         "учёт ночи или маршрут тронут строителем: " + night.LEDGER)
 
 
 if __name__ == "__main__":
