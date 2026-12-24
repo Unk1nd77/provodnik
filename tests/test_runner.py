@@ -36,6 +36,19 @@ class RunnerTest(unittest.TestCase):
         self.assertTrue(text.endswith("сценарий 3 упал\nИсправь и закоммить."))
         self.assertNotIn("Приёмка вернула", runner.builder_prompt("/w", "слова"))
 
+    def test_builder_prompts_keep_temporary_copies_out_of_the_work_folder(self):
+        # ночь 2026-12-19-26: копия репозитория m/ в папке работы — «большой diff: 175322 строк»
+        for text in (runner.builder_prompt("/w", "слова"),
+                     runner.builder_prompt("/w", "слова", returned="сценарий 3 упал"),
+                     runner.factory_prompt("/w", "слова", "Ты пишешь пост.", "check.py"),
+                     runner.factory_prompt("/w", "слова", "Ты пишешь пост.")):
+            with self.subTest(text=text[:40]):
+                self.assertIn("Временные копии и клоны репозитория", text)
+                self.assertIn("только во временной папке вне папки работы (`mktemp -d`)", text)
+                self.assertIn("убирай за собой", text)
+                self.assertIn("всё новое в папке работы считается твоей правкой", text)
+                self.assertLess(text.index("mktemp -d"), text.index("Не пушь."))
+
     def test_accept_repeats_once_and_sums_spend(self):
         calls = []
 
