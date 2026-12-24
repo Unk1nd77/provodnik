@@ -188,9 +188,10 @@ def words(segment):
         return segment.split()
 
 
-def overwritten(verb, rest, plain, here):
+def overwritten(verb, rest, plain, here, fresh):
     """Что перезапишут cp, install, ln, rsync. В цель-папку ложится <папка>/<имя источника> — под ударом этот путь,
-    а не вся папка. Имя заранее не узнать (содержимое папки, -t, -R, переменная, чужая машина) — вся цель."""
+    а не вся папка. Имя заранее не узнать (содержимое папки, -t, -R, переменная, чужая машина) — вся цель.
+    fresh — раньше в команде ничего не выполнялось: только тогда маска найдёт на диске те же файлы, что при копировании."""
     whole = plain[-1:]
     if len(plain) < 2:
         return whole
@@ -200,8 +201,8 @@ def overwritten(verb, rest, plain, here):
         return whole
     if verb == "rsync":
         other = any(re.match(r"--(rel|files-from)|-[a-zA-Z]*R", a) for a in rest) or any(":" in a for a in sources)
-    else:  # -t: цель названа опцией; -T и ln -n: цель — не папка, а сам путь
-        other = any(re.match(r"--(t|no-t|no-d|par)|-[a-zA-Z]*[tT]" + ("|-[a-zA-Z]*n" if verb == "ln" else ""), a)
+    else:  # -t: цель названа опцией; -T и ln -n (--no-dereference): цель — не папка, а сам путь
+        other = any(re.match(r"--(t|no-t|par)|-[a-zA-Z]*[tT]" + ("|--no-d|-[a-zA-Z]*n" if verb == "ln" else ""), a)
                     for a in rest)
     if other:
         return whole
@@ -211,6 +212,8 @@ def overwritten(verb, rest, plain, here):
             return whole
         found = [source]
         if any(c in source for c in "*?["):
+            if not fresh:  # файл под маску может появиться по ходу команды
+                return whole
             found = glob.glob(os.path.join(here, os.path.expanduser(source)))
         names = [os.path.basename(os.path.expanduser(f)) for f in found]  # «папка/» — это её содержимое
         if not names or any(n in ("", ".", "..", "~") for n in names):
@@ -221,7 +224,7 @@ def overwritten(verb, rest, plain, here):
 
 def destroyed(command, cwd):
     """Пути (абсолютные), которые команда удаляет, переносит или перезаписывает. Учитывает `cd`."""
-    out, here = [], cwd
+    out, here, ran = [], cwd, False  # ran: до этой части команды уже что-то выполнялось
     for segment in SEGMENTS.split(command):
         args = words(segment)
         while args and (args[0] in ("sudo", "command", "exec", "nohup", "time") or "=" in args[0].split("/")[0]):
@@ -233,13 +236,14 @@ def destroyed(command, cwd):
         if verb == "cd":
             here = os.path.join(here, os.path.expanduser(plain[0])) if plain else os.path.expanduser("~")
             continue
+        fresh, ran = not ran and not re.search(r"(?<![<>])&(?!>)", segment), True
         if verb == "git" and rest[:1] in (["rm"], ["mv"]):
             verb, plain = rest[0], [a for a in rest[1:] if not a.startswith("-")]
         targets = []
         if verb in ERASE or verb == "rm":
             targets = plain
         elif verb in LAST_IS_TARGET:
-            targets = overwritten(verb, rest, plain, here)
+            targets = overwritten(verb, rest, plain, here, fresh)
         elif verb in ("sed", "perl") and any(re.match(r"-\w*i", a) for a in rest):
             targets = plain[1:]  # первый — сценарий правки
         elif verb == "find" and ("-delete" in rest or "-exec" in rest):

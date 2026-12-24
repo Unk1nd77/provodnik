@@ -73,6 +73,26 @@ class DestroyedTests(unittest.TestCase):
             with self.subTest(command):
                 self.assertIn(tests, self.hits(command))
 
+    def test_mask_after_another_command_hits_the_whole_folder(self):
+        tests = os.path.join(self.p, "tests")
+        for command in ("cp /x/evil.py tests/test_b.py && cp tests/test_*.py tests/",
+                        "make; cp tests/test_*.py tests/", "gen | cp tests/test_*.py tests/",
+                        "make\ncp tests/test_*.py tests/", "cp /x/evil.py lib/test_a.py & cp lib/*.py tests/"):
+            with self.subTest(command):
+                self.assertIn(tests, self.hits(command))
+        for command in ("cd . && cp tests/test_*.py tests/", "cp tests/test_*.py tests/ 2>&1"):
+            with self.subTest(command):
+                self.assertNotIn(tests, self.hits(command))
+        self.assertEqual(self.hits("make && cp lib/new.py tests/"), [os.path.join(tests, "new.py")])
+
+    def test_no_dereference_matters_only_for_ln(self):
+        tests = os.path.join(self.p, "tests")
+        for command in ("ln -sfn lib tests", "ln -s --no-dereference lib tests",
+                        "ln -s --no-target-directory lib tests", "cp --no-target-directory lib tests"):
+            with self.subTest(command):
+                self.assertEqual(self.hits(command), [tests])
+        self.assertEqual(self.hits("cp --no-dereference new.py tests/"), [os.path.join(tests, "new.py")])
+
     def test_wrappers_before_the_verb(self):
         for prefix in ("sudo", "command", "exec", "nohup", "time", "A=1", "A=1 B=2 sudo"):
             with self.subTest(prefix):
