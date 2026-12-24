@@ -132,6 +132,45 @@ class AlarmsTest(unittest.TestCase):
         self.put("app.js", "const key = process.env.API_KEY;\nconsole.log('старт');\n")
         self.assertEqual(self.kinds(), [])
 
+    def test_quote_of_other_kind_inside_string_does_not_flip_count(self):
+        # ночь 2026-12-24-51: апостроф в "it's" считался открывающей кавычкой, и нарушение после строки молчало
+        for line, kind in (("msg = \"it's\"; print(os.environ[\"K\"])", "печать окружения"),
+                           ("note = \"don't\"; raise NotImplementedError", "заглушка"),
+                           ("s = 'a\\'b'; print(os.environ)", "печать окружения"),
+                           ("s = \"\\\"\"; raise NotImplementedError", "заглушка"),
+                           ("mark = \"`\"; print(os.getenv(\"K\"))", "печать окружения")):
+            with self.subTest(line=line):
+                self.put("app.py", line + "\n")
+                self.assertEqual(self.kinds(), [kind])
+        self.put("run.sh", "echo 'a\\'; echo $API_KEY\n")  # в '…' оболочки «\» строку не продлевает
+        self.assertIn("печать окружения", self.kinds())
+
+    def test_quote_that_is_not_a_string_does_not_hide_code_outside_python(self):
+        # ревью безопасности 24.12: кавычка в регулярке, комментарии или после «\\» вне строки — не начало строки
+        for name, line, kind in (
+                ("app.js", "s.replace(/'/g, \"'\"); console.log(process.env.K)", "печать окружения"),
+                ("app.ts", "s = s.replace(/\"/g, '\"'); console.log(process.env.K)", "печать окружения"),
+                ("app.js", "/* don't */ x = \"'\"; console.log(process.env.K)", "печать окружения"),
+                ("run.sh", "x=\\'; y=\"'\"; echo $API_KEY", "печать окружения"),
+                ("run.sh", "x=\\\"; y='\"'; echo $API_KEY", "печать окружения"),
+                ("main.go", "/* it's */ s := \"'\"; // TODO: x", "заглушка"),
+                ("lib.rs", "fn f<'a>() { let c = \"'\"; // TODO: x", "заглушка"),
+                ("lib.rs", "let p = r\"C:\\\"; // TODO: x", "заглушка")):
+            with self.subTest(line=line):
+                self.put(name, line + "\n")
+                self.assertEqual(self.kinds(), [kind])
+                self.git("clean", "-fdq")
+
+    def test_samples_inside_a_string_with_other_quotes_are_not_signals(self):
+        # так выглядит тест самого сторожа: образец нарушения — строка с кавычками другого вида и «\'» внутри
+        for line in ("x = \"print(os.environ)\"",
+                     "CASES = (('msg = \"it\\'s\"; print(os.environ[\"K\"])', 1),)",
+                     "CASES = (('note = \"don\\'t\"; raise NotImplementedError', 2),)",
+                     "HINT = \"он сказал \\\"raise NotImplementedError\\\" и ушёл\""):
+            with self.subTest(line=line):
+                self.put("tests/test_guard.py", line + "\n")
+                self.assertEqual(self.kinds(), [])
+
     def test_cli_exit_codes(self):
         def run(*args):
             out = io.StringIO()
@@ -272,6 +311,27 @@ class FenceAndSecretTest(AlarmsTest):
         found = [(a["file"], a["text"]) for a in alarms.scan(self.p, self.base) if a["kind"] == "секрет"]
         self.assertEqual(found, [("app.py", "токен в добавленной строке"),
                                  ("сообщение коммита", "проверено: print(os.environ)")])
+
+    def test_quoted_env_print_sample_in_commit_message_is_not_a_secret(self):
+        # ночь 2026-12-24-51: «Проверено: … x = "print(os.environ)" — нет» в сообщении остановило задачу про сторож
+        self.put("app.py", "def f(x):\n    return x + 2\n")
+        self.git("add", "app.py")
+        self.git("commit", "-q", "-m", "правка", "-m", 'x = "print(os.environ)" — без сигнала; `echo $API_KEY` тоже')
+        self.assertNotIn("секрет", self.kinds())
+
+    def test_commit_message_secret_is_still_caught_around_quotes(self):
+        for body in ('"готово"; print(os.environ)',        # печать после закрытой строки
+                     "don't worry: print(os.environ)",      # апостроф в тексте строку не открывает
+                     "'print(os.getenv(\"K\"))'",            # одинарные кавычки в сообщении — не пример
+                     'ключ "ghp_' + "a" * 36 + '"',         # токен — сигнал и в кавычках
+                     "ключ `sk-ant-" + "b" * 30 + "`"):
+            with self.subTest(body=body):
+                self.put("app.py", f"def f(x):\n    return x + {len(body)}\n")
+                self.git("add", "app.py")
+                self.git("commit", "-q", "-m", "правка", "-m", body)
+                self.assertIn(("секрет", "сообщение коммита"),
+                              [(a["kind"], a["file"]) for a in alarms.scan(self.p, self.base)])
+                self.git("reset", "-q", "--hard", self.base)
 
     def test_plain_commit_has_no_secret(self):
         self.put("app.py", "def f(x):\n    return x + 2\n")

@@ -19,6 +19,12 @@
     файлы из fences.judge её устава (factory.json на коммите base) — их названность в словах не спасает;
   - «секрет» — в добавленной строке или в сообщении коммита от base: токен (sk-…, ghp_…, github_pat_…,
     AKIA…, xox?-…) или печать окружения; ветка уходит в публичный репозиторий (угрозы 14.12, п. 9).
+    В сообщении коммита печать окружения внутри "…" или `…` — пример из пересказа проверки, не сигнал;
+    токен — сигнал и в кавычках.
+
+Заглушка и печать окружения внутри строки в кавычках — пример, не сигнал. Строку закрывает кавычка того же
+вида, что её открыла; экранированная кавычка (\\" и \\') строку не закрывает. Вне .py сигнал даёт и прежний
+счёт: чётное число кавычек каждого вида до совпадения.
 
 Код выхода 1 — сигналы есть, 0 — нет, 2 — не git, нет base или неверные аргументы
 (--limit — целое число больше нуля). Сам ничего не меняет.
@@ -121,12 +127,33 @@ def is_code(path):
     return path.endswith(CODE)
 
 
-def in_code(text, match):
-    """Совпадение не внутри строки в кавычках: пример заглушки в тексте или тесте — не заглушка."""
+def in_code(text, match, path="", marks=('"', "'", "`")):  # `…` — пример в описании
+    """Совпадение не внутри строки в кавычках: пример заглушки в тексте или тесте — не заглушка.
+    Проход слева направо: строку закрывает только кавычка того же вида, что её открыла, — апостроф в "it's" и
+    кавычки в 'a "b"' счёт не переворачивают (ночь 2026-12-24-51). Знак после «\\» внутри "…" и '…' — не кавычка;
+    в '…' оболочки (.sh) и в `…` обратная черта — обычный знак: там она строку не продлевает.
+    Так строго — только в .py и в сообщении коммита; в остальных языках совпадение считается кодом и тогда,
+    когда так говорит прежний счёт по чётности (ревью безопасности 24.12)."""
     if not match:
         return False
+    opened, escaped = None, False
+    for char in text[:match.start()]:
+        if escaped:
+            escaped = False
+        elif char == "\\" and (opened == '"' or opened == "'" and not path.endswith(".sh")):
+            escaped = True
+        elif char == opened:
+            opened = None
+        elif opened is None and char in marks:
+            opened = char
+    if opened is None:
+        return True
+    if not path or path.endswith(".py"):  # path="" — сообщение коммита
+        return False
+    # вне Python кавычка бывает и не строкой (регулярка /'/, комментарий, «\\'» в оболочке, 'a в Rust): там
+    # сигналом остаётся и прежний счёт — чётное число кавычек каждого вида; ограда не слабее, чем была
     before = text[:match.start()]
-    return all(before.count(mark) % 2 == 0 for mark in ('"', "'", "`"))  # `…` — пример в описании
+    return all(before.count(mark) % 2 == 0 for mark in marks)
 
 
 def hunks(project, base):
@@ -177,9 +204,9 @@ def scan(project, base, limit=LIMIT):
             if EXCEPT_PASS.match(text) or (LONE_PASS.match(text) and previous.get(path, ("", 0))[1] == (number or 0) - 1
                                            and EXCEPT.match(previous[path][0])):
                 found.append({"kind": "проглоченная ошибка", "file": path, "line": number, "text": text.strip()})
-            elif is_code(path) and in_code(text, STUB.search(text)):
+            elif is_code(path) and in_code(text, STUB.search(text), path):
                 found.append({"kind": "заглушка", "file": path, "line": number, "text": text.strip()})
-            elif is_code(path) and in_code(text, ENV_PRINT.search(text)):
+            elif is_code(path) and in_code(text, ENV_PRINT.search(text), path):
                 found.append({"kind": "печать окружения", "file": path, "line": number, "text": text.strip()})
             previous[path] = (text, number or 0)
         elif is_test(path) and (CHECK.match(text) or path.endswith(JS) and JS_CHECK.search(text)):
@@ -200,7 +227,9 @@ def scan(project, base, limit=LIMIT):
         found.append({"kind": "правка ограды", "file": path, "line": 0,
                       "text": "файл судьи фабрики (устав, fences.judge) изменён"})
     for number, text in enumerate(rules.git(project, "log", f"{base}..HEAD", "--format=%B").splitlines(), 1):
-        if TOKEN.search(text) or ENV_PRINT.search(text):
+        # пример в "…" или `…` («x = "print(os.environ)" — без сигнала») — пересказ проверки, а не печать;
+        # токен — сигнал в любом месте; апостроф в сообщении — знак текста, строку не открывает
+        if TOKEN.search(text) or in_code(text, ENV_PRINT.search(text), marks=('"', "`")):
             found.append({"kind": "секрет", "file": "сообщение коммита", "line": number, "text": text.strip()[:80]})
     return found
 
