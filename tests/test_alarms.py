@@ -121,6 +121,15 @@ class AlarmsTest(unittest.TestCase):
         self.put("app.js", "const key = process.env.API_KEY;\nconsole.log('старт');\n")
         self.assertEqual(self.kinds(), [])
 
+    def test_quote_of_other_kind_inside_string_does_not_flip_count(self):
+        for line, kind in (('msg = "it\'s"; print(os.environ["K"])', "печать окружения"),
+                           ('note = "don\'t"; raise NotImplementedError', "заглушка")):
+            with self.subTest(line=line):
+                self.put("app.py", line + "\n")
+                self.assertEqual(self.kinds(), [kind])
+        self.put("app.py", 'x = "print(os.environ)"\n')
+        self.assertEqual(self.kinds(), [])
+
     def test_cli_exit_codes(self):
         def run(*args):
             out = io.StringIO()

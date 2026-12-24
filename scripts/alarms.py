@@ -117,8 +117,13 @@ def in_code(text, match):
     """Совпадение не внутри строки в кавычках: пример заглушки в тексте или тесте — не заглушка."""
     if not match:
         return False
-    before = text[:match.start()]
-    return all(before.count(mark) % 2 == 0 for mark in ('"', "'", "`"))  # `…` — пример в описании
+    opened = None  # кавычка открытой строки; кавычки других видов внутри неё — обычные символы
+    for char in text[:match.start()]:
+        if char == opened:
+            opened = None
+        elif opened is None and char in ('"', "'", "`"):  # `…` — пример в описании
+            opened = char
+    return opened is None
 
 
 def hunks(project, base):
