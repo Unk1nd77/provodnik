@@ -61,6 +61,8 @@ WEAKEN = re.compile(
 ERASE = {"rm", "unlink", "shred", "truncate", "mv", "tee"}
 LAST_IS_TARGET = {"cp", "install", "ln", "rsync"}
 SEGMENTS = re.compile(r"&&|\|\||[;|\n]")
+# перенаправление в файл при любом номере потока; «>&N», «N>&M», «>&-» — копия потока, а не файл
+REDIRECT = re.compile(r"""(?<![<>])>>?(?!&\s*(?:\d+|-)(?![^\s;&|<>()]))&?\s*['"]?([^\s'";&|<>]+)""")
 PERMITS = os.path.join("route", "test-changes.md")
 CHECKERS = ("code-reviewer", "security-reviewer", "auditor", "critic", "scout")  # роли sign.py
 PRIVATE = re.compile(
@@ -191,7 +193,7 @@ def words(segment):
 def destroyed(command, cwd):
     """Пути (абсолютные), которые команда удаляет, переносит или перезаписывает. Учитывает `cd`."""
     out, here = [], cwd
-    for segment in SEGMENTS.split(command):
+    for segment in SEGMENTS.split(command.replace(">|", ">")):  # «>|» — перезапись, а не конвейер
         args = words(segment)
         while args and (args[0] in ("sudo", "command", "exec", "nohup", "time") or "=" in args[0].split("/")[0]):
             args = args[1:]
@@ -215,7 +217,7 @@ def destroyed(command, cwd):
             targets = [a for a in rest[:next((i for i, a in enumerate(rest) if a.startswith("-")), len(rest))]]
         elif verb == "dd":
             targets = [a[3:] for a in rest if a.startswith("of=")]
-        targets += re.findall(r"(?<![0-9&<])>>?\s*['\"]?([^\s'\";&|<>]+)", segment)
+        targets += REDIRECT.findall(segment)
         targets += re.findall(r"open\(\s*['\"]([^'\"]+)['\"]\s*,\s*['\"][wax]", segment)
         for target in targets:
             path = os.path.join(here, os.path.expanduser(target))

@@ -97,6 +97,15 @@ class DestroyedTests(unittest.TestCase):
         self.assertEqual(self.hits("python3 -c \"open('tests/test_a.py', 'w')\""), [self.test])
         self.assertEqual(self.hits("python3 -c \"open('tests/test_a.py', 'r')\""), [])
 
+    def test_redirection_with_any_stream_number_and_form(self):
+        for command in ("echo x >| tests/test_a.py", "echo x 1> tests/test_a.py",
+                        "echo x 2> tests/test_a.py", "echo x &> tests/test_a.py"):
+            with self.subTest(command):
+                self.assertIn(self.test, self.hits(command))
+        for command in ("make 2>&1", "echo x >&2"):
+            with self.subTest(command):
+                self.assertEqual(self.hits(command), [])
+
 
 class GitCallTests(unittest.TestCase):
     """Обёртки перед git и опции git со значением: вызов git узнаётся при любой из них."""
