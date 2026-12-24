@@ -93,6 +93,36 @@ class DestroyedTests(unittest.TestCase):
                 self.assertEqual(self.hits(command), [tests])
         self.assertEqual(self.hits("cp --no-dereference new.py tests/"), [os.path.join(tests, "new.py")])
 
+    def test_folder_named_by_option_before_the_file(self):
+        new = os.path.join(self.p, "tests", "new.py")
+        forms = ("-t tests", "-t tests/", "-ttests", "-ft tests", "--target-directory tests",
+                 "--target-directory=tests", "--target=tests")
+        for verb in ("cp", "install", "ln -s"):
+            for form in forms:
+                with self.subTest(verb=verb, form=form):
+                    self.assertEqual(self.hits(f"{verb} {form} /x/test_a.py"), [self.test])
+                    self.assertEqual(self.hits(f"{verb} {form} lib/new.py /x/test_a.py"), [new, self.test])
+                    self.assertEqual(self.hits(f"{verb} {form} lib/new.py"), [new])
+        tests = os.path.join(self.p, "tests")
+        for command in ("cp -t tests $F", "cp -r -t tests lib/.", "cp --parents -t tests lib/new.py"):
+            with self.subTest(command):
+                self.assertEqual(self.hits(command), [tests])
+        self.assertEqual(self.hits("cp -St other.py tests/test_a.py"), [self.test], "-St — это суффикс, не папка")
+
+    def test_redirection_is_not_the_copy_target(self):
+        new = os.path.join(self.p, "tests", "new.py")
+        for tail in ("2>&1", ">&2", "2>/dev/null", "< /dev/null", "&"):
+            with self.subTest(tail):
+                for command, path in (("cp /x/test_a.py tests/", self.test), ("cp -t tests /x/test_a.py", self.test),
+                                      ("cp lib/new.py tests/", new)):
+                    hit = [h for h in self.hits(f"{command} {tail}") if h != "/dev/null"]
+                    self.assertEqual(hit, [path], command)
+        self.assertEqual(set(self.hits("cp /x/test_a.py tests/>log")), {self.test, os.path.join(self.p, "log")})
+        for redirect in ("> tests/test_a.py", "2>tests/test_a.py", "2> 'tests/test_a.py'", "&>tests/test_a.py"):
+            with self.subTest(redirect):
+                self.assertIn(self.test, self.hits(f"cp lib/new.py /x/out {redirect}"))
+        self.assertIn(os.path.join(self.p, "tests", ">x"), self.hits("cp '>x' tests/"), "в кавычках — это имя файла")
+
     def test_wrappers_before_the_verb(self):
         for prefix in ("sudo", "command", "exec", "nohup", "time", "A=1", "A=1 B=2 sudo"):
             with self.subTest(prefix):
