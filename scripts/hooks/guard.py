@@ -57,7 +57,7 @@ WEAKEN = re.compile(
     r"pytest\.mark\.(skip|xfail)|pytest\.skip\(|unittest\.skip|\bSkipTest\b|\bskipTest\(|expectedFailure"
     r"|\bassert\s+True\b|^\s+return\s*$"
     r"|\b(it|test|describe)\.(skip|only|todo)\(|\bx(it|describe|test)\(|\bt\.Skip\(", re.MULTILINE)
-# команды, которые удаляют или перезаписывают файл; у копирования и ссылки цель — последний аргумент
+# команды, которые удаляют или перезаписывают файл; у копирования и ссылки цель — последний аргумент (см. overwritten)
 ERASE = {"rm", "unlink", "shred", "truncate", "mv", "tee"}
 LAST_IS_TARGET = {"cp", "install", "ln", "rsync"}
 SEGMENTS = re.compile(r"&&|\|\||[;|\n]")
@@ -188,6 +188,37 @@ def words(segment):
         return segment.split()
 
 
+def overwritten(verb, rest, plain, here):
+    """Что перезапишут cp, install, ln, rsync. В цель-папку ложится <папка>/<имя источника> — под ударом этот путь,
+    а не вся папка. Имя заранее не узнать (содержимое папки, -t, -R, переменная, чужая машина) — вся цель."""
+    whole = plain[-1:]
+    if len(plain) < 2:
+        return whole
+    folder, sources = plain[-1], plain[:-1]
+    if any(c in folder for c in "*?[{$`") \
+            or not (folder.endswith("/") or os.path.isdir(os.path.join(here, os.path.expanduser(folder)))):
+        return whole
+    if verb == "rsync":
+        other = any(re.match(r"--(rel|files-from)|-[a-zA-Z]*R", a) for a in rest) or any(":" in a for a in sources)
+    else:  # -t: цель названа опцией; -T и ln -n: цель — не папка, а сам путь
+        other = any(re.match(r"--(t|no-t|no-d|par)|-[a-zA-Z]*[tT]" + ("|-[a-zA-Z]*n" if verb == "ln" else ""), a)
+                    for a in rest)
+    if other:
+        return whole
+    out = []
+    for source in sources:
+        if any(c in source for c in "{$`"):
+            return whole
+        found = [source]
+        if any(c in source for c in "*?["):
+            found = glob.glob(os.path.join(here, os.path.expanduser(source)))
+        names = [os.path.basename(os.path.expanduser(f)) for f in found]  # «папка/» — это её содержимое
+        if not names or any(n in ("", ".", "..", "~") for n in names):
+            return whole
+        out += [os.path.join(folder, n) for n in names]
+    return out
+
+
 def destroyed(command, cwd):
     """Пути (абсолютные), которые команда удаляет, переносит или перезаписывает. Учитывает `cd`."""
     out, here = [], cwd
@@ -208,7 +239,7 @@ def destroyed(command, cwd):
         if verb in ERASE or verb == "rm":
             targets = plain
         elif verb in LAST_IS_TARGET:
-            targets = plain[-1:]
+            targets = overwritten(verb, rest, plain, here)
         elif verb in ("sed", "perl") and any(re.match(r"-\w*i", a) for a in rest):
             targets = plain[1:]  # первый — сценарий правки
         elif verb == "find" and ("-delete" in rest or "-exec" in rest):

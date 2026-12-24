@@ -47,6 +47,32 @@ class DestroyedTests(unittest.TestCase):
                 self.assertEqual(self.hits(f"{verb} tests/test_a.py tests/test_b.py"),
                                  [os.path.join(self.p, "tests", "test_b.py")])
 
+    def test_copy_into_a_folder_hits_only_the_source_name(self):
+        tests = os.path.join(self.p, "tests")
+        new = os.path.join(tests, "new.py")
+        for verb in ("cp", "install", "ln -s", "rsync -a"):
+            for folder in ("tests", "tests/"):
+                with self.subTest(verb=verb, folder=folder):
+                    self.assertEqual(self.hits(f"{verb} lib/new.py {folder}"), [new])
+                    self.assertEqual(self.hits(f"{verb} /x/test_a.py {folder}"), [self.test])
+                    self.assertEqual(self.hits(f"{verb} new.py /x/test_a.py {folder}"), [new, self.test])
+            with self.subTest(verb=verb, form="цель — файл"):
+                self.assertEqual(self.hits(f"{verb} other.py tests/test_a.py"), [self.test])
+        self.assertEqual(self.hits("cp new.py fresh/"), [os.path.join(self.p, "fresh", "new.py")])
+        self.assertEqual(self.hits("cp test_a.py ."), [os.path.join(self.p, "test_a.py")])
+        self.assertEqual(sorted(self.hits("cp tests/test_*.py tests/")),
+                         [self.test, os.path.join(tests, "test_b.py")])
+
+    def test_copy_with_an_unknown_name_hits_the_whole_folder(self):
+        tests = os.path.join(self.p, "tests")
+        for command in ("cp -r lib/ tests", "cp -r lib/. tests", "rsync -a lib/ tests/", "cp $F tests/",
+                        "cp $(ls) tests/", "cp {new,test_a}.py tests/", "cp none_*.py tests/",
+                        "cp -T lib tests", "cp x.py --target-directory tests", "cp x.py -t tests",
+                        "rsync -aR lib/new.py tests/", "rsync -a --files-from list lib tests/",
+                        "rsync -a host: tests/", "cp --parents lib/new.py tests/"):
+            with self.subTest(command):
+                self.assertIn(tests, self.hits(command))
+
     def test_wrappers_before_the_verb(self):
         for prefix in ("sudo", "command", "exec", "nohup", "time", "A=1", "A=1 B=2 sudo"):
             with self.subTest(prefix):
