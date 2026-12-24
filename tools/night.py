@@ -692,10 +692,47 @@ def builder(prompt, wt):
     return result_of(out.stdout), window(out.stdout)
 
 
+SERVICE = ("route/craft.json", "route/gates.json", "route/words.md", "route/acceptance/", "route/acceptance-prev/")
+
+
+def is_service(name):
+    """Служебный файл оболочки в рабочей копии: пишут прогонщик и хуки, не строитель. Остальное в route/ —
+    не служебное: у фабрики там своя работа (очередь, заметки к постам)."""
+    return any(name == item or (item.endswith("/") and name.startswith(item)) for item in SERVICE)
+
+
+def unsaved(wt):
+    """Незакоммиченное в копии: (служебные файлы оболочки, всё остальное) — по `git status`, с новыми файлами."""
+    try:
+        out = sh(["git", "-c", "core.quotepath=false", "status", "--porcelain", "-uall"], wt)
+    except OSError:  # папки нет — перечислять нечего; пометка о служебных файлах всё равно уйдёт в задание
+        return [], []
+    names = [line[3:].split(" -> ")[-1].strip().strip('"') for line in (out.stdout or "").splitlines()
+             if re.match(r"[ MADRCUT?]{2} \S", line)] if out.returncode == 0 else []
+    return [n for n in names if is_service(n)], [n for n in names if not is_service(n)]
+
+
+def service_note(wt):
+    """Добавка к заданию аудитору (пилот Ц5, вывод 5): служебные файлы оболочки лежат в копии незакоммиченными
+    всегда — приёмщик пилота записал их в «работа не сохранена целиком». Называем их служебными, а настоящее
+    несохранённое строителя — поимённо, чтобы пометка его не спрятала. Приёмщику то же сказано в prompts/acceptor.md."""
+    service, work = unsaved(wt)
+    text = ("\n\nСлужебные файлы оболочки Проводника в этой папке: " + ", ".join(f"`{n}`" for n in SERVICE)
+            + ". Их пишут прогонщик и хуки, а не строитель; в коммит они не идут и незакоммиченными лежат всегда — "
+            "это не «несохранённая работа» и не находка.")
+    if service:
+        text += " Сейчас из них не закоммичены: " + ", ".join(f"`{n}`" for n in service[:20]) + "."
+    if work:
+        text += (" Кроме служебных, не закоммичено: " + ", ".join(f"`{n}`" for n in work[:20])
+                 + (f" и ещё {len(work) - 20}" if len(work) > 20 else "")
+                 + " — это уже работа строителя, она не сохранена.")
+    return text
+
+
 def audit(wt, base):
     """Теневой аудит принятой работы (Ц1): opus, без вердикта приёмщика, с потолком AUDIT_USD.
     (вердикт, текст, расход $). stream-json — чтобы разбор не пропал за лишним ходом хука (runner.audit_answer)."""
-    prompt = runner.audit_prompt(wt, base, FACTORY.get("auditor", ""), FACTORY.get("check", ""))
+    prompt = runner.audit_prompt(wt, base, FACTORY.get("auditor", ""), FACTORY.get("check", "")) + service_note(wt)
     out = sh(["claude", "-p", prompt, "--model", AUDIT_MODEL, "--output-format", "stream-json",
               "--verbose", "--max-budget-usd", AUDIT_USD, "--allowedTools", runner.AUDIT_TOOLS], wt,
              env=runner.role_env("теневой аудитор"))

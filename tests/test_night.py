@@ -572,6 +572,55 @@ class NightTest(unittest.TestCase):
         with mock.patch.object(night, "sh", lambda *a, **k: subprocess.CompletedProcess([], 1, "не json", "")):
             self.assertEqual(self.real_audit("/w", "abc")[0], "не ответил")
 
+    def test_service_files_are_named_service_and_unsaved_work_stays_visible(self):
+        """Пилот Ц5, вывод 5: craft.json, gates.json, words.md и acceptance*/ — оболочка, а не несохранённая работа."""
+        for rel in ("route/craft.json", "route/gates.json", "route/words.md", "route/acceptance/2026-12-24-0101.md",
+                    "route/acceptance-prev/2026-12-24-0100.md", "route/factory/hochu/19.md", "posty/19-novyj.md"):
+            path = os.path.join(self.repo, rel)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "w") as handle:
+                handle.write("x\n")
+        with open(os.path.join(self.repo, night.QUEUE), "a") as handle:
+            handle.write("правка без коммита\n")
+        service, work = night.unsaved(self.repo)
+        self.assertEqual(sorted(service), ["route/acceptance-prev/2026-12-24-0100.md", "route/acceptance/2026-12-24-0101.md",
+                                           "route/craft.json", "route/gates.json", "route/words.md"])
+        self.assertEqual(sorted(work), [night.QUEUE, "posty/19-novyj.md", "route/factory/hochu/19.md"])
+        prompts, real_sh = [], night.sh
+
+        def sh(args, cwd, timeout=3600, env=None):
+            if args[0] != "claude":
+                return real_sh(args, cwd, timeout, env)
+            prompts.append(args[2])
+            return subprocess.CompletedProcess(args, 0, json.dumps({"type": "result", "result": "ИТОГ: чисто"}), "")
+        for charter in ({}, {"auditor": "Ты аудитор постов.", "check": "python3 check.py"}):  # своя ночь и чужая фабрика
+            with mock.patch.object(night, "sh", sh), mock.patch.object(night, "FACTORY", charter):
+                self.real_audit(self.repo, "HEAD")
+            note = prompts[-1].split("Служебные файлы оболочки Проводника")[1]
+            head, _, tail = note.partition("Кроме служебных, не закоммичено:")
+            for name in night.SERVICE + ("route/acceptance/2026-12-24-0101.md",):
+                self.assertIn(f"`{name}`", head)
+            self.assertIn("не «несохранённая работа»", head)
+            self.assertNotIn("posty/19-novyj.md", head)
+            for name in ("posty/19-novyj.md", "route/factory/hochu/19.md", night.QUEUE):
+                self.assertIn(f"`{name}`", tail)  # настоящая несохранённая работа названа отдельно
+            self.assertIn("работа строителя, она не сохранена", tail)
+            self.assertNotIn("route/craft.json", tail)
+
+    def test_service_note_without_unsaved_work_names_none(self):
+        self.assertNotIn("Кроме служебных", night.service_note(self.repo))
+        self.assertNotIn("Кроме служебных", night.service_note(os.path.join(self.repo, "нет такой папки")))
+
+    def test_acceptor_brief_names_the_same_service_files(self):
+        """Приёмщику (holdout.py берёт prompts/acceptor.md и для своей ночи, и для фабрики) названы те же файлы."""
+        with open(os.path.join(ROOT, "prompts", "acceptor.md"), encoding="utf-8") as handle:
+            rule = [line for line in handle if line.startswith("- Служебные файлы оболочки")]
+        self.assertEqual(len(rule), 1)
+        for name in night.SERVICE:
+            self.assertIn(f"`{name}`", rule[0])
+        self.assertIn("не «работа не сохранена»", rule[0])
+        self.assertIn("Любой другой незакоммиченный файл — несохранённая работа строителя", rule[0])
+
     def test_audit_review_survives_an_extra_hook_turn(self):
         """В1: хук вернул аудитора ещё на ход, последним сообщением был ответ хуку — разбор пропал (9 из 15).
         Теперь в audit_text все сообщения аудитора, вердикт — последний «ИТОГ», и autonomy видит разбор."""
