@@ -87,6 +87,17 @@ class AlarmsTest(unittest.TestCase):
         os.remove(os.path.join(self.p, "tests", "test_app.py"))
         self.assertIn("правка тестов", self.kinds())
 
+    def test_removed_js_check_in_tests(self):
+        self.put("tests/a.test.js", "const x = 1\nexpect(f()).toBe(1)\n")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "js-тест")
+        self.base = subprocess.run(["git", "-C", self.p, "rev-parse", "HEAD"], capture_output=True,
+                                   text=True).stdout.strip()
+        self.put("tests/a.test.js", "expect(f()).toBe(1)\n")
+        self.assertEqual(self.kinds(), [])
+        self.put("tests/a.test.js", "const x = 1\n")
+        self.assertEqual(self.kinds(), ["правка тестов"])
+
     def test_big_diff_counts_committed_uncommitted_and_new_files(self):
         self.put("app.py", "def f(x):\n    return x + 1\n" + "y = 1\n" * 3)
         self.git("commit", "-qam", "коммит")
