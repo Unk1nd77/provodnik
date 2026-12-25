@@ -185,18 +185,43 @@ def run(hook, body):
     record(hook, event, buffer.getvalue())
 
 
-def load(days=None, now=None):
-    rows = []
+FIELDS = ("t", "rule", "decision")  # по ним считают и отсеивают: не строка — сравнение и счёт упадут
+
+
+def read(days=None, now=None):
+    """(решения, число пропущенных битых строк). Битая — не UTF-8, не JSON, не объект или объект, где
+    t, rule или decision не строка: недописанная при сбое строка не должна уносить со счётом весь файл."""
+    rows, bad = [], 0
     for name in (path() + ".1", path()):
         try:
-            with open(name, encoding="utf-8") as handle:
-                rows += [json.loads(line) for line in handle if line.strip()]
-        except (OSError, ValueError):
+            with open(name, "rb") as handle:  # по байтам: обрыв посреди русской буквы портит только свою строку
+                for line in handle:
+                    if not line.strip():
+                        continue
+                    try:
+                        row = json.loads(line.decode("utf-8"))
+                    except (ValueError, RecursionError):
+                        row = None
+                    if isinstance(row, dict) and all(isinstance(row.get(k, ""), str) for k in FIELDS):
+                        rows.append(row)
+                    else:
+                        bad += 1
+        except OSError:
             continue
     if days:
         since = (now or datetime.datetime.now()) - datetime.timedelta(days=days)
         rows = [r for r in rows if r.get("t", "") >= since.isoformat(timespec="seconds")]
-    return rows
+    return rows, bad
+
+
+def shown(text):
+    """Поле журнала для печати: управляющие символы и суррогаты — экранированными, иначе строка журнала
+    чистит экран, рисует поддельную строку счёта или роняет вывод."""
+    return text if text.isprintable() else text.encode("unicode_escape").decode("ascii")
+
+
+def load(days=None, now=None):
+    return read(days, now)[0]
 
 
 def counts(rows):
@@ -231,12 +256,13 @@ def main(argv):
         if argv[0] != "unused" or hook not in SOURCES:
             print("--hook ждёт gate, guard или stop и работает только с unused")
             return 2
-    rows = load(days)
+    rows, bad = read(days)
     span = f"за {days} дн." if days else "за всё время журнала"
+    skipped = f"\nпропущено битых строк: {bad}" if bad else ""  # у битой строки даты нет: --days их не отсеивает
     if argv[0] == "stats":
         for (rule, decision), n in sorted(counts(rows).items(), key=lambda kv: -kv[1]):
-            print(f"{n:6}  {decision:5} {rule}")
-        print(f"\nРешений {span}: {len(rows)}. Журнал: {path()}")
+            print(f"{n:6}  {shown(decision):5} {shown(rule)}")
+        print(f"\nРешений {span}: {len(rows)}. Журнал: {path()}{skipped}")
         return 0
     pool = [r for r in RULES if hook in (None, RULES[r][0])]
     idle = [r for r in unused(rows) if r in pool]
@@ -244,7 +270,8 @@ def main(argv):
         hook, _, what = RULES[rid]
         print(f"{rid:24} {hook:6} {what}")
     print(f"\nНи разу не сработали {span}: {len(idle)} из {len(pool)} правил (решений в журнале: {len(rows)}). "
-          "Это кандидаты на разбор, а не на удаление: редкое правило может стеречь редкую беду.")
+          "Это кандидаты на разбор, а не на удаление: редкое правило может стеречь редкую беду."
+          f"{skipped}")
     return 0
 
 

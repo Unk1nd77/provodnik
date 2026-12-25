@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HOOKS = os.path.join(ROOT, "scripts", "hooks")
@@ -216,7 +217,61 @@ class JournalUnitTest(unittest.TestCase):
         self.assertEqual([r["rule"] for r in fences.load(days=14, now=now)], ["старое", "новое"])
         with open(fences.path(), "a") as handle:
             handle.write("не json\n")
-        self.assertEqual([r["rule"] for r in fences.load()], ["старое"])
+        self.assertEqual([r["rule"] for r in fences.load()], ["старое", "новое"])
+
+    def test_broken_line_is_skipped_and_counted(self):
+        good = json.dumps({"t": "2026-12-18T09:00:00", "rule": "docker", "decision": "ask"}).encode() + b"\n"
+        cases = {"обрыв записи": b'{"t":"2026-12-18T10:0', "не объект": b"[1]",
+                 "обрыв посреди буквы": '{"rule":"м'.encode()[:-1], "время не строка": b'{"t":5,"rule":"docker"}',
+                 "правило списком": b'{"t":"2026-12-18T10:00:00","rule":[1],"decision":"ask"}',
+                 "решение не строка": b'{"t":"2026-12-18T10:00:00","rule":"docker","decision":null}'}
+        os.makedirs(os.path.dirname(fences.path()))
+        for case, broken in cases.items():
+            with self.subTest(case):
+                with open(fences.path(), "wb") as handle:
+                    handle.write(good + broken + b"\n")
+                code, out = self.run_main("stats")
+                self.assertEqual(code, 0)
+                self.assertIn("Решений за всё время журнала: 1.", out)
+                self.assertEqual(out.splitlines()[-1], "пропущено битых строк: 1")
+                self.assertNotIn("Traceback", out)
+                code, out = self.run_main("unused")
+                self.assertEqual(code, 0)
+                self.assertIn("(решений в журнале: 1)", out)
+                self.assertEqual(out.splitlines()[-1], "пропущено битых строк: 1")
+                self.assertEqual(len(fences.load(days=10 ** 4)), 1)
+        with open(fences.path() + ".1", "wb") as handle:  # битая строка не обрывает чтение: целые после неё в счёте
+            handle.write(b"[1]\n" + good)
+        with open(fences.path(), "wb") as handle:
+            handle.write(b'{"t":"2026-12-18T10:0\n' + good + b"[" * 200000 + b"\n" + good)
+        with mock.patch("json.loads", side_effect=lambda text: (_ for _ in ()).throw(RecursionError())
+                        if text.startswith("[[") else json.JSONDecoder().decode(text)):
+            code, out = self.run_main("stats")
+        self.assertEqual((code, out.splitlines()[-1]), (0, "пропущено битых строк: 3"))
+        self.assertIn("Решений за всё время журнала: 3.", out)
+        os.remove(fences.path() + ".1")
+        with open(fences.path(), "wb") as handle:
+            handle.write(good)
+        for command in ("stats", "unused"):
+            self.assertNotIn("пропущено", self.run_main(command)[1])
+
+    def test_stats_escapes_control_characters_and_surrogates_from_the_journal(self):
+        os.makedirs(os.path.dirname(fences.path()))
+        rows = [{"t": "2026-12-18T09:00:00", "rule": "\x1b[2Jx\n   999  deny  docker", "decision": "ask"},
+                {"t": "2026-12-18T09:00:01", "rule": "\ud800", "decision": "a\x07"},
+                {"t": "2026-12-18T09:00:02", "rule": "докер", "decision": "ask"}]
+        with open(fences.path(), "w", encoding="utf-8") as handle:
+            handle.write("".join(json.dumps(row) + "\n" for row in rows))
+        code, out = self.run_main("stats")
+        self.assertEqual(code, 0)
+        out.encode("utf-8")  # суррогат в выводе уронил бы настоящую печать
+        self.assertNotIn("\x1b", out)
+        self.assertNotIn("\x07", out)
+        self.assertNotIn("\n   999  deny  docker", out)
+        self.assertIn("\\x1b[2Jx\\n   999  deny  docker", out)
+        self.assertIn("\\ud800", out)
+        self.assertIn("     1  ask   докер", out)
+        self.assertIn("Решений за всё время журнала: 3.", out)
 
     def test_counts_and_unused(self):
         rows = [{"rule": "docker", "decision": "ask"}, {"rule": "docker", "decision": "ask"}, {"decision": "pass"},
