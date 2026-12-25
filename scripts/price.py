@@ -24,9 +24,12 @@ def load(path):
         for number, line in enumerate(handle, 1):
             if line.strip():
                 try:
-                    rows.append(json.loads(line))
+                    row = json.loads(line)
                 except ValueError as error:
                     raise ValueError(f"{path}:{number}: не JSON ({error})") from error
+                if not isinstance(row, dict):
+                    raise ValueError(f"{path}:{number}: не объект")
+                rows.append(row)
     return load_rows(rows)
 
 
