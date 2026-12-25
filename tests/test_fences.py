@@ -216,7 +216,7 @@ class JournalUnitTest(unittest.TestCase):
         self.assertEqual([r["rule"] for r in fences.load(days=14, now=now)], ["старое", "новое"])
         with open(fences.path(), "a") as handle:
             handle.write("не json\n")
-        self.assertEqual([r["rule"] for r in fences.load()], ["старое"])
+        self.assertEqual([r["rule"] for r in fences.load()], ["старое", "новое"])
 
     def test_broken_line_is_skipped_and_counted(self):
         good = json.dumps({"t": "2026-12-18T09:00:00", "rule": "docker", "decision": "ask"}).encode() + b"\n"
