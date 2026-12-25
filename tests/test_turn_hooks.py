@@ -427,6 +427,31 @@ class JournalTests(Stand):
         self.assertIn("падали 1 раз", self.start())
 
 
+class BriefParagraphTests(Stand):
+    """Итог хода — один абзац: пустая строка возвращает на переписку и тогда, когда длина в пределе."""
+
+    def brief(self, final):
+        self.rows = []
+        self.say_user("сделай")
+        self.say_agent(final)
+        return self.stop(STOP, self.stop_event())
+
+    def test_short_answer_in_three_paragraphs_is_returned(self):
+        self.assertIn("абзац", self.brief("Сделано.\n\nИтог: ок.\n\nДальше: ничего.") or "")
+        self.assertIn("больше одного абзаца", self.brief("Сделано.\n  \nИтог: ок.") or "")  # строка из пробелов пуста
+
+    def test_paragraph_return_is_counted_as_brevity(self):
+        self.brief("Сделано.\n\nИтог: ок.")
+        with open(os.path.join(self.state, "fences.jsonl"), encoding="utf-8") as handle:
+            self.assertEqual(json.loads(handle.readlines()[-1])["rule"], "краткость")
+
+    def test_two_lines_without_empty_one_pass(self):
+        self.assertIsNone(self.brief("Сделано.\nИтог: ок."))
+
+    def test_attention_allows_paragraphs(self):
+        self.assertIsNone(self.brief("ВНИМАНИЕ: нужен ответ.\n\nИтог: ок.\n\nДальше: ничего."))
+
+
 class RoleOfTheRunnerTest(unittest.TestCase):
     """Ночь 14-9: набор, запущенный строителем или приёмщиком (роль и предел в окружении), даёт тот же исход."""
 
