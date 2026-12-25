@@ -218,6 +218,29 @@ class JournalUnitTest(unittest.TestCase):
             handle.write("не json\n")
         self.assertEqual([r["rule"] for r in fences.load()], ["старое"])
 
+    def test_broken_line_is_skipped_and_counted(self):
+        good = json.dumps({"t": "2026-12-18T09:00:00", "rule": "docker", "decision": "ask"}).encode() + b"\n"
+        cases = {"обрыв записи": b'{"t":"2026-12-18T10:0', "не объект": b"[1]",
+                 "обрыв посреди буквы": '{"rule":"м'.encode()[:-1]}
+        os.makedirs(os.path.dirname(fences.path()))
+        for case, broken in cases.items():
+            with self.subTest(case):
+                with open(fences.path(), "wb") as handle:
+                    handle.write(good + broken + b"\n")
+                code, out = self.run_main("stats")
+                self.assertEqual(code, 0)
+                self.assertIn("Решений за всё время журнала: 1.", out)
+                self.assertEqual(out.splitlines()[-1], "пропущено битых строк: 1")
+                self.assertNotIn("Traceback", out)
+                code, out = self.run_main("unused")
+                self.assertEqual(code, 0)
+                self.assertIn("(решений в журнале: 1)", out)
+                self.assertEqual(out.splitlines()[-1], "пропущено битых строк: 1")
+        with open(fences.path(), "wb") as handle:
+            handle.write(good)
+        for command in ("stats", "unused"):
+            self.assertNotIn("пропущено", self.run_main(command)[1])
+
     def test_counts_and_unused(self):
         rows = [{"rule": "docker", "decision": "ask"}, {"rule": "docker", "decision": "ask"}, {"decision": "pass"},
                 {"rule": "масштаб", "decision": "block"}, {"rule": "чужой-код"}]
