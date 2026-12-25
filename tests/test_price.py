@@ -37,6 +37,17 @@ class CheckTest(unittest.TestCase):
         rows = [task(1, 1.0, 2.0, 1.0), {"n": 2, "usd": 1.0, "forecast": {"low": "a", "high": 2}}]
         self.assertEqual({r[3] for r in price.check(rows)["rows"]}, {"вилка без чисел low ≤ high"})
 
+    def test_bool_and_nan_are_not_fork_numbers(self):
+        forks = ['"low": true, "high": 2', '"low": 0, "high": true', '"low": false, "high": 2',
+                 '"low": NaN, "high": 2', '"low": 0, "high": NaN', '"low": NaN, "high": NaN']
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "tasks.jsonl")
+            with open(path, "w", encoding="utf-8") as handle:
+                handle.write("".join(f'{{"usd": 1.0, "forecast": {{{f}}}}}\n' for f in forks))
+            result = price.check(price.load(path))
+        self.assertEqual([r[3] for r in result["rows"]], ["вилка без чисел low ≤ high"] * len(forks))
+        self.assertEqual(price.check([task(1, 1.0, 0, 2)])["rows"][0][3], "внутри")
+
     def test_only_last_tasks_by_date(self):
         rows = [task(n, 1.0, 0.5, 1.5) for n in range(1, 21)] + [task(25, 9.0, 0.5, 1.5), task(24, 9.0)]
         result = price.check(price.load_rows(rows), last=20)

@@ -44,7 +44,8 @@ def fork(row):
     if not isinstance(f, dict):
         return None, "вилку не называли"
     low, high = f.get("low"), f.get("high")
-    if not all(isinstance(v, (int, float)) for v in (low, high)) or low < 0 or high < low:
+    # bool — подкласс int, а NaN не равен себе и проходит любое сравнение границ: оба — не числа вилки
+    if not all(isinstance(v, (int, float)) and not isinstance(v, bool) and v == v for v in (low, high)) or low < 0 or high < low:
         return None, "вилка без чисел low ≤ high"
     if f.get("named") and row.get("date") and str(f["named"]) > str(row["date"]):
         return None, "вилка названа после начала работы"
