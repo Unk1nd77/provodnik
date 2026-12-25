@@ -73,6 +73,12 @@ class CommandTest(unittest.TestCase):
         self.assertEqual(out.returncode, 2)
         self.assertIn("--last ждёт число", out.stdout)
 
+    def test_line_that_is_not_an_object_exit_two(self):
+        out = self.run_price([task(1, 1.0), [1]])
+        self.assertEqual(out.returncode, 2, out.stdout + out.stderr)
+        self.assertIn("tasks.jsonl:2: не объект", out.stdout)
+        self.assertNotIn("Traceback", out.stdout + out.stderr)
+
     def test_v1_results_have_no_named_fork(self):
         """Ц2 на 20 задачах В1: вилку никто не называл — 0 из 20 (docs/runs/c2-price.md)."""
         rows = price.load(os.path.join(ROOT, "tests", "data", "v1-results-2026-12-14.jsonl"))  # заморожено: В1 перегоняют
