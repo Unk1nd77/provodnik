@@ -143,6 +143,8 @@ def main(argv):
         return 0 if argv[:1] in (["-h"], ["--help"]) else 2
     try:
         opts, rest = options(argv[1:])
+        if opts["need"] > opts["last"]:
+            raise ValueError("--need не больше --last")
         rows = load(rest[0])
     except (ValueError, OSError, IndexError) as error:
         print(f"Не сделано: {error}")

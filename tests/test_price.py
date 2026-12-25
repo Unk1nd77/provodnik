@@ -152,6 +152,14 @@ class MainOutputTest(unittest.TestCase):
             price.options(["--last", "0"])
         self.assertEqual(price.options(["a", "--last", "5"]), ({"last": 5, "need": 16}, ["a"]))
 
+    def test_need_over_last_is_bad_input(self):
+        rows = [task(n, 1.0, 0.5, 1.5) for n in range(1, 21)]
+        for command in ("check", "spread"):
+            code, out = self.run_main(rows, command, "--need", "30")
+            self.assertEqual((code, out.strip()), (2, "Не сделано: --need не больше --last"), command)
+            code, out = self.run_main(rows, command, "--last", "20", "--need", "20")
+            self.assertEqual(code, 0, out)
+
     def test_load_names_bad_line(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = os.path.join(tmp, "t.jsonl")
