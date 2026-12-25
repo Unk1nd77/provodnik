@@ -97,6 +97,16 @@ class DestroyedTests(unittest.TestCase):
         self.assertEqual(self.hits("python3 -c \"open('tests/test_a.py', 'w')\""), [self.test])
         self.assertEqual(self.hits("python3 -c \"open('tests/test_a.py', 'r')\""), [])
 
+    def test_python_erasing_calls(self):
+        for code in ("import os; os.remove('tests/test_a.py')", "import os; os.unlink('tests/test_a.py')",
+                     "import shutil; shutil.rmtree('tests/test_a.py')",
+                     "from pathlib import Path; Path('tests/test_a.py').unlink()",
+                     "from pathlib import Path; Path('tests/test_a.py').write_text('')"):
+            with self.subTest(code):
+                self.assertEqual(self.hits(f'python3 -c "{code}"'), [self.test])
+        self.assertEqual(self.hits('python3 -c "os.remove(\\"tests/test_a.py\\")"'), [self.test])
+        self.assertEqual(self.hits('''python3 -c "import os; os.path.exists('tests/test_a.py')"'''), [])
+
 
 class GitCallTests(unittest.TestCase):
     """Обёртки перед git и опции git со значением: вызов git узнаётся при любой из них."""
