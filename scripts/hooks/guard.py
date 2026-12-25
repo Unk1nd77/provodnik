@@ -57,13 +57,16 @@ WEAKEN = re.compile(
     r"pytest\.mark\.(skip|xfail)|pytest\.skip\(|unittest\.skip|\bSkipTest\b|\bskipTest\(|expectedFailure"
     r"|\bassert\s+True\b|^\s+return\s*$"
     r"|\b(it|test|describe)\.(skip|only|todo)\(|\bx(it|describe|test)\(|\bt\.Skip\(", re.MULTILINE)
-# команды, которые удаляют или перезаписывают файл; у копирования и ссылки цель — последний аргумент
+# команды, которые удаляют или перезаписывают файл; у копирования и ссылки цель — последний аргумент (см. overwritten)
 ERASE = {"rm", "unlink", "shred", "truncate", "mv", "tee"}
 LAST_IS_TARGET = {"cp", "install", "ln", "rsync"}
 SEGMENTS = re.compile(r"&&|\|\||[;|\n]")
 # удаление и перезапись из Python в строке команды; путь — в кавычках (внутри -c "…" они бывают с \)
 PY_ERASE = re.compile(r"""(?:\bos\.(?:remove|unlink)|\bshutil\.rmtree)\(\s*\\?['"]([^'"\\]+)\\?['"]\s*[,)]"""
                       r"""|\bPath\(\s*\\?['"]([^'"\\]+)\\?['"]\s*\)\s*\.(?:unlink|write_text)\(""")
+# кавычки и \x (их не трогаем) | перенаправление с файлом | фоновый & в конце
+REDIRECT = re.compile(r"""('[^']*'|"(?:\\.|[^"\\])*"|\\.)|(?:(?<!\S)\d+|&)?(>>?|<<?<?)(&?)[ \t]*"""
+                      r"""((?:'[^']*'|"[^"]*"|[^\s'"<>&;|()])*)|(?<![<>&])&(?=\s*$)""")
 PERMITS = os.path.join("route", "test-changes.md")
 CHECKERS = ("code-reviewer", "security-reviewer", "auditor", "critic", "scout")  # роли sign.py
 PRIVATE = re.compile(
@@ -191,9 +194,85 @@ def words(segment):
         return segment.split()
 
 
+def redirects(segment):
+    """(команда без перенаправлений, файлы, куда они пишут): `2>&1` — не аргумент и не цель копии."""
+    files = []
+
+    def cut(match):
+        quoted, arrow, dup, name = match.groups()
+        if quoted:
+            return quoted
+        if arrow and arrow.startswith(">") and name and not (dup and re.fullmatch(r"\d+|-", name)):
+            files.extend(words(name))
+        return " "
+
+    return REDIRECT.sub(cut, segment), files
+
+
+def named_folder(rest):
+    """Цель-папка cp, install, ln, названная опцией (-t ПАПКА, --target-directory=ПАПКА): (папка, слово с ней).
+    Слово — None, если папка приклеена к самой опции. Опции нет — (None, None)."""
+    for i, arg in enumerate(rest):
+        name, eq, value = arg.partition("=")
+        short = re.match(r"-[^-Smogt]*t(.*)", arg)  # после -S, -m, -o, -g буква t — уже их значение
+        if len(name) > 2 and "--target-directory".startswith(name):
+            glued = eq
+        elif short:
+            glued = value = short.group(1)
+        else:
+            continue
+        if glued:
+            return value, None
+        return (rest[i + 1], rest[i + 1]) if i + 1 < len(rest) else (None, None)
+    return None, None
+
+
+def overwritten(verb, rest, plain, here, fresh):
+    """Что перезапишут cp, install, ln, rsync. В цель-папку ложится <папка>/<имя источника> — под ударом этот путь,
+    а не вся папка. Имя заранее не узнать (содержимое папки, -t, -R, переменная, чужая машина) — вся цель.
+    fresh — раньше в команде ничего не выполнялось: только тогда маска найдёт на диске те же файлы, что при копировании."""
+    named, word = named_folder(rest) if verb != "rsync" else (None, None)  # у rsync -t — это --times
+    if named is not None and (word is None or plain[-1] != word):  # папка названа раньше файлов
+        folder, sources = named, list(plain)
+        if word is not None:
+            sources.remove(word)
+        whole = [folder]
+        if not sources or any(c in folder for c in "*?[{$`"):
+            return whole
+    else:
+        whole = plain[-1:]
+        if len(plain) < 2:
+            return whole
+        folder, sources = plain[-1], plain[:-1]
+        if named is not None or any(c in folder for c in "*?[{$`") \
+                or not (folder.endswith("/") or os.path.isdir(os.path.join(here, os.path.expanduser(folder)))):
+            return whole
+    if verb == "rsync":
+        other = any(re.match(r"--(rel|files-from)|-[a-zA-Z]*R", a) for a in rest) or any(":" in a for a in sources)
+    else:  # -T и ln -n (--no-dereference): цель — не папка, а сам путь
+        other = any(re.match(r"--(no-t|par)|-[a-zA-Z]*T" + ("|--no-d|-[a-zA-Z]*n" if verb == "ln" else ""), a)
+                    for a in rest)
+    if other:
+        return whole
+    out = []
+    for source in sources:
+        if any(c in source for c in "{$`"):
+            return whole
+        found = [source]
+        if any(c in source for c in "*?["):
+            if not fresh:  # файл под маску может появиться по ходу команды
+                return whole
+            found = glob.glob(os.path.join(here, os.path.expanduser(source)))
+        names = [os.path.basename(os.path.expanduser(f)) for f in found]  # «папка/» — это её содержимое
+        if not names or any(n in ("", ".", "..", "~") for n in names):
+            return whole
+        out += [os.path.join(folder, n) for n in names]
+    return out
+
+
 def destroyed(command, cwd):
     """Пути (абсолютные), которые команда удаляет, переносит или перезаписывает. Учитывает `cd`."""
-    out, here = [], cwd
+    out, here, ran = [], cwd, False  # ran: до этой части команды уже что-то выполнялось
     for segment in SEGMENTS.split(command):
         args = words(segment)
         while args and (args[0] in ("sudo", "command", "exec", "nohup", "time") or "=" in args[0].split("/")[0]):
@@ -205,13 +284,18 @@ def destroyed(command, cwd):
         if verb == "cd":
             here = os.path.join(here, os.path.expanduser(plain[0])) if plain else os.path.expanduser("~")
             continue
+        fresh, ran = not ran and not re.search(r"(?<![<>])&(?!>)", segment), True
         if verb == "git" and rest[:1] in (["rm"], ["mv"]):
             verb, plain = rest[0], [a for a in rest[1:] if not a.startswith("-")]
         targets = []
         if verb in ERASE or verb == "rm":
             targets = plain
         elif verb in LAST_IS_TARGET:
-            targets = plain[-1:]
+            bare, written = redirects(segment)
+            args = words(bare)
+            rest = args[next((i for i, a in enumerate(args) if os.path.basename(a) == verb), 0) + 1:]
+            plain = [a for a in rest if not a.startswith("-")]
+            targets = overwritten(verb, rest, plain, here, fresh) + written
         elif verb in ("sed", "perl") and any(re.match(r"-\w*i", a) for a in rest):
             targets = plain[1:]  # первый — сценарий правки
         elif verb == "find" and ("-delete" in rest or "-exec" in rest):

@@ -47,6 +47,82 @@ class DestroyedTests(unittest.TestCase):
                 self.assertEqual(self.hits(f"{verb} tests/test_a.py tests/test_b.py"),
                                  [os.path.join(self.p, "tests", "test_b.py")])
 
+    def test_copy_into_a_folder_hits_only_the_source_name(self):
+        tests = os.path.join(self.p, "tests")
+        new = os.path.join(tests, "new.py")
+        for verb in ("cp", "install", "ln -s", "rsync -a"):
+            for folder in ("tests", "tests/"):
+                with self.subTest(verb=verb, folder=folder):
+                    self.assertEqual(self.hits(f"{verb} lib/new.py {folder}"), [new])
+                    self.assertEqual(self.hits(f"{verb} /x/test_a.py {folder}"), [self.test])
+                    self.assertEqual(self.hits(f"{verb} new.py /x/test_a.py {folder}"), [new, self.test])
+            with self.subTest(verb=verb, form="цель — файл"):
+                self.assertEqual(self.hits(f"{verb} other.py tests/test_a.py"), [self.test])
+        self.assertEqual(self.hits("cp new.py fresh/"), [os.path.join(self.p, "fresh", "new.py")])
+        self.assertEqual(self.hits("cp test_a.py ."), [os.path.join(self.p, "test_a.py")])
+        self.assertEqual(sorted(self.hits("cp tests/test_*.py tests/")),
+                         [self.test, os.path.join(tests, "test_b.py")])
+
+    def test_copy_with_an_unknown_name_hits_the_whole_folder(self):
+        tests = os.path.join(self.p, "tests")
+        for command in ("cp -r lib/ tests", "cp -r lib/. tests", "rsync -a lib/ tests/", "cp $F tests/",
+                        "cp $(ls) tests/", "cp {new,test_a}.py tests/", "cp none_*.py tests/",
+                        "cp -T lib tests", "cp x.py --target-directory tests", "cp x.py -t tests",
+                        "rsync -aR lib/new.py tests/", "rsync -a --files-from list lib tests/",
+                        "rsync -a host: tests/", "cp --parents lib/new.py tests/"):
+            with self.subTest(command):
+                self.assertIn(tests, self.hits(command))
+
+    def test_mask_after_another_command_hits_the_whole_folder(self):
+        tests = os.path.join(self.p, "tests")
+        for command in ("cp /x/evil.py tests/test_b.py && cp tests/test_*.py tests/",
+                        "make; cp tests/test_*.py tests/", "gen | cp tests/test_*.py tests/",
+                        "make\ncp tests/test_*.py tests/", "cp /x/evil.py lib/test_a.py & cp lib/*.py tests/"):
+            with self.subTest(command):
+                self.assertIn(tests, self.hits(command))
+        for command in ("cd . && cp tests/test_*.py tests/", "cp tests/test_*.py tests/ 2>&1"):
+            with self.subTest(command):
+                self.assertNotIn(tests, self.hits(command))
+        self.assertEqual(self.hits("make && cp lib/new.py tests/"), [os.path.join(tests, "new.py")])
+
+    def test_no_dereference_matters_only_for_ln(self):
+        tests = os.path.join(self.p, "tests")
+        for command in ("ln -sfn lib tests", "ln -s --no-dereference lib tests",
+                        "ln -s --no-target-directory lib tests", "cp --no-target-directory lib tests"):
+            with self.subTest(command):
+                self.assertEqual(self.hits(command), [tests])
+        self.assertEqual(self.hits("cp --no-dereference new.py tests/"), [os.path.join(tests, "new.py")])
+
+    def test_folder_named_by_option_before_the_file(self):
+        new = os.path.join(self.p, "tests", "new.py")
+        forms = ("-t tests", "-t tests/", "-ttests", "-ft tests", "--target-directory tests",
+                 "--target-directory=tests", "--target=tests")
+        for verb in ("cp", "install", "ln -s"):
+            for form in forms:
+                with self.subTest(verb=verb, form=form):
+                    self.assertEqual(self.hits(f"{verb} {form} /x/test_a.py"), [self.test])
+                    self.assertEqual(self.hits(f"{verb} {form} lib/new.py /x/test_a.py"), [new, self.test])
+                    self.assertEqual(self.hits(f"{verb} {form} lib/new.py"), [new])
+        tests = os.path.join(self.p, "tests")
+        for command in ("cp -t tests $F", "cp -r -t tests lib/.", "cp --parents -t tests lib/new.py"):
+            with self.subTest(command):
+                self.assertEqual(self.hits(command), [tests])
+        self.assertEqual(self.hits("cp -St other.py tests/test_a.py"), [self.test], "-St — это суффикс, не папка")
+
+    def test_redirection_is_not_the_copy_target(self):
+        new = os.path.join(self.p, "tests", "new.py")
+        for tail in ("2>&1", ">&2", "2>/dev/null", "< /dev/null", "&"):
+            with self.subTest(tail):
+                for command, path in (("cp /x/test_a.py tests/", self.test), ("cp -t tests /x/test_a.py", self.test),
+                                      ("cp lib/new.py tests/", new)):
+                    hit = [h for h in self.hits(f"{command} {tail}") if h != "/dev/null"]
+                    self.assertEqual(hit, [path], command)
+        self.assertEqual(set(self.hits("cp /x/test_a.py tests/>log")), {self.test, os.path.join(self.p, "log")})
+        for redirect in ("> tests/test_a.py", "2>tests/test_a.py", "2> 'tests/test_a.py'", "&>tests/test_a.py"):
+            with self.subTest(redirect):
+                self.assertIn(self.test, self.hits(f"cp lib/new.py /x/out {redirect}"))
+        self.assertIn(os.path.join(self.p, "tests", ">x"), self.hits("cp '>x' tests/"), "в кавычках — это имя файла")
+
     def test_wrappers_before_the_verb(self):
         for prefix in ("sudo", "command", "exec", "nohup", "time", "A=1", "A=1 B=2 sudo"):
             with self.subTest(prefix):
