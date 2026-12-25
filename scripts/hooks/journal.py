@@ -3,6 +3,7 @@
 import datetime
 import os
 import re
+import sys
 import traceback
 
 PATH = os.path.expanduser("~/.claude/provodnik/hook-errors.log")
@@ -23,9 +24,13 @@ def write(hook, what):
 
 
 def crashed(hook):
-    """Вызывать из except: записывает последнюю ошибку одной строкой."""
-    write(hook, traceback.format_exc().strip().splitlines()[-1][:300]
-          + " @ " + (traceback.format_exc().strip().splitlines()[-3].strip()[:120] if traceback.format_exc().count("\n") > 3 else ""))
+    """Вызывать из except: записывает последнюю ошибку одной строкой. Место сбоя — строка из файла хука:
+    fixed() ищет её там, поэтому кадры библиотек (json/decoder.py и подобные) не годятся."""
+    error = sys.exc_info()[2]
+    frames = [f for f in traceback.extract_tb(error)
+              if os.path.dirname(os.path.realpath(f.filename)) == os.path.realpath(HOOKS)]
+    place = (frames[-1].line or "")[:120] if frames else ""
+    write(hook, traceback.format_exc().strip().splitlines()[-1][:300] + " @ " + place)
 
 
 HOOKS = os.path.dirname(os.path.abspath(__file__))
