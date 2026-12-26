@@ -54,6 +54,14 @@ def accepted_files(project):
     return sorted(files)
 
 
+def require_step(project, step, bare_ok=False):
+    """Шаг есть в таблице маршрута. Зовут входы команд (steps.py, sign.py, holdout.py) — до записи и до платного запуска.
+    bare_ok: в маршруте без таблицы шагов сверять не с чем — sign.py и holdout.py такой проект пропускают."""
+    ids = [row["id"] for row in rules.steps_table(project)]
+    if str(step) not in ids and (ids or not bare_ok):
+        raise ValueError(f"шага {step} в маршруте нет")
+
+
 def record(project, result, step, kind, opt):
     if kind not in rules.CHECKS:
         raise ValueError(f"проверка — одна из: {', '.join(rules.CHECKS)}")
@@ -196,8 +204,7 @@ def main():
             project = os.path.realpath(os.path.expanduser(args[1]))
             if rules.route_info(project) is None:
                 raise ValueError(f"в {project} нет ROUTE.md")
-            if args[2] not in [step["id"] for step in rules.steps_table(project)]:
-                raise ValueError(f"шага {args[2]} в маршруте нет")
+            require_step(project, args[2])
             return record(project, args[0], args[2], args[3], opt)
     except ValueError as error:
         print(f"Не сделано: {error}")

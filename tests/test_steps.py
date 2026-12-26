@@ -14,10 +14,13 @@ import sys
 import tempfile
 import unittest
 from contextlib import redirect_stdout
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCRIPTS = os.path.join(ROOT, "scripts")
 sys.path.insert(0, SCRIPTS)
+import holdout  # noqa: E402
+import sign  # noqa: E402
 import steps  # noqa: E402
 
 GIT = ["git", "-c", "core.hooksPath=/dev/null", "-c", "user.name=t", "-c", "user.email=t@t",
@@ -208,6 +211,16 @@ class UnknownStepTests(Stand):
         out = self.steps_py("pass", self.p, "3", "ревью", "--by", "человек", "--note", "да")
         self.assertEqual(out.returncode, 0, out.stdout)
         self.assertEqual(self.history("3", "ревью")[-1]["result"], "pass")
+
+    def test_signed_checks_refuse_unknown_step_before_the_paid_run(self):
+        runs = {"sign": (sign, lambda: sign.run(self.p, "code-reviewer", {"step": "99", "task": "проверь правку шага целиком"})),
+                "holdout": (holdout, lambda: holdout.accept(self.p, {"step": "99"}))}
+        for name, (module, run) in runs.items():
+            with self.subTest(program=name), mock.patch.object(module, "run_claude") as claude:
+                with self.assertRaisesRegex(ValueError, "шага 99 в маршруте нет"):
+                    run()
+                claude.assert_not_called()
+                self.assertTrue(self.no_gates())
 
 
 class SignedReportTests(Stand):

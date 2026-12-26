@@ -265,6 +265,9 @@ def mismatch(public, total, words="", spoil=False):
 
 
 def accept(project, opt):
+    if opt.get("step"):  # опечатка в --step — отказ до платного запуска
+        import steps
+        steps.require_step(project, opt["step"], bare_ok=True)
     total = count(project)
     if not total:
         raise ValueError("скрытых сценариев нет — сначала holdout.py write")

@@ -145,6 +145,9 @@ def run(project, role, opt):
     task = rules.read(given) if given and os.path.isfile(given) else task
     if len(task.strip()) < 20:
         raise ValueError("нужно задание: --task <файл или текст> — что проверить, масштаб, «Хорошо, когда», команда сценария")
+    if opt.get("step") and role != "scout":  # опечатка в --step — отказ до платного запуска
+        import steps
+        steps.require_step(project, opt["step"], bare_ok=True)
     body, tools = agent_text(role)
     tail = ("Верни только карточку решения по шаблону " + os.path.join(ROOT, "skills", "provodnik", "templates",
             "decision.md") + " — она будет сохранена как есть. Карточка — первой, всегда, даже если в проекте "
