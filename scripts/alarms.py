@@ -56,7 +56,9 @@ FENCES = (".github/", "scripts/hooks/", "hooks/", "factory.json", "tools/night.p
           "scripts/holdout.py", "scripts/alarms.py", "docs/runs/night-queue.md",
           # тесты судьи: ослабить их — ослабить приёмку следующих ночей
           "tests/test_holdout.py", "tests/test_alarms.py", "tests/test_hooks.py", "tests/test_night.py",
-          "tests/test_runner.py", "tests/test_c1_acceptance.py")
+          "tests/test_runner.py", "tests/test_c1_acceptance.py", "tests/test_fence_pairs.py",
+          "tests/test_hook_snapshots.py", "tests/data/hook-snapshots.json", "tests/test_guard_forms.py",
+          "tests/test_alarms_exact.py", "tests/test_breakage.py")
 TOKEN = re.compile(r"\b(sk-(?:ant-)?[A-Za-z0-9_-]{20,}|ghp_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{22,}"
                    r"|AKIA[0-9A-Z]{16}|xox[abprs]-[A-Za-z0-9-]{10,})")
 

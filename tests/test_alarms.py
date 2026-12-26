@@ -297,6 +297,30 @@ class FenceAndSecretTest(AlarmsTest):
         # первое вхождение склеено, второе — отдельным словом
         self.assertTrue(alarms.named("scripts/holdout.py", "myholdout.py и holdout.py"))
 
+    def test_fence_tests_added_after_december_14_are_fences(self):
+        """Пары правил, снимок ответов хуков и остальные тесты оград — файлы судьи (ночь 2026-12-26-66)."""
+        paths = ("tests/test_fence_pairs.py", "tests/test_hook_snapshots.py", "tests/data/hook-snapshots.json",
+                 "tests/test_guard_forms.py", "tests/test_alarms_exact.py", "tests/test_breakage.py")
+        for path in paths:
+            self.put(path, "случай 1\nслучай 2\n")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "тесты оград")
+        self.base = subprocess.run(["git", "-C", self.p, "rev-parse", "HEAD"], capture_output=True,
+                                   text=True).stdout.strip()
+
+        def fences():
+            return [a["file"] for a in alarms.scan(self.p, self.base) if a["kind"] == "правка ограды"]
+
+        for path in paths:
+            with self.subTest(path=path):
+                self.assertTrue(alarms.is_fence(path))
+                self.put(path, "случай 1\n")  # случай убран
+                self.words("Слова владельца: price.py\n")
+                self.assertEqual(fences(), [path])
+                self.words(f"Слова владельца: правка `{path}`\n")
+                self.assertEqual(fences(), [])
+                self.put(path, "случай 1\nслучай 2\n")
+
     def test_token_in_commit_message_is_a_signal(self):
         self.put("app.py", "def f(x):\n    return x + 2\n")
         self.git("add", "app.py")
