@@ -182,6 +182,15 @@ class MainTest(unittest.TestCase):
     def test_default_folder_is_docs_runs_of_the_shell(self):
         self.assertEqual(observe.OUT, os.path.join(ROOT, "docs", "runs"))
 
+    def test_forecast_not_an_object_is_no_fork(self):
+        with open(self.rows, "w") as handle:
+            handle.write("".join(json.dumps(run(n, low=None, forecast=bad), ensure_ascii=False) + "\n"
+                                 for n, bad in enumerate(["x", 1, [1]], 1)))
+        code, out = self.call("--rows", self.rows, "--fences", self.fences, "--print")
+        self.assertEqual(code, 0)
+        self.assertNotIn("Traceback", out)
+        self.assertIn("вилка не названа до работы у 3 из 3 прогонов", out)
+
     def test_bad_input(self):
         self.assertEqual(self.call("--rows")[0], 2)
         self.assertEqual(self.call("--what", "x")[0], 2)

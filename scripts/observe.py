@@ -99,7 +99,9 @@ def charter(root=ROOT):
 
 
 def fork_of(row):
-    forecast = row.get("forecast") or {}
+    forecast = row.get("forecast")
+    if not isinstance(forecast, dict):
+        return None
     low, high = forecast.get("low"), forecast.get("high")
     if isinstance(low, (int, float)) and isinstance(high, (int, float)) and 0 <= low <= high:
         return low, high
