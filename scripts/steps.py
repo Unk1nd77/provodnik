@@ -196,6 +196,8 @@ def main():
             project = os.path.realpath(os.path.expanduser(args[1]))
             if rules.route_info(project) is None:
                 raise ValueError(f"в {project} нет ROUTE.md")
+            if args[2] not in [step["id"] for step in rules.steps_table(project)]:
+                raise ValueError(f"шага {args[2]} в маршруте нет")
             return record(project, args[0], args[2], args[3], opt)
     except ValueError as error:
         print(f"Не сделано: {error}")

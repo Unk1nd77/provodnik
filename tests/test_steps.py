@@ -195,6 +195,21 @@ class RecordTests(Stand):
             self.assertEqual(steps.show(self.p), 0)
 
 
+class UnknownStepTests(Stand):
+    """Команда steps.py не пишет проверку шагу, которого нет в таблице маршрута."""
+
+    def test_step_must_be_in_the_route(self):
+        for result in ("pass", "return"):
+            with self.subTest(result=result):
+                out = self.steps_py(result, self.p, "99", "ревью", "--by", "человек", "--note", "да")
+                self.assertEqual(out.returncode, 1, out.stdout)
+                self.assertIn("шага 99 в маршруте нет", out.stdout)
+                self.assertTrue(self.no_gates())
+        out = self.steps_py("pass", self.p, "3", "ревью", "--by", "человек", "--note", "да")
+        self.assertEqual(out.returncode, 0, out.stdout)
+        self.assertEqual(self.history("3", "ревью")[-1]["result"], "pass")
+
+
 class SignedReportTests(Stand):
     """Ревью, аудит и приёмка — только по подписанному отчёту (подпись ставит sign.py)."""
 
