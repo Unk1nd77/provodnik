@@ -200,6 +200,21 @@ class CraftTest(unittest.TestCase):
             self.assertEqual(code, 1, command)
         self.assertFalse(os.path.exists(os.path.join(self.project, "route")))
 
+    def test_missing_folder_is_named_and_refused(self):
+        nowhere = os.path.join(self.project, "nowhere")
+        for args in (("lint", nowhere), ("match", nowhere), ("check", nowhere), ("take", nowhere, "py")):
+            code, out = self.run_main(*args)
+            self.assertEqual(code, 1, args)
+            self.assertIn(f"папки нет: {nowhere}", out, args)
+        self.assertFalse(os.path.exists(nowhere))
+
+    def test_lint_of_empty_folder_is_not_an_error(self):
+        empty = os.path.join(self.project, "empty")
+        os.makedirs(empty)
+        code, out = self.run_main("lint", empty)
+        self.assertEqual(code, 0, out)
+        self.assertIn(f"Книга пуста: {empty}", out)
+
     # ---------- что нужно проекту ----------
 
     def test_needed_by_dependency(self):
