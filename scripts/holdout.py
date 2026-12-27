@@ -49,6 +49,8 @@ def scenarios_path(project):
 
 def count(project):
     text = rules.read(scenarios_path(project))
+    # «## » в примере между строками ``` — содержимое блока кода, а не сценарий
+    text = re.sub(r"^[ \t]*(`{3,})[^`\n]*$.*?^[ \t]*\1`*[ \t]*$", "", text, flags=re.M | re.S)
     return len(re.findall(r"^##\s", text, re.M))
 
 
