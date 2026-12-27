@@ -13,7 +13,7 @@
 
 Отчёт ревью, аудита и приёмки принимается только подписанным (sign.py, holdout.py) и не
 изменённым после подписи. Запись — в `<проект>/route/gates.json`. `--report` — сохранённый ответ проверяющего (закон 8);
-для аудита обязателен `--show`: файл, который можно показать человеку (снимок, ролик, вывод команды).
+для аудита обязателен `--show`: файл в `route/show/`, который можно показать человеку (снимок, ролик, вывод команды).
 """
 import datetime
 import json
@@ -89,6 +89,8 @@ def record(project, result, step, kind, opt):
             if not opt.get("show"):
                 raise ValueError("аудит принят только с тем, что можно показать человеку: --show <файл>")
             row["show"] = inside(project, opt["show"], "--show")
+            if not row["show"].startswith("route/show/"):
+                raise ValueError(f"показ — файл в route/show/, а не {opt['show']}")
     if kind == "приёмка" and result == "pass":  # для журнала брака: что именно приняли (defects.py)
         row["commit"] = rules.git(project, "rev-parse", "HEAD")
         row["files"] = accepted_files(project)
