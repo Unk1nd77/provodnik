@@ -279,7 +279,7 @@ def accept(project, opt):
     if not public.strip():
         raise ValueError("приёмщик не отделил часть для строителя — отчёт не сохранён, повтори приёмку")
     passed = re.search(r"Пройдено:\s*(\d+)\s*из\s*(\d+)", public)
-    verdict = "принять" if re.search(r"Вердикт:\s*принять", public, re.I) else "вернуть"
+    verdict = "принять" if re.search(r"^[ \t]*Вердикт:[ \t]*принять\.?[ \t\r]*$", public, re.I | re.M) else "вернуть"
     words = words_of(project)
     why = mismatch(public, total, words, spoil) if verdict == "принять" else ""
     if verdict == "принять" and not why and TEST_TASK.search(words):  # night.acceptance: проверка программой
