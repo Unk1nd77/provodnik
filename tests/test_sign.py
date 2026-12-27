@@ -168,6 +168,23 @@ class SignTests(Stand):
                 self.assertFalse(os.path.exists(os.path.join(self.home, ".provodnik", "signed")),
                                  "без итога что-то подписано")
 
+    def test_verdict_line_in_markup_is_read(self):
+        for n, (text, verdict) in enumerate((("Находок нет.\n**ИТОГ: pass**", "pass"),
+                                             ("HIGH: дыра\n`ИТОГ: return`", "return"))):
+            with self.subTest(text=text):
+                project = self.project(f"markup-{n}")
+                out = self.review(text, project=project)
+                self.assertEqual(out.returncode, 0 if verdict == "pass" else 1, out.stdout)
+                self.assertIn(f"code-reviewer: {verdict}.", out.stdout)
+                [rel] = self.reports(project=project)
+                self.assertEqual(self.read(rel, project), text + "\n")
+                self.assertEqual(self.verify(rel, project), 0)
+                listed = self.script("sign.py", "list", project).stdout
+                self.assertRegex(listed, rf"code-reviewer +{verdict} +{rel}")
+        out = self.review("**ИТОГ: pass** и ещё строка")
+        self.assertEqual(out.returncode, 1, out.stdout)
+        self.assertEqual(self.reports(), [])
+
     def test_verdict_word_is_case_insensitive(self):
         out = self.review("Итог проверки ниже.\nИТОГ: Pass", "--step", "3")
         self.assertEqual(out.returncode, 0, out.stdout)
