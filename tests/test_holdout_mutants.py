@@ -60,6 +60,11 @@ class MismatchTest(unittest.TestCase):
         self.assertEqual(self.why("Пройдено: 4 из 4\n> было: Пройдено: 1 из 4"), "")
         self.assertIn("остальные провалены", self.why("Пройдено: 1 из 4\nпотом: Пройдено: 4 из 4"))
 
+    def test_count_above_the_total_is_rejected(self):
+        self.assertEqual(self.why("Пройдено: 5 из 4"), "пройдено 5 и не проверено 0 не дают 4")
+        self.assertEqual(self.why("Пройдено: 3 из 4\nНе проверено: 2"), "пройдено 3 и не проверено 2 не дают 4")
+        self.assertEqual(self.why("Пройдено: 2 из 4\nНе проверено: 2"), "")
+
 
 class FolderAndCountTest(unittest.TestCase):
     def setUp(self):
