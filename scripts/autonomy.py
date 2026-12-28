@@ -42,13 +42,24 @@ EVERY = 10
 FULL, SAMPLE = "полный", "выборочный"
 
 
-def load(paths):
+def load(paths, skipped=None):
+    """Записи из JSONL. Строка, которая не JSON-объект, пропускается; в список skipped, если он дан,
+    попадает её место «файл:номер»."""
     records = []
     for path in paths:
-        with open(path, encoding="utf-8") as f:
-            for line in f:
-                if line.strip():
-                    records.append(json.loads(line))
+        with open(path, "rb") as f:  # по строке: обрыв посреди буквы портит одну строку, а не весь файл
+            for number, line in enumerate(f, 1):
+                try:
+                    text = line.decode("utf-8")
+                    if not text.strip():
+                        continue
+                    record = json.loads(text)
+                except ValueError:
+                    record = None
+                if isinstance(record, dict):
+                    records.append(record)
+                elif skipped is not None:
+                    skipped.append(f"{path}:{number}")
     return records
 
 
@@ -70,9 +81,9 @@ def night_rows(root=None):
     return night.ledger_rows(root or ROOT)
 
 
-def default_records():
+def default_records(skipped=None):
     """Записи по умолчанию: задачи В1 из рабочей папки (RESULTS) и ночи с веток (night_rows)."""
-    return (load([RESULTS]) if os.path.exists(RESULTS) else []) + night_rows()
+    return (load([RESULTS], skipped) if os.path.exists(RESULTS) else []) + night_rows()
 
 
 def ref(record):
@@ -214,13 +225,19 @@ def main(argv=None):
     r.add_argument("files", nargs="*")
     r.add_argument("--need", type=int, default=NEED)
     a = p.parse_args(argv)
-    records = load(a.files) if a.files else default_records()
+    skipped = []
+    records = load(a.files, skipped) if a.files else default_records(skipped)
+    note = f"пропущено строк: {len(skipped)}" if skipped else ""
+    if note and (a.cmd != "streak" or a.json):  # stdout тут разбирают или вставляют в свод: пометка — в stderr
+        print(note, file=sys.stderr)
     if a.cmd == "report":
         print(report(records, a.need))
         return 0
     if a.cmd == "streak":
         rows = streaks(records, a.need)
         print(json.dumps(rows, ensure_ascii=False) if a.json else say_streaks(rows))
+        if note and not a.json:
+            print(note)
         return 0
     st = state(records, a.cls, a.need, a.every)
     print(json.dumps(st, ensure_ascii=False) if a.json else say(st))
