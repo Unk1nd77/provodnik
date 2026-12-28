@@ -214,7 +214,13 @@ def main(argv=None):
     r.add_argument("files", nargs="*")
     r.add_argument("--need", type=int, default=NEED)
     a = p.parse_args(argv)
-    records = load(a.files) if a.files else default_records()
+    records = [] if a.files else default_records()
+    for path in a.files:
+        try:
+            records += load([path])
+        except OSError:
+            print(f"Не сделано: {path} не читается")
+            return 2
     if a.cmd == "report":
         print(report(records, a.need))
         return 0

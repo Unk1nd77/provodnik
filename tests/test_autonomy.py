@@ -423,6 +423,18 @@ class MutantTest(unittest.TestCase):
         self.assertEqual(out.returncode, 0, out.stderr)
         self.assertIn("по аудитам с разбором", out.stdout)
 
+    def test_unreadable_records_file_is_refused_without_traceback(self):
+        import subprocess
+        with tempfile.TemporaryDirectory() as tmp:
+            for cmd in ("streak", "state", "report"):
+                for path in ("/нет/такого.jsonl", tmp):
+                    with self.subTest(cmd=cmd, path=path):
+                        out = subprocess.run([sys.executable, autonomy.__file__, cmd, path],
+                                             capture_output=True, text=True, timeout=60)
+                        self.assertEqual(out.returncode, 2, out.stderr)
+                        self.assertIn(f"Не сделано: {path} не читается", out.stdout)
+                        self.assertNotIn("Traceback", out.stdout + out.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()
