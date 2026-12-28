@@ -75,9 +75,9 @@ def verified(project, rel):
     """Подпись файла, если он подписан и не менялся после подписи; иначе None."""
     row = signatures(project).get(rel)
     path = os.path.join(project, rel)
-    if not row or not os.path.isfile(path):
+    if not isinstance(row, dict) or "sha256" not in row or not os.path.isfile(path):
         return None
-    return row if digest(path) == row.get("sha256") else None
+    return row if digest(path) == row["sha256"] else None
 
 
 def misfit(row, result, step=None):
@@ -223,6 +223,10 @@ def main():
                              "эту команду (разведчика в обход sign.py не запускай: карточку без подписи ворота не примут)")
         if args[0] == "list":
             for rel, row in sorted(signatures(project).items()):
+                if not (isinstance(row, dict) and all(isinstance(row.get(k), str)
+                                                      for k in ("sha256", "date", "role", "verdict"))):
+                    print(f"{rel} — запись подписи повреждена")
+                    continue
                 ok = "подписан" if verified(project, rel) else "ИЗМЕНЁН после подписи или удалён"
                 print(f"{row['date']}  {row['role']:18} {row['verdict']:7} {rel} — {ok}")
             return 0

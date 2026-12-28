@@ -211,6 +211,22 @@ class CliTest(test_sign.Stand):
         out = self.sign("verify", self.p, second)
         self.assertEqual((out.returncode, out.stdout), (1, f"{second}: не подписан или изменён\n"))
 
+    def test_damaged_rows_are_not_signed_and_listed_as_damaged(self):
+        store_dir = os.path.join(self.home, ".provodnik", "signed")
+        os.makedirs(store_dir, exist_ok=True)
+        for name in ("a.md", "b.md"):
+            with open(os.path.join(self.p, name), "w") as handle:
+                handle.write(name)
+        with mock.patch.object(sign, "SIGNED", store_dir):
+            with open(sign.store(self.p), "w") as handle:
+                json.dump({"a.md": "oops", "b.md": {"sha256": "x"}}, handle)
+            self.assertIsNone(sign.verified(self.p, "a.md"))
+            self.assertIsNone(sign.verified(self.p, "b.md"))
+        out = self.sign("list", self.p)
+        self.assertEqual((out.returncode, out.stdout),
+                         (0, "a.md — запись подписи повреждена\nb.md — запись подписи повреждена\n"))
+        self.assertNotIn("Traceback", out.stderr)
+
     def test_scout_prompt_and_card_verdict(self):
         self.reply("# Решение: база\n\n**Вердикт:** взять готовое\n**Работа:** выбор базы\n" + test_sign.CARD)
         out = self.sign("run", self.p, "scout", "--task", test_sign.TASK, "--step", "3")
