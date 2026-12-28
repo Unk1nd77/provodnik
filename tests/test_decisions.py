@@ -170,6 +170,31 @@ class SignatureTest(Cards):
                                              "Слова пользователя: «ставим x»\n")
         self.assertEqual([c["problems"] for c in decisions.load(self.p)], [[], []])
 
+    def test_git_history_not_checked_field_decides_who_needs_signature(self):
+        """Дату «Проверено» пишет сам строитель: задним числом подпись не обойти."""
+        def git(*args, date=None):
+            env = dict(os.environ, GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
+            if date:
+                env.update(GIT_AUTHOR_DATE=f"{date}T12:00:00", GIT_COMMITTER_DATE=f"{date}T12:00:00")
+            subprocess.run(["git", "-C", self.p, "-c", "user.name=t", "-c", "user.email=t@example.org", *args],
+                           check=True, capture_output=True, env=env, timeout=60)
+
+        git("init", "-q")
+        rel = self.put("route/decisions/001-выбор.md", card(checked="2026-12-04"))
+        problem, = decisions.load(self.p)[0]["problems"]  # не закоммичена
+        self.assertIn("не подписана разведчиком", problem)
+        git("add", rel)
+        git("commit", "-qm", "карточка", date="2026-12-04")
+        self.assertEqual(decisions.load(self.p)[0]["problems"], [])
+        # первый коммит решает: поздняя правка старую карточку новой не делает
+        self.put(rel, card(checked="2026-12-04") + "\nуточнение\n")
+        git("commit", "-qam", "правка", date=sign.SINCE)
+        self.assertEqual(decisions.load(self.p)[0]["problems"], [])
+        late = self.put("route/decisions/002-поздняя.md", card(checked="2026-12-04"))
+        git("add", late)
+        git("commit", "-qm", "поздняя", date=sign.SINCE)
+        self.assertEqual([len(c["problems"]) for c in decisions.load(self.p)], [0, 1])
+
 
 class CoveredTest(Cards):
     def cards(self, covers, problems=()):
