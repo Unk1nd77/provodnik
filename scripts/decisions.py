@@ -78,12 +78,11 @@ def craft_cards(project):
 
 
 def needs_signature(project, card):
-    """Не было в git до sign.SINCE. Поле «Проверено» пишет сам строитель, поэтому в репозитории ему не верим."""
+    """Не было в git до sign.SINCE. Поле «Проверено» пишет сам строитель, поэтому ему не верим нигде."""
     import rules
     import sign
-    if rules.git(project, "rev-parse", "--is-inside-work-tree") != "true":
-        return card["checked"] >= sign.SINCE  # без git истории нет — остаётся только дата карточки
-    # дата коммиттера каждого коммита с этим файлом; пусто (не закоммичен) — карточка новая
+    # дата коммиттера каждого коммита с этим файлом. Пусто — не закоммичен, git в проекте нет или он не
+    # отвечает: неизвестная история от подписи не освобождает
     dates = rules.git(project, "log", "--format=%cs", "--", f":(literal){card['file']}").split()
     return not dates or min(dates) >= sign.SINCE
 
