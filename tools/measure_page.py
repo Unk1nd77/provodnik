@@ -10,7 +10,7 @@
   - приёмки — записи «приёмка: pass» в файле проверок route/ (json напрямую);
   - брак и правки без отметки — `scripts/defects.py <проект> --json` отдельным процессом.
 Потом собирает страницу page.render и читает числа из её ячеек data-k. Печатает расхождения;
-код выхода 1, если они есть. Только читает папки проектов, ничего не меняет и никуда не отправляет.
+код выхода 1, если они есть, 2 — если переданного пути нет. Только читает папки проектов, ничего не меняет и никуда не отправляет.
 """
 import json
 import os
@@ -118,6 +118,10 @@ def main(argv=None):
     if not args or {"--help", "-h"} & set(argv):
         print(__doc__)
         return 0 if {"--help", "-h"} & set(argv) else 1
+    for path in args:
+        if not os.path.exists(os.path.expanduser(path)):
+            print(f"файла нет: {path}", file=sys.stderr)
+            return 2
     result = compare(args)
     if "--json" in argv:
         print(json.dumps(result, ensure_ascii=False, indent=1))
