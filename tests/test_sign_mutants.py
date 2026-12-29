@@ -128,6 +128,12 @@ class FilesTest(Temp):
         self.assertEqual(sign.next_card(self.p, "!!!"), "route/decisions/010-reshenie.md")
         self.assertEqual(sign.next_card(self.p, "я" * 60), "route/decisions/010-" + "я" * 40 + ".md")
 
+    def test_next_card_counts_only_three_digit_names(self):
+        self.put("route/decisions/2026-12-14-заметки.md", "x")
+        self.assertEqual(sign.next_card(self.p, "Очередь"), "route/decisions/001-очередь.md")
+        self.put("route/decisions/009-старое.md", "x")
+        self.assertEqual(sign.next_card(self.p, "Очередь"), "route/decisions/010-очередь.md")
+
     def test_agent_tools_from_front_matter(self):
         body, tools = sign.agent_text("critic")
         self.assertEqual(tools, ["Read", "Grep", "Glob"])

@@ -133,7 +133,7 @@ def run_claude(project, role, prompt, tools, budget):
 def next_card(project, title):
     folder = os.path.join(project, "route", "decisions")
     os.makedirs(folder, exist_ok=True)
-    numbers = [int(m.group(1)) for n in os.listdir(folder) if (m := re.match(r"(\d+)-", n))]
+    numbers = [int(m.group(1)) for n in os.listdir(folder) if (m := re.match(r"([0-9]{3})-", n))]
     slug = re.sub(r"[^\w]+", "-", title.lower()).strip("-")[:40] or "reshenie"
     return os.path.join("route", "decisions", f"{max(numbers, default=0) + 1:03d}-{slug}.md")
 
