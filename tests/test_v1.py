@@ -221,6 +221,17 @@ class RunTest(unittest.TestCase):
             self.assertEqual(v1.read(9, ask=lambda prompt: ""), 1)
 
 
+class ReadArgsTest(unittest.TestCase):
+    def test_read_without_number_or_with_non_number_prints_help(self):
+        for args in (["read"], ["read", "x"]):
+            with self.subTest(args=args):
+                got = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "v1.py"), *args],
+                                     capture_output=True, text=True, timeout=60)
+                self.assertEqual(got.returncode, 1)
+                self.assertIn("python3 tools/v1.py read <номер>", got.stdout)
+                self.assertNotIn("Traceback", got.stdout + got.stderr)
+
+
 class RerunTest(unittest.TestCase):
     """В4: задачи, принятые при N < M, надо перегнать и разобрать — запись провалов и перегон записанного."""
 
