@@ -278,6 +278,30 @@ class RerunTest(unittest.TestCase):
         self.assertEqual(v1.latest()[0]["verdict"], "вернуть")
 
 
+class UnknownTaskTest(unittest.TestCase):
+    """Номер не из плана и нечисло в `run` — сообщение и код 1 до любой работы."""
+
+    def refuses(self, call, name):
+        out = io.StringIO()
+        with mock.patch.object(v1, "tasks", return_value={5: "правка"}), \
+                mock.patch.object(v1, "run_one") as run_one, \
+                mock.patch.object(v1, "sh") as sh, \
+                mock.patch.object(v1, "secret_plan") as secret_plan, \
+                contextlib.redirect_stdout(out):
+            self.assertEqual(call(), 1)
+        self.assertIn(f"задачи {name} в плане нет", out.getvalue())
+        for work in (run_one, sh, secret_plan):
+            work.assert_not_called()
+
+    def test_number_outside_the_plan(self):
+        self.refuses(lambda: v1.run([999]), 999)
+        self.refuses(lambda: v1.run([5, 999], again=True), 999)  # и годная задача рядом не начата
+
+    def test_not_a_number(self):
+        self.refuses(lambda: v1.main(["run", "abc"]), "abc")
+        self.refuses(lambda: v1.main(["run", "--again", "5", "abc"]), "abc")
+
+
 V1_FROZEN = os.path.join(ROOT, "tests", "data", "v1-results-2026-12-14.jsonl")
 
 

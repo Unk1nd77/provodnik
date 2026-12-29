@@ -268,9 +268,18 @@ def run_one(n, words, planted, base):
     return log
 
 
+def unknown_task(n):
+    print(f"задачи {n} в плане нет")
+    return 1
+
+
 def run(only, again=False):
+    all_tasks = tasks()
+    for n in only:  # весь список — до git, секретного плана и первой задачи
+        if n not in all_tasks:
+            return unknown_task(n)
     base = sh(["git", "rev-parse", "HEAD"], ROOT).stdout.strip()
-    plan, all_tasks, finished = secret_plan(), tasks(), done()
+    plan, finished = secret_plan(), done()
     for n in only or sorted(all_tasks):
         if n in finished and not again:
             continue
@@ -356,16 +365,28 @@ def clean():
     return 0
 
 
-if __name__ == "__main__":
-    mode = sys.argv[1] if len(sys.argv) > 1 else ""
+def main(argv=None):
+    argv = sys.argv[1:] if argv is None else argv
+    mode = argv[0] if argv else ""
     if mode == "run":
-        args = sys.argv[2:]
-        sys.exit(run([int(a) for a in args if a != "--again"], again="--again" in args))
+        numbers = []
+        for arg in argv[1:]:
+            if arg == "--again":
+                continue
+            try:
+                numbers.append(int(arg))
+            except ValueError:
+                return unknown_task(arg)
+        return run(numbers, again="--again" in argv)
     if mode == "report":
-        sys.exit(report())
+        return report()
     if mode == "read":
-        sys.exit(read(int(sys.argv[2])))
+        return read(int(argv[1]))
     if mode == "clean":
-        sys.exit(clean())
+        return clean()
     print(__doc__)
-    sys.exit(1)
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
