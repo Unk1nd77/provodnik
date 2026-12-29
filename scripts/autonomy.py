@@ -214,6 +214,9 @@ def main(argv=None):
     r.add_argument("files", nargs="*")
     r.add_argument("--need", type=int, default=NEED)
     a = p.parse_args(argv)
+    if a.need < 1:
+        print("--need ждёт число больше нуля", file=sys.stderr)
+        return 2
     records = load(a.files) if a.files else default_records()
     if a.cmd == "report":
         print(report(records, a.need))

@@ -6,7 +6,7 @@ import sys
 import tempfile
 import unittest
 import unittest.mock
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scripts"))
 import autonomy  # noqa: E402
@@ -138,6 +138,26 @@ class StreakTest(unittest.TestCase):
             with redirect_stdout(out):
                 autonomy.main(["streak", path])
             self.assertEqual(out.getvalue().strip(), "Ц1: записей нет.")
+
+
+class NeedTest(unittest.TestCase):
+    def run_cli(self, *args):
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            code = autonomy.main(list(args))
+        return code, out.getvalue(), err.getvalue()
+
+    def test_need_below_one_is_refused_and_one_works(self):
+        for cmd in ("state", "streak", "report"):
+            for need in ("0", "-3"):
+                with self.subTest(cmd=cmd, need=need):
+                    code, out, err = self.run_cli(cmd, "--need", need, V1_FROZEN)
+                    self.assertEqual(code, 2)
+                    self.assertNotIn("выполнен", out + err)
+                    self.assertIn("--need ждёт число больше нуля", err)
+        code, out, err = self.run_cli("streak", "--need", "1", V1_FROZEN)
+        self.assertEqual((code, err), (0, ""))
+        self.assertIn("Ц1 выполнен", out)
 
 
 def night(i, **kw):
