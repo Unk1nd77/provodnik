@@ -95,6 +95,20 @@ class FolderAndCountTest(unittest.TestCase):
             handle.write("# Сценарии\n## Первый\nтекст ## не заголовок\n### подзаголовок\n##Слитно\n## Второй\n")
         self.assertEqual(holdout.count(project), 2)
 
+    def test_count_skips_headings_inside_code_blocks(self):
+        project = os.path.join(self.base, "p")
+        os.makedirs(holdout.folder(project))
+        for text, expected in (
+                ("## Один\n```\n## комментарий\n```\n", 1),
+                ("## Один\n  ```sh\n## комментарий\n  ```\n## Два\n```\n## ещё\n```\n## Три\n", 3),
+                ("## Один\n````md\n```\n## комментарий\n```\n````\n## Два\n", 2),
+                ("## Один\n```не блок``` в строке\n## Два\n```\nкод\n```\n", 2),
+                ("## Один\n```\nне закрыт\n## Два\n", 2)):
+            with self.subTest(text=text):
+                with open(holdout.scenarios_path(project), "w", encoding="utf-8") as handle:
+                    handle.write(text)
+                self.assertEqual(holdout.count(project), expected)
+
 
 class AcceptVerdictTest(test_holdout.Stand):
     """Вердикт берётся только из части для строителя, словом «принять», и проверяется счётом."""
