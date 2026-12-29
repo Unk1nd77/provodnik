@@ -77,10 +77,20 @@ def craft_cards(project):
              "text": "", "problems": []} for rid in have if rid in entries]
 
 
+def needs_signature(project, card):
+    """Не было в git до sign.SINCE. Поле «Проверено» пишет сам строитель, поэтому ему не верим нигде."""
+    import rules
+    import sign
+    # дата коммиттера каждого коммита с этим файлом. Пусто — не закоммичен, git в проекте нет или он не
+    # отвечает: неизвестная история от подписи не освобождает
+    dates = rules.git(project, "log", "--format=%cs", "--", f":(literal){card['file']}").split()
+    return not dates or min(dates) >= sign.SINCE
+
+
 def signature(project, card):
     """С даты подписей карточку пишет разведчик через sign.py, а не строитель; правка после — снимает подпись."""
     import sign
-    if card["verdict"] == "по слову пользователя" or card["checked"] < sign.SINCE:
+    if card["verdict"] == "по слову пользователя" or not needs_signature(project, card):
         return []
     if sign.verified(project, card["file"]):
         return []

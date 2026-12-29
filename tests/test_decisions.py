@@ -68,8 +68,17 @@ class Cards(unittest.TestCase):
             handle.write(text)
         return rel
 
+    def commit_old(self):
+        """Карточки проекта были в git до даты подписей: без такой истории подпись нужна любой карточке."""
+        env = dict(os.environ, GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1",
+                   GIT_AUTHOR_DATE=f"{OLD}T12:00:00", GIT_COMMITTER_DATE=f"{OLD}T12:00:00")
+        for args in (["init", "-q"], ["add", "-A"], ["commit", "-qm", "старое", "--allow-empty"]):
+            subprocess.run(["git", "-C", self.p, "-c", "user.name=t", "-c", "user.email=t@example.org", *args],
+                           check=True, capture_output=True, env=env, timeout=60)
+
     def problems(self, text):
         self.put("route/decisions/001-x.md", text)
+        self.commit_old()
         cards = [c for c in decisions.load(self.p) if c["file"].endswith("001-x.md")]
         return cards[0]["problems"]
 
@@ -77,6 +86,7 @@ class Cards(unittest.TestCase):
 class FieldsTest(Cards):
     def test_good_card(self):
         self.put("route/decisions/001-x.md", card(covers="pypi:requests; `src/net/`, —"))
+        self.commit_old()
         loaded, = decisions.load(self.p)
         self.assertEqual(loaded["problems"], [])
         self.assertEqual(loaded["covers"], ["pypi:requests", "src/net/"])
@@ -168,7 +178,49 @@ class SignatureTest(Cards):
         self.put("route/decisions/001-x.md", card(checked="2026-12-04"))
         self.put("route/decisions/002-y.md", "Вердикт: по слову пользователя\nПокрывает: npm:x\nПроверено: 2026-12-10\n"
                                              "Слова пользователя: «ставим x»\n")
+        self.commit_old()
         self.assertEqual([c["problems"] for c in decisions.load(self.p)], [[], []])
+
+    def test_without_git_checked_field_does_not_excuse_from_signature(self):
+        rel = self.put("route/decisions/001-x.md", card(checked="2026-12-04"))
+        problem, = decisions.load(self.p)[0]["problems"]
+        self.assertIn("не подписана разведчиком", problem)
+        sign.stamp(self.p, rel, "scout", "pass")
+        self.assertEqual(decisions.load(self.p)[0]["problems"], [])
+
+    def test_silent_git_does_not_excuse_from_signature(self):
+        self.put("route/decisions/001-x.md", card(checked="2026-12-04"))
+        self.commit_old()
+        self.assertEqual(decisions.load(self.p)[0]["problems"], [])
+        for error in (subprocess.TimeoutExpired("git", 5), FileNotFoundError("git")):
+            with self.subTest(error=type(error).__name__), mock.patch("subprocess.run", side_effect=error):
+                problem, = decisions.load(self.p)[0]["problems"]
+                self.assertIn("не подписана разведчиком", problem)
+
+    def test_git_history_not_checked_field_decides_who_needs_signature(self):
+        """Дату «Проверено» пишет сам строитель: задним числом подпись не обойти."""
+        def git(*args, date=None):
+            env = dict(os.environ, GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
+            if date:
+                env.update(GIT_AUTHOR_DATE=f"{date}T12:00:00", GIT_COMMITTER_DATE=f"{date}T12:00:00")
+            subprocess.run(["git", "-C", self.p, "-c", "user.name=t", "-c", "user.email=t@example.org", *args],
+                           check=True, capture_output=True, env=env, timeout=60)
+
+        git("init", "-q")
+        rel = self.put("route/decisions/001-выбор.md", card(checked="2026-12-04"))
+        problem, = decisions.load(self.p)[0]["problems"]  # не закоммичена
+        self.assertIn("не подписана разведчиком", problem)
+        git("add", rel)
+        git("commit", "-qm", "карточка", date="2026-12-04")
+        self.assertEqual(decisions.load(self.p)[0]["problems"], [])
+        # первый коммит решает: поздняя правка старую карточку новой не делает
+        self.put(rel, card(checked="2026-12-04") + "\nуточнение\n")
+        git("commit", "-qam", "правка", date=sign.SINCE)
+        self.assertEqual(decisions.load(self.p)[0]["problems"], [])
+        late = self.put("route/decisions/002-поздняя.md", card(checked="2026-12-04"))
+        git("add", late)
+        git("commit", "-qm", "поздняя", date=sign.SINCE)
+        self.assertEqual([len(c["problems"]) for c in decisions.load(self.p)], [0, 1])
 
 
 class CoveredTest(Cards):
@@ -229,6 +281,7 @@ class UncoveredTest(Cards):
         with open(os.path.join(self.p, "logo.png"), "wb") as handle:
             handle.write(b"\x89PNG\r\n\x1a\n\xff\xd8" * 50)  # двоичный файл не роняет обход
         self.put("src/locked.py", "x\n" * 200)
+        self.commit_old()
         with unreadable(os.path.join(self.p, "src", "locked.py")):
             self.assertEqual(decisions.uncovered(self.p), (["pypi:flask"], [os.path.join("src", "big.py")]))
         self.assertEqual(decisions.uncovered(self.p, [])[0], ["pypi:requests", "pypi:flask"])  # даны карточки — диск не читается
@@ -256,6 +309,7 @@ class UncoveredTest(Cards):
     def test_check_passes_when_everything_is_covered(self):
         self.put("requirements.txt", "requests\n")
         self.put("route/decisions/001-x.md", card())
+        self.commit_old()
         self.assertEqual(self.run_cli("check").returncode, 0)
         self.put("route/decisions/002-y.md", card(verdict="подумать", covers="pypi:other"))
         self.assertEqual(self.run_cli("check").returncode, 1)
