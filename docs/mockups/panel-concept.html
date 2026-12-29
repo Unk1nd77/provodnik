@@ -62,8 +62,8 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;paddin
 .fl{padding:1px 0;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fl.top{color:var(--ink);font-weight:500}
 .fl b{font-variant-numeric:tabular-nums;font-weight:600;margin-right:8px}
-.caret{display:inline-block;width:7px;height:14px;background:var(--ok);margin-left:6px;vertical-align:-2px;animation:blink 1s steps(2) infinite}
-@keyframes blink{50%{opacity:0}}
+.dot{width:8px;height:8px;border-radius:50%;background:#fff;animation:breathe 1.8s ease-in-out infinite;will-change:opacity}
+@keyframes breathe{0%,100%{opacity:1}50%{opacity:.25}}
 .goal{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:14px 16px;margin-bottom:10px}
 .gt{font-size:16px;margin-bottom:10px} .gt b{font-size:26px;font-weight:700;margin-right:6px}
 .gs{margin-top:10px;font-size:14px}
@@ -71,7 +71,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;paddin
 .nrow:hover{background:#22262d}
 .nd{font-weight:700;font-variant-numeric:tabular-nums}
 @media (max-width:760px){.acards{grid-template-columns:minmax(0,1fr)}}
-@media (prefers-reduced-motion:reduce){.caret{animation:none}}
+@media (prefers-reduced-motion:reduce){.dot{animation:none}}
 .axis{display:grid;grid-template-columns:150px minmax(0,1fr) 250px 18px;gap:12px;padding:6px 6px 0;font-size:12px;color:var(--ink2)}
 .axis div{display:flex;justify-content:space-between}
 
@@ -219,7 +219,7 @@ function page(){
   const order={bad:0,stuck:1,ok:2,idle:3};
   const agents='<section class="panel c8" id="agents"><h2>Агенты сейчас</h2><div class="acards">'+
    [...AGENTS].sort((a,b)=>order[a.st]-order[b.st]).map(a=>{const cur=a.steps.findIndex(x=>x[1]===2),done=a.steps.filter(x=>x[1]===1).length;
-    return '<button type="button" class="ac '+a.st+'" data-agent="'+a.id+'"><div class="ah"><span class="an">'+e(a.n)+'</span><span class="pill '+a.st+'">'+WORD2[a.st]+'</span><span class="tm" id="tm-'+a.id+'"></span></div>'+
+    return '<button type="button" class="ac '+a.st+'" data-agent="'+a.id+'"><div class="ah"><span class="an">'+e(a.n)+'</span><span class="pill '+a.st+'">'+(a.st==='ok'?'<i class="dot"></i>':'')+WORD2[a.st]+'</span><span class="tm" id="tm-'+a.id+'"></span></div>'+
      '<div class="doing">'+e(a.doing)+'</div>'+
      (a.st==='idle'?'':'<div class="prog"><div class="track"><div class="fill '+a.st+'" style="width:'+Math.round((done+(cur>=0?.5:0))/a.steps.length*100)+'%"></div></div><span>Шаг '+(cur>=0?cur+1:done)+' из '+a.steps.length+(cur>=0?': '+e(a.steps[cur][0]):'')+'</span></div>')+
      '<div class="feed" id="fd-'+a.id+'"></div></button>'}).join('')+'</div></section>';
@@ -241,7 +241,7 @@ function hhmm(){const d=new Date();return String(d.getHours()).padStart(2,'0')+'
 const feeds={};
 function paintLive(){
   for(const id in LIVE){const t=$('tm-'+id);if(t)t.textContent='идёт '+clock(LIVE[id].el);
-    const f=$('fd-'+id);if(f)f.innerHTML=(feeds[id]||[]).map((x,i)=>'<div class="fl'+(i?'':' top')+'"><b>'+x[0]+'</b>'+e(x[1])+(i?'':'<i class="caret"></i>')+'</div>').join('')}
+    const f=$('fd-'+id),key=(feeds[id]||[]).length?feeds[id][0][0]:'';if(f&&f.dataset.k!==key){f.dataset.k=key;f.innerHTML=(feeds[id]||[]).map((x,i)=>'<div class="fl'+(i?'':' top')+'"><b>'+x[0]+'</b>'+e(x[1])+'</div>').join('')}}
   for(const id in STILL){const f=$('fd-'+id);if(f)f.innerHTML=STILL[id].map(x=>'<div class="fl">'+e(x)+'</div>').join('')}
 }
 let tick=0;
