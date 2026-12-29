@@ -20,6 +20,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HOOKS = os.path.join(ROOT, "scripts", "hooks")
@@ -413,6 +414,24 @@ class JournalTests(Stand):
         with open(path, "w") as handle:
             handle.write("def f(data):\n    value = data.get('x')\n")
         self.assertTrue(journal.fixed(line, hooks))
+
+    def test_crash_in_library_is_placed_at_hook_line(self):
+        """Ошибка из библиотеки: место сбоя — строка файла из папки хуков, а не из json/decoder.py."""
+        sys.path.insert(0, HOOKS)
+        import journal
+        hooks = os.path.join(self.home, "hooks")
+        path = self.put("broken.py", "import json\n\ndef f():\n    return json.loads('')\n", base=hooks)
+        space = {}
+        with open(path) as handle:
+            exec(compile(handle.read(), path, "exec"), space)
+        with mock.patch.object(journal, "HOOKS", hooks), \
+                mock.patch.object(journal, "PATH", os.path.join(self.state, "hook-errors.log")):
+            try:
+                space["f"]()
+            except ValueError:
+                journal.crashed("broken")
+        self.assertIn("JSONDecodeError", self.journal())
+        self.assertIn(" @ return json.loads('') [", self.journal())
 
     def test_no_journal_no_line(self):
         self.assertNotIn("падали", self.start())
