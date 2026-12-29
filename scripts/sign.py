@@ -36,7 +36,8 @@ SINCE = "2026-12-05"  # записи и карточки с этой даты п
 # аудит — auditor; приёмка — holdout.py, роль «приёмщик»). Разведчик (scout) и критик (critic) шаги не проходят.
 # Сверяют steps.record (при записи) и rules.unsigned (при проверке переходов, в том числе старых записей).
 KIND_ROLES = {"ревью": ("code-reviewer", "security-reviewer"), "аудит": ("auditor",), "приёмка": ("приёмщик",)}
-VERDICT = re.compile(r"ИТОГ:\s*(pass|return)\s*$", re.IGNORECASE)
+# Разметка вокруг итога (**жирный**, *курсив*, _подчёркивания_, `код`) итог не отменяет; после него — только она.
+VERDICT = re.compile(r"ИТОГ[*_`]*:[\s*_`]*(pass|return)[*_` \t]*$", re.IGNORECASE)
 
 
 def store(project):
