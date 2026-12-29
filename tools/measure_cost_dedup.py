@@ -74,6 +74,9 @@ def main(argv=None):
         until = argv[i + 1].replace("+00:00", "Z")
         del argv[i:i + 2]
     args = [a for a in argv if not a.startswith("--")]
+    if not args:
+        print(__doc__)
+        return 1
     result = measure(args[0], until)
     if "--json" in argv:
         print(json.dumps(result, ensure_ascii=False))
