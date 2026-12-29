@@ -106,6 +106,14 @@ def mutant(source, site):
     return ast.unparse(ast.fix_missing_locations(tree)) + "\n"
 
 
+def has_rev(rev, root=ROOT):
+    """Есть ли в репозитории дерево ревизии rev. Два шага: полный несуществующий хеш rev-parse принимает на слово."""
+    found = subprocess.run(["git", "-C", root, "rev-parse", "--verify", "--quiet", "--end-of-options", rev],
+                           capture_output=True, text=True)
+    return found.returncode == 0 and subprocess.run(
+        ["git", "-C", root, "cat-file", "-e", found.stdout.strip() + "^{tree}"], capture_output=True).returncode == 0
+
+
 def export(rev, into, root=ROOT):
     os.makedirs(into)
     archive = subprocess.run(["git", "-C", root, "archive", rev], capture_output=True, check=True).stdout
@@ -187,6 +195,9 @@ def main(argv=None):
     parser.add_argument("--list", action="store_true")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
+    if not has_rev(args.rev):
+        print(f"ревизии {args.rev} нет", file=sys.stderr)
+        return 2
     result = measure(args.target, args.modules, args.rev, args.jobs, args.timeout, budget=args.budget)
     if args.json:
         print(json.dumps(result, ensure_ascii=False))
