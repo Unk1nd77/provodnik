@@ -130,6 +130,17 @@ class StreakTest(unittest.TestCase):
             autonomy.main(["streak", "--json", "--need", "1", V1_FROZEN])  # данные В1, без живых веток ночей
         self.assertTrue(json.loads(out.getvalue())[0]["done"])
 
+    def test_broken_lines_are_skipped_and_counted(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "r.jsonl")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write("x\n[1]\n" + json.dumps(clean(1), ensure_ascii=False) + "\n")
+            out = io.StringIO()
+            with redirect_stdout(out):
+                self.assertEqual(autonomy.main(["streak", path]), 0)
+        self.assertIn("1 из 59 по аудитам с разбором", out.getvalue())
+        self.assertIn("пропущено строк: 2", out.getvalue())
+
     def test_empty_file_says_so(self):
         with tempfile.TemporaryDirectory() as d:
             path = os.path.join(d, "r.jsonl")
