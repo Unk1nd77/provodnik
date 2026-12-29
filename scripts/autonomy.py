@@ -225,6 +225,9 @@ def main(argv=None):
     r.add_argument("files", nargs="*")
     r.add_argument("--need", type=int, default=NEED)
     a = p.parse_args(argv)
+    if a.need < 1:
+        print("--need ждёт число больше нуля", file=sys.stderr)
+        return 2
     skipped = []
     records = [] if a.files else default_records(skipped)
     for path in a.files:
