@@ -4,292 +4,303 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Панель цеха — набросок</title>
-<meta name="claude:search" content="Набросок панели управления цехом ИИ-агентов на примерных данных. Слева разделы: вопросы владельцу, журнал диспетчера, офис со столами агентов, доска задач, сетка ночных прогонов, долги. Нажатие на строку открывает панель деталей справа. Похоже на трекер задач и экран конвейера сборки.">
+<meta name="claude:search" content="Набросок пульта цеха ИИ-агентов на примерных данных. План цеха: столы сессий с тем, что каждая делает, ночной конвейер по ролям и лента смены по часам. Справа вопросы владельцу и журнал диспетчера; нажатие на стол открывает его карточку. Тёмный пульт в заводской графике: узкий гротеск, сигнальный жёлтый.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Sofia+Sans+Extra+Condensed:wght@500;700;800&display=swap" rel="stylesheet">
 <style>
-/* Раскладка: слева разделы, в центре один список/доска/сетка, справа выезжает панель деталей. Цвет — только для отклонений. */
+/* Пульт цеха. Одна тема: графит и кость. Единственный сигнал — жёлтая лента «нужен взгляд»; красный только у остановленного.
+   Раскладка: слева план цеха (столы → конвейер → лента смены), справа узкий пост «к вам» / карточка стола. */
 :root{
-  --bg:#f5f6f8; --panel:#ffffff; --line:#e1e4ea; --ink:#171a21; --ink2:#5b6472; --ink3:#8b93a1;
-  --accent:#3451c6; --accent-bg:#e9edfb; --hover:#eef0f4;
-  --warn:#9a5b00; --warn-bg:#fdf1d9; --bad:#b3261e; --bad-bg:#fde8e6; --ok:#1c7a4a; --ok-bg:#e2f4ea;
-  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif; --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+  --bg:#131211; --floor:#191817; --raise:#211f1d; --line:#33302c; --line2:#48443e;
+  --ink:#ece7db; --ink2:#a9a295; --ink3:#6e695f;
+  --haz:#f2b705; --stop:#e4574c;
+  --disp:"Sofia Sans Extra Condensed","Arial Narrow",sans-serif;
+  --text:"Golos Text",system-ui,-apple-system,sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,Menlo,monospace;
+  color-scheme:dark;
 }
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  --bg:#111318; --panel:#191c23; --line:#2a2f3a; --ink:#e8eaef; --ink2:#a0a8b6; --ink3:#727a88;
-  --accent:#8ea2ff; --accent-bg:#232a47; --hover:#20242d;
-  --warn:#f0b454; --warn-bg:#3a2d12; --bad:#ff8a80; --bad-bg:#3d1d1b; --ok:#6fd19b; --ok-bg:#163326; color-scheme:dark;}}
-:root[data-theme="dark"]{
-  --bg:#111318; --panel:#191c23; --line:#2a2f3a; --ink:#e8eaef; --ink2:#a0a8b6; --ink3:#727a88;
-  --accent:#8ea2ff; --accent-bg:#232a47; --hover:#20242d;
-  --warn:#f0b454; --warn-bg:#3a2d12; --bad:#ff8a80; --bad-bg:#3d1d1b; --ok:#6fd19b; --ok-bg:#163326; color-scheme:dark;}
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
-body{background:var(--bg);color:var(--ink);font:14px/1.45 var(--sans)}
-button{font:inherit;color:inherit;cursor:pointer}
-:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
-.app{display:grid;grid-template-columns:208px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);height:100%}
-.app.open{grid-template-columns:208px minmax(0,1fr) 420px}
-.side{grid-row:1/3;background:var(--panel);border-right:1px solid var(--line);padding:14px 10px;display:flex;flex-direction:column;gap:2px;overflow:auto}
-.brand{font-weight:600;font-size:15px;padding:4px 8px 12px}
-.brand small{display:block;font-weight:400;color:var(--ink3);font-size:12px}
-.nav{display:flex;align-items:center;gap:8px;width:100%;border:0;background:none;text-align:left;padding:7px 8px;border-radius:6px;color:var(--ink2)}
-.nav:hover{background:var(--hover)}
-.nav[aria-current="page"]{background:var(--accent-bg);color:var(--ink);font-weight:500}
-.nav .cnt{margin-left:auto;font-size:12px;color:var(--ink3);font-variant-numeric:tabular-nums}
-.nav .cnt.hot{background:var(--accent);color:var(--panel);border-radius:9px;padding:0 7px;font-weight:500}
-.side .foot{margin-top:auto;color:var(--ink3);font-size:12px;padding:8px}
-.health{background:var(--panel);border-bottom:1px solid var(--line);padding:9px 20px;display:flex;gap:18px;flex-wrap:wrap;font-size:13px;color:var(--ink2)}
-.health b{color:var(--ink);font-weight:500}
-.health .mock{margin-left:auto;color:var(--ink3)}
-main{overflow:auto;padding:20px 20px 40px;min-width:0}
-h1{font-size:19px;font-weight:600;margin:0 0 2px}
-.lead{color:var(--ink2);margin:0 0 16px;max-width:70ch}
-h2{font-size:12px;font-weight:500;color:var(--ink3);margin:18px 0 4px;letter-spacing:.02em}
-.list{background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow:hidden}
-.row{display:grid;gap:12px;align-items:center;width:100%;border:0;border-top:1px solid var(--line);background:none;text-align:left;padding:10px 14px}
-.row:first-child{border-top:0}
-button.row:hover{background:var(--hover)}
-.row[aria-selected="true"]{background:var(--accent-bg)}
-.t{font-weight:500}
-.s{color:var(--ink2);font-size:13px}
-.m{color:var(--ink3);font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
-.st{display:inline-flex;align-items:center;gap:6px;font-size:12px;white-space:nowrap;color:var(--ink2)}
-.st.warn{color:var(--warn)} .st.bad{color:var(--bad)} .st.ok{color:var(--ok)}
-.chip{font-size:12px;padding:1px 8px;border-radius:10px;background:var(--hover);color:var(--ink2);white-space:nowrap;justify-self:start}
-.chip.warn{background:var(--warn-bg);color:var(--warn)} .chip.bad{background:var(--bad-bg);color:var(--bad)} .chip.ok{background:var(--ok-bg);color:var(--ok)} .chip.acc{background:var(--accent-bg);color:var(--accent)}
-code,.mono{font-family:var(--mono);font-size:12px}
-.nums{display:flex;gap:28px;flex-wrap:wrap;margin:0 0 14px}
-.nums div b{display:block;font-size:22px;font-weight:600;font-variant-numeric:tabular-nums}
-.nums div span{color:var(--ink2);font-size:13px}
-.board{display:grid;grid-template-columns:repeat(5,minmax(150px,1fr));gap:10px;overflow-x:auto}
-.colh{font-size:13px;color:var(--ink2);padding:0 2px 6px;display:flex;justify-content:space-between}
-.card{display:block;width:100%;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:9px 10px;margin-bottom:8px}
-.card:hover{border-color:var(--ink3)}
-.card[aria-selected="true"]{border-color:var(--accent);background:var(--accent-bg)}
-.grid{background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow-x:auto}
-table{border-collapse:collapse;width:100%}
-th,td{padding:8px 10px;border-top:1px solid var(--line);text-align:center;font-weight:400;font-size:13px}
-thead th{border-top:0;color:var(--ink3);font-size:12px}
-th.role{text-align:left;min-width:230px}
-th.role small{display:block;color:var(--ink3)}
-td button{border:0;background:none;width:100%;padding:4px;border-radius:5px}
-td button:hover{background:var(--hover)}
-td button[aria-selected="true"]{background:var(--accent-bg)}
-.g-ok{color:var(--ok)} .g-ret{color:var(--warn)} .g-stop{color:var(--bad)} .g-no{color:var(--ink3)}
-aside{grid-row:1/3;background:var(--panel);border-left:1px solid var(--line);display:none;flex-direction:column;min-width:0}
-.app.open aside{display:flex}
-.ah{padding:14px 16px 10px;border-bottom:1px solid var(--line)}
-.ah .x{float:right;border:0;background:none;color:var(--ink3);font-size:18px;line-height:1;padding:2px 6px;border-radius:5px}
-.ah .x:hover{background:var(--hover)}
-.ah h3{margin:0 0 4px;font-size:16px;font-weight:600;text-wrap:balance}
-.tabs{display:flex;gap:2px;padding:8px 12px 0;border-bottom:1px solid var(--line)}
-.tab{border:0;background:none;padding:6px 10px;color:var(--ink2);border-bottom:2px solid transparent;font-size:13px}
-.tab[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent);font-weight:500}
-.ab{padding:14px 16px;overflow:auto;flex:1}
-.ab p{margin:0 0 10px}
-.ab ul{margin:0 0 12px;padding:0;list-style:none}
-.ab li{padding:5px 0;border-top:1px solid var(--line);font-size:13px}
-.ab li:first-child{border-top:0}
-.step{display:flex;gap:8px}
-.step.now{font-weight:500} .step.todo{color:var(--ink3)}
-.af{border-top:1px solid var(--line);padding:12px 16px;display:flex;gap:8px;flex-wrap:wrap}
-.btn{border:1px solid var(--line);background:var(--panel);border-radius:6px;padding:6px 12px}
-.btn:hover{border-color:var(--ink3)}
-.btn.pri{background:var(--ink);color:var(--panel);border-color:var(--ink)}
-.btn kbd{font-family:var(--mono);font-size:11px;color:var(--ink3);margin-right:6px}
-.btn.pri kbd{color:inherit;opacity:.7}
-.ask{flex:1;min-width:140px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:6px;padding:6px 10px;font:inherit}
-.note{color:var(--ink3);font-size:12px;margin-top:8px}
-.empty{padding:28px;text-align:center;color:var(--ink2)}
-@media (max-width:1100px){.app.open{grid-template-columns:208px minmax(0,1fr)} .app.open aside{position:fixed;inset:0 0 0 auto;width:min(420px,100%);box-shadow:-8px 0 30px rgba(0,0,0,.25);z-index:5}}
-@media (max-width:760px){.app,.app.open{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr)} .side{grid-row:auto;flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line);padding:8px} .brand,.side .foot{display:none} .nav{width:auto;white-space:nowrap} .row{grid-template-columns:minmax(0,1fr)!important} main{padding:16px}}
+body{background:var(--bg);color:var(--ink);font:14px/1.45 var(--text);-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;cursor:pointer;background:none;border:0;padding:0;text-align:left}
+:focus-visible{outline:2px solid var(--haz);outline-offset:2px}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.cap{font-family:var(--disp);font-weight:700;text-transform:uppercase;letter-spacing:.06em}
+
+.bar{display:flex;align-items:center;gap:28px;padding:0 24px;height:56px;border-bottom:1px solid var(--line);background:var(--bg)}
+.mark{font-family:var(--disp);font-weight:800;font-size:34px;letter-spacing:.04em;line-height:1}
+.mark small{font-family:var(--text);font-weight:400;font-size:12px;letter-spacing:0;color:var(--ink3);margin-left:10px}
+.tabs{display:flex;gap:4px;align-self:stretch}
+.tabs button{padding:0 14px;color:var(--ink2);border-bottom:2px solid transparent;font-family:var(--disp);font-weight:700;font-size:19px;letter-spacing:.06em;text-transform:uppercase}
+.tabs button:hover{color:var(--ink)}
+.tabs button[aria-current="page"]{color:var(--ink);border-bottom-color:var(--ink)}
+.tabs sup{font-family:var(--mono);font-size:11px;color:var(--ink3);margin-left:5px;letter-spacing:0}
+.vitals{margin-left:auto;display:flex;gap:26px;color:var(--ink2);font-size:13px;flex-wrap:wrap}
+.vitals b{color:var(--ink);font-weight:500}
+.vitals .live::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--ink);margin-right:8px;vertical-align:1px;animation:pulse 2.4s infinite}
+@keyframes pulse{50%{opacity:.25}}
+
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) 392px;height:calc(100% - 56px)}
+.floor{overflow:auto;padding:22px 24px 48px}
+.post{border-left:1px solid var(--line);background:var(--floor);overflow:auto;display:flex;flex-direction:column}
+
+.zone{display:flex;align-items:baseline;gap:14px;margin:0 0 12px}
+.zone h2{margin:0;font-family:var(--disp);font-weight:800;font-size:26px;letter-spacing:.05em;text-transform:uppercase;line-height:1}
+.zone span{color:var(--ink3);font-size:13px}
+.zone+*{margin-bottom:34px}
+
+.desks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.desk{display:flex;flex-direction:column;gap:10px;background:var(--floor);border:1px solid var(--line);padding:14px 16px 12px 22px;position:relative;min-height:168px;width:100%}
+.desk::before{content:"";position:absolute;left:0;top:0;bottom:0;width:6px;background:var(--line2)}
+.desk.run::before{background:var(--ink)}
+.desk.haz::before{background:repeating-linear-gradient(135deg,var(--haz) 0 6px,var(--bg) 6px 12px)}
+.desk.stop::before{background:var(--stop)}
+.desk.idle{border-style:dashed;background:none}
+.desk:hover{border-color:var(--line2)}
+.desk[aria-pressed="true"]{border-color:var(--ink);background:var(--raise)}
+.dh{display:flex;align-items:baseline;gap:10px}
+.dh .no{font-family:var(--mono);font-size:11px;color:var(--ink3)}
+.dh .name{font-family:var(--disp);font-weight:700;font-size:24px;letter-spacing:.04em;text-transform:uppercase;line-height:1}
+.tag{margin-left:auto;font-family:var(--mono);font-size:11px;padding:2px 7px;border:1px solid var(--line2);color:var(--ink2);white-space:nowrap}
+.tag.haz{border-color:var(--haz);color:var(--haz)} .tag.stop{border-color:var(--stop);color:var(--stop)} .tag.run{border-color:var(--ink);color:var(--ink)}
+.now{color:var(--ink);min-height:2.9em}
+.idle .now{color:var(--ink2)}
+.segs{display:flex;gap:3px}
+.segs i{flex:1;height:4px;background:var(--line)}
+.segs i.d{background:var(--ink2)} .segs i.n{background:var(--ink)}
+.df{display:flex;align-items:flex-end;gap:12px;margin-top:auto}
+.act{display:flex;align-items:flex-end;gap:2px;height:22px;flex:1}
+.act i{flex:1;background:var(--ink3);min-height:2px}
+.act i.h{background:var(--haz)} .act i.s{background:var(--stop)} .act i.z{background:var(--line)}
+.dt{font-family:var(--mono);font-size:12px;color:var(--ink2);white-space:nowrap;text-align:right}
+.dt em{font-style:normal;color:var(--ink3)}
+.dt.over{color:var(--haz)}
+
+.belt{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border:1px solid var(--line);background:var(--floor);position:relative}
+.stn{padding:14px 16px 16px;border-left:1px solid var(--line);position:relative}
+.stn:first-child{border-left:0}
+.stn:not(:first-child)::before{content:"›";position:absolute;left:-7px;top:13px;width:13px;text-align:center;background:var(--floor);color:var(--ink3);font-family:var(--mono)}
+.stn .who{font-family:var(--mono);font-size:11px;color:var(--ink3)}
+.stn .role{font-family:var(--disp);font-weight:700;font-size:22px;letter-spacing:.04em;text-transform:uppercase;line-height:1.1;margin:2px 0 8px}
+.stn p{margin:0 0 12px;color:var(--ink2);font-size:13px;min-height:5.6em}
+.stn .fig{font-family:var(--mono);font-size:20px}
+.stn .fig small{display:block;font-family:var(--text);font-size:12px;color:var(--ink3);margin-top:2px}
+.stn.warn .role,.stn.warn .fig{color:var(--haz)}
+.stn.you{background:repeating-linear-gradient(135deg,transparent 0 10px,rgba(255,255,255,.022) 10px 20px)}
+
+.tl{border:1px solid var(--line);background:var(--floor);padding:14px 16px 10px}
+.tr{display:grid;grid-template-columns:150px minmax(0,1fr);align-items:center;gap:12px;height:24px}
+.tr .n{color:var(--ink2);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lane{position:relative;height:10px;background:var(--bg)}
+.lane i{position:absolute;top:0;bottom:0}
+.lane .r{background:var(--ink2)} .lane .h{background:repeating-linear-gradient(135deg,var(--haz) 0 4px,var(--bg) 4px 8px)} .lane .s{background:var(--stop)}
+.lane b{position:absolute;top:-5px;width:2px;height:20px;background:var(--haz)}
+.ticks{display:grid;grid-template-columns:150px minmax(0,1fr);gap:12px;margin-top:6px}
+.ticks div{display:flex;justify-content:space-between;font-family:var(--mono);font-size:11px;color:var(--ink3)}
+.key{display:flex;gap:18px;flex-wrap:wrap;margin-top:10px;color:var(--ink3);font-size:12px}
+.key i{display:inline-block;width:18px;height:8px;margin-right:6px;vertical-align:0}
+
+.ph{padding:18px 20px 12px;display:flex;align-items:center;gap:14px}
+.plate{font-family:var(--disp);font-weight:800;font-size:44px;line-height:.9;background:var(--haz);color:#131211;padding:4px 12px 2px;min-width:52px;text-align:center}
+.ph h2{margin:0;font-family:var(--disp);font-weight:800;font-size:26px;letter-spacing:.05em;text-transform:uppercase;line-height:1}
+.ph p{margin:2px 0 0;color:var(--ink3);font-size:12px}
+.qs{padding:0 20px}
+.q{border-top:1px solid var(--line);padding:14px 0 16px}
+.q .ty{font-family:var(--mono);font-size:11px;color:var(--haz)}
+.q h3{margin:4px 0 6px;font-size:15px;font-weight:600;line-height:1.35;text-wrap:balance}
+.q p{margin:0 0 10px;color:var(--ink2);font-size:13px}
+.q .if{color:var(--ink3);font-size:12px;margin-top:10px}
+.ans{display:flex;gap:6px;flex-wrap:wrap}
+.b{border:1px solid var(--line2);padding:6px 12px;font-size:13px;white-space:nowrap}
+.b:hover{border-color:var(--ink)}
+.b.p{background:var(--ink);color:#131211;border-color:var(--ink);font-weight:500}
+.b kbd{font-family:var(--mono);font-size:11px;opacity:.55;margin-right:7px}
+.sub{padding:16px 20px 6px;margin-top:8px;border-top:1px solid var(--line);font-family:var(--disp);font-weight:700;font-size:19px;letter-spacing:.06em;text-transform:uppercase;display:flex;justify-content:space-between;align-items:baseline}
+.sub span{font-family:var(--text);font-weight:400;font-size:12px;letter-spacing:0;text-transform:none;color:var(--ink3)}
+.log{padding:0 20px 20px;margin:0;list-style:none}
+.log li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:10px;padding:9px 0;border-top:1px solid var(--line);font-size:13px}
+.log li:first-child{border-top:0}
+.log time{font-family:var(--mono);font-size:12px;color:var(--ink3)}
+.log em{font-style:normal;color:var(--ink2);display:block;margin-top:2px}
+.log .undo{color:var(--ink3);text-decoration:underline;text-underline-offset:3px;font-size:12px;margin-top:4px;display:inline-block}
+.log .undo:hover{color:var(--ink)}
+
+.card{padding:18px 20px;flex:1}
+.back{color:var(--ink3);font-size:12px;margin-bottom:14px;display:inline-block}
+.back:hover{color:var(--ink)}
+.card h2{margin:0;font-family:var(--disp);font-weight:800;font-size:40px;letter-spacing:.04em;text-transform:uppercase;line-height:.95}
+.card .meta{display:flex;gap:10px;align-items:center;margin:10px 0 14px;font-family:var(--mono);font-size:12px;color:var(--ink2)}
+.card .lead{font-size:15px;margin:0 0 18px}
+.card h4{margin:18px 0 6px;font-family:var(--disp);font-weight:700;font-size:17px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink2)}
+.card h4 span{font-family:var(--text);font-weight:400;font-size:12px;text-transform:none;letter-spacing:0;color:var(--ink3);margin-left:8px}
+.steps{margin:0;padding:0;list-style:none}
+.steps li{display:grid;grid-template-columns:18px minmax(0,1fr);gap:8px;padding:3px 0;color:var(--ink3)}
+.steps li.d{color:var(--ink2)} .steps li.n{color:var(--ink);font-weight:500}
+.facts{margin:0;padding:0;list-style:none}
+.facts li{padding:6px 0;border-top:1px solid var(--line);font-size:13px;color:var(--ink2)}
+.facts li:first-child{border-top:0}
+.facts li b{font-family:var(--mono);font-weight:400;font-size:12px;color:var(--ink3);margin-right:8px}
+.ask{position:sticky;bottom:0;background:var(--floor);border-top:1px solid var(--line);padding:12px 20px;display:flex;gap:8px}
+.ask input{flex:1;min-width:0;background:var(--bg);border:1px solid var(--line2);color:var(--ink);padding:7px 10px;font:inherit}
+.ask input::placeholder{color:var(--ink3)}
+
+.board{display:grid;grid-template-columns:repeat(5,minmax(170px,1fr));border:1px solid var(--line);background:var(--floor);overflow-x:auto}
+.col{border-left:1px solid var(--line);padding:14px 14px 18px;min-height:420px}
+.col:first-child{border-left:0}
+.col header{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:12px}
+.col header b{font-family:var(--disp);font-weight:700;font-size:20px;letter-spacing:.05em;text-transform:uppercase}
+.col header span{font-family:var(--mono);font-size:13px;color:var(--ink3)}
+.job{display:block;width:100%;border-top:1px solid var(--line);padding:10px 0 10px 12px;position:relative}
+.job::before{content:"";position:absolute;left:0;top:12px;bottom:12px;width:3px;background:var(--line2)}
+.job.haz::before{background:var(--haz)} .job.stop::before{background:var(--stop)} .job.run::before{background:var(--ink)}
+.job:hover .jt{text-decoration:underline;text-underline-offset:3px}
+.job[aria-pressed="true"]{background:var(--raise)}
+.jt{font-weight:500;line-height:1.35}
+.jm{font-size:12px;color:var(--ink3);margin-top:3px}
+.more{font-family:var(--mono);font-size:12px;color:var(--ink3);padding-top:10px;border-top:1px solid var(--line)}
+
+.debts{border:1px solid var(--line);background:var(--floor)}
+.dg{padding:10px 16px 6px;font-family:var(--disp);font-weight:700;font-size:18px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink2);border-top:1px solid var(--line)}
+.dg:first-child{border-top:0}
+.dr{display:grid;grid-template-columns:minmax(0,1fr) 110px 80px;gap:14px;width:100%;padding:10px 16px;border-top:1px solid var(--line);align-items:baseline}
+.dr:hover{background:var(--raise)}
+.dr[aria-pressed="true"]{background:var(--raise)}
+.dr .s{font-family:var(--mono);font-size:12px;color:var(--ink3)}
+.dr .s.haz{color:var(--haz)} .dr .s.stop{color:var(--stop)}
+.dr .a{font-family:var(--mono);font-size:12px;color:var(--ink3);text-align:right}
+.hint{color:var(--ink3);font-size:12px;margin-top:12px}
+
+@media (max-width:1180px){.desks{grid-template-columns:repeat(2,minmax(0,1fr))} .belt{grid-template-columns:repeat(2,minmax(0,1fr))} .stn{border-top:1px solid var(--line)} .stn::before{display:none}}
+@media (max-width:900px){html,body{height:auto} .wrap{grid-template-columns:minmax(0,1fr);height:auto} .post{border-left:0;border-top:1px solid var(--line)} .bar{height:auto;flex-wrap:wrap;padding:10px 16px;gap:12px} .vitals{margin-left:0;gap:14px} .floor{padding:18px 16px 30px} .desks,.belt{grid-template-columns:minmax(0,1fr)} .tr,.ticks{grid-template-columns:96px minmax(0,1fr)}}
+@media (prefers-reduced-motion:reduce){.vitals .live::before{animation:none}}
 </style>
 </head>
 <body>
-<div class="app" id="app">
-  <nav class="side" id="side" aria-label="Разделы">
-    <div class="brand">Цех<small>Проводник</small></div>
-  </nav>
-  <div class="health">
-    <span><b>Диспетчер жив</b> · обход 9 мин назад</span>
-    <span>Ночь в 03:00 · <b>через 11 ч 40 мин</b></span>
-    <span>Работают <b>3 из 8</b></span>
-    <span>Серия без брака <b>51 из 59</b></span>
-    <span>За сутки <b>$4,71</b></span>
-    <span class="mock">Набросок · данные примерные</span>
+<header class="bar">
+  <div class="mark">ЦЕХ<small>Проводник · 29.12 · набросок, данные примерные</small></div>
+  <nav class="tabs" id="tabs" aria-label="Разделы"></nav>
+  <div class="vitals">
+    <span class="live">Диспетчер на связи · <b>обход 9 мин назад</b></span>
+    <span>Ночной запуск <b class="num">через 11:40</b></span>
+    <span>За сутки <b class="num">$4,71</b></span>
   </div>
-  <main id="main"></main>
-  <aside id="aside" aria-label="Детали"></aside>
+</header>
+<div class="wrap">
+  <main class="floor" id="floor"></main>
+  <aside class="post" id="post" aria-label="Пост владельца"></aside>
 </div>
 <script>
-const SECTIONS=[
- {id:'questions',name:'Вопросы',cnt:'2',hot:true},
- {id:'dispatcher',name:'Диспетчер',cnt:''},
- {id:'office',name:'Офис',cnt:'3/8'},
- {id:'tasks',name:'Задачи',cnt:''},
- {id:'nights',name:'Ночи',cnt:''},
- {id:'debts',name:'Долги',cnt:'2',hot:false}
+const TABS=[['floor','Цех',''],['tasks','Задачи','51'],['debts','Долги','6']];
+const DESKS=[
+ {id:'d1',no:'01',name:'Диспетчер',st:'run',tag:'работает',now:'Сводит исследование в концепт панели; помощник читает документацию Grafana',step:[3,5],t:'12 мин',norm:'норма 15',act:'r',
+  steps:[['Снять состояние','d'],['Запустить исследование','d'],['Свести с целями','n'],['Нарисовать концепт',''],['Записать в реестр','']],
+  facts:[['15:18','запустил помощника, 41 источник'],['15:16','прочитал реестр, 1085 строк'],['15:11','проверил git и CI']],left:['Файл исследования не закоммичен']},
+ {id:'d2',no:'02',name:'Долги цеха',st:'run',tag:'работает',now:'Правит счёт битых строк в журнале оград. Идут тесты: 912 из 1368',step:[4,6],t:'31 мин',norm:'норма 25',over:true,act:'r',
+  steps:[['Прочитать код','d'],['Написать правку','d'],['Написать тесты','d'],['Прогон тестов','n'],['Аудит',''],['Коммит','']],
+  facts:[['15:19','тесты: 912 из 1368'],['15:02','изменил 3 файла, +64 −11'],['14:51','прочитал журнал оград']],left:['Три изменённых файла без коммита','Повторного аудита после правок не было']},
+ {id:'d3',no:'03',name:'Пачка 7',st:'run',tag:'работает',now:'Пишет справку для счётчика цены. Задачу дал диспетчер',step:[2,3],t:'6 мин',norm:'норма 8',act:'n',
+  steps:[['Прочитать скрипт','d'],['Написать справку','n'],['Тест','']],
+  facts:[['15:15','прочитала скрипт цены'],['15:14','получила задачу от диспетчера']],left:['Пока ничего']},
+ {id:'d4',no:'04',name:'Цех для фабрик',st:'haz',tag:'перезапущена',now:'Запрос в сеть не вернулся за 48 минут. Диспетчер перезапустил шаг',step:[2,3],t:'6 мин',norm:'норма 6',act:'h',
+  steps:[['Собрать устав','d'],['Проба на посте','n'],['Отчёт','']],
+  facts:[['15:14','диспетчер перезапустил шаг'],['14:26','запрос в сеть, ответа нет'],['14:25','начат шаг «проба на посте»']],left:['Пробный пост не дописан']},
+ {id:'d5',no:'05',name:'Карта работ',st:'stop',tag:'остановлена',now:'Один тест запущен 11 раз за 40 минут, файлы не менялись. Диспетчер остановил',step:[1,2],t:'$1,90',norm:'вилка до $0,90',over:true,act:'s',
+  steps:[['Найти причину','n'],['Исправить','']],
+  facts:[['15:05','диспетчер остановил, задачу вернул в очередь'],['14:25','начала гонять один тест, ×11'],['','расход $1,90 при вилке до $0,90']],left:['Задача в очереди с пометкой','Расход вне вилки записан в журнал цены']},
+ {id:'d6',no:'06',name:'План Ц5',st:'idle',tag:'свободна 2 дня',now:'Задач по её вехе нет. Пилот сдан, ждёт вашего вывода по цели',step:[1,1],t:'',norm:'',act:'z',
+  steps:[['Пилот из шести постов','d']],
+  facts:[['27.12','сдала отчёт пилота: 4 поста из 6 приняты']],left:['Вывод по цели Ц5 не дан']}
+];
+const ACT={r:'3565768754667865456786754658',n:'0000000000000000000000035676',h:'5676540000000000000000h h567'.replace(/ /g,'h'),s:'4565ssssssssssssssss00000000',z:'0000000000000000000000000000'};
+const BELT=[
+ {who:'файл',role:'Очередь',p:'Список задач. Одна строка — одна правка скрипта вместе с проверкой.',fig:'27',cap:'строк, на четыре ночи'},
+ {who:'агент в облаке',role:'Строитель',p:'Берёт строку, пишет код и тесты в своей ветке. Скрытых сценариев не видит.',fig:'28',cap:'задач за пять ночей, $0,41 каждая'},
+ {who:'другой агент',role:'Приёмщик',p:'Проверяет по сценариям, спрятанным от строителя. Ломает код и смотрит, упал ли тест.',fig:'2',cap:'вернул на доработку'},
+ {who:'программа',role:'Сторож',p:'Останавливает ночь, если тронуты тесты или ограды, которых задача не называла.',fig:'3',cap:'остановки, все три ложные',cls:'warn'},
+ {who:'вы',role:'Слияние',p:'Сейчас ждёт вашего слова. Цель — ночь сливает сама, вам приходит отчёт.',fig:'20',cap:'веток влиты вручную',cls:'you'}
+];
+const LANES=[
+ ['Диспетчер',[[0,6,'r'],[14,20,'r'],[30,36,'r'],[45,52,'r'],[60,66,'r'],[75,82,'r'],[88,100,'r']],[]],
+ ['Долги цеха',[[8,30,'r'],[52,70,'r'],[78,100,'r']],[]],
+ ['Пачка 7',[[0,22,'r'],[96,100,'r']],[96]],
+ ['Цех для фабрик',[[40,84,'r'],[84,96,'h'],[96,100,'r']],[96]],
+ ['Карта работ',[[60,86,'r'],[86,94,'s']],[94]],
+ ['План Ц5',[],[]]
 ];
 const Q=[
- {id:'q1',type:'Кончается план',title:'Очередь ночей кончится через четыре ночи — что брать дальше?',from:'Диспетчер',age:'ждёт 2 ч',ifnot:'Если не ответить до 02.01, цех возьмёт пачку 8 сам',
-  facts:['В очереди 27 задач, ночь берёт шесть','Диспетчер собрал пачку 8: двенадцать задач из долга, восемь по панели','Все двадцать прошли проверку формулировок'],
-  tried:['14:10 собрал список кандидатов из открытого долга','14:25 проверил, что задачи не пересекаются по файлам','14:40 не смог выбрать между долгом и панелью — это ваше решение'],
-  opts:['Принять пачку 8','Только долг','Другое направление']},
- {id:'q2',type:'Цель достигнута',title:'Серия без брака дошла до 59 — переводить класс на выборочный контроль?',from:'Счётчик Ц1',age:'ждёт 20 мин',ifnot:'Если не ответить, контроль остаётся полным',
-  facts:['59 принятых подряд прошли аудит без находок','После перевода человек читает одну задачу из десяти','Любая находка возвращает полный контроль'],
-  tried:['Диспетчер это решение не принимает: оно меняет правило приёмки'],
-  opts:['Переводить','Ещё подождать','Показать 59 прогонов']}
+ {ty:'кончается план',h:'Очередь ночей кончится через четыре ночи. Что брать дальше?',p:'Диспетчер собрал пачку 8: двенадцать задач из долга и восемь по панели. Выбрать между ними он не вправе.',opts:['Принять пачку 8','Только долг','Другое'],iff:'Без ответа до 02.01 цех возьмёт пачку 8 сам.'},
+ {ty:'цель достигнута',h:'Серия без брака дошла до 59. Переводить класс на выборочный контроль?',p:'Дальше человек читает одну задачу из десяти. Любая находка возвращает полный контроль.',opts:['Переводить','Подождать','Показать 59'],iff:'Без ответа контроль остаётся полным.'}
 ];
 const LOG=[
- {t:'15:14',desk:'Цех для фабрик',act:'Перезапустил шаг',why:'молчала 48 мин на запросе в сеть, обычно шаг идёт 6 мин',res:'работает'},
- {t:'15:14',desk:'Пачка 7',act:'Дал задачу из долга',why:'была свободна 3 ч, в долге есть строка без исполнителя',res:'работает'},
- {t:'15:05',desk:'Карта работ',act:'Остановил, задачу вернул в очередь',why:'один тест запущен 11 раз за 40 мин, файлы не менялись, расход $1,90 при вилке до $0,90',res:'остановлена'},
- {t:'14:41',desk:'—',act:'Обход',why:'по расписанию, каждые полчаса',res:'без действий'},
- {t:'14:11',desk:'—',act:'Обход',why:'по расписанию',res:'без действий'}
+ ['15:14','Перезапустил шаг у «Цеха для фабрик»','молчала 48 мин, обычно шаг идёт 6',1],
+ ['15:14','Дал «Пачке 7» строку из долга','была свободна 3 ч',1],
+ ['15:05','Остановил «Карту работ»','один тест ×11, расход вне вилки',1],
+ ['14:41','Обход, действий не понадобилось','',0]
 ];
-const DESKS=[
- {id:'d3',g:'Требуют внимания',name:'Карта работ',k:'bad',state:'остановлена',now:'Гоняла один тест по кругу — диспетчер остановил',step:'1 из 2',time:'40 мин',norm:'обычно 10',
-  steps:[['Найти причину','now'],['Исправить','todo']],facts:['15:05 диспетчер остановил','14:25–15:05 тот же тест ×11, файлы не менялись','Расход $1,90 при вилке до $0,90'],left:['Задача возвращена в очередь с пометкой','Расход вне вилки записан в журнал цены']},
- {id:'d4',g:'Требуют внимания',name:'Цех для фабрик',k:'warn',state:'перезапущена',now:'Запрос в сеть не вернулся — шаг перезапущен диспетчером',step:'2 из 3',time:'6 мин',norm:'обычно 6',
-  steps:[['Собрать устав','done'],['Проба на посте','now'],['Отчёт','todo']],facts:['15:14 диспетчер перезапустил шаг','14:26 запрос в сеть — ответа нет','14:25 начат шаг «проба на посте»'],left:['Пробный пост не дописан']},
- {id:'d1',g:'Работают',name:'Диспетчер',k:'ok',state:'работает',now:'Сводит исследование в концепт панели',step:'3 из 5',time:'12 мин',norm:'обычно 15',
-  steps:[['Снять состояние','done'],['Запустить исследование','done'],['Свести с целями','now'],['Нарисовать концепт','todo'],['Записать в реестр','todo']],facts:['15:18 запустил помощника: читает документацию Grafana, 41 источник','15:16 прочитал реестр, 1085 строк','15:11 проверил git и CI'],left:['Один файл исследования не закоммичен']},
- {id:'d2',g:'Работают',name:'Долги цеха',k:'ok',state:'работает',now:'Правит счёт битых строк в журнале оград',step:'4 из 6',time:'31 мин',norm:'обычно 25',
-  steps:[['Прочитать код','done'],['Написать правку','done'],['Написать тесты','done'],['Прогон тестов','now'],['Аудит','todo'],['Коммит','todo']],facts:['15:19 идут тесты: 912 из 1368','15:02 изменил 3 файла, +64 −11','14:51 прочитал журнал оград'],left:['Три изменённых файла без коммита','Повторного аудита после правок не было']},
- {id:'d5',g:'Работают',name:'Пачка 7',k:'ok',state:'работает',now:'Пишет справку для счётчика цены',step:'2 из 3',time:'6 мин',norm:'обычно 8',
-  steps:[['Прочитать скрипт','done'],['Написать справку','now'],['Тест','todo']],facts:['15:15 прочитала скрипт цены','15:14 получила задачу от диспетчера'],left:['Пока ничего']},
- {id:'d6',g:'Свободны',name:'План Ц5',k:'idle',state:'свободна',now:'Задач по её вехе нет: ждёт вывода по цели Ц5',step:'—',time:'2 дня',norm:'',
-  steps:[['Пилот из шести постов','done']],facts:['27.12 сдала отчёт пилота: 4 поста из 6 приняты'],left:['Вывод по цели Ц5 не дан']},
- {id:'d7',g:'Ночные роли',name:'Строитель',k:'idle',state:'спит до 03:00',now:'Облачный агент: берёт задачу из очереди, пишет код и тесты в своей ветке',step:'—',time:'',norm:'',
-  steps:[['Запуск 03:00','todo'],['Запуск 04:00','todo'],['Запуск 05:00','todo']],facts:['29.12 05:10 закончил ночь: 6 задач, все приняты'],left:['Пока ничего']},
- {id:'d8',g:'Ночные роли',name:'Аудитор',k:'idle',state:'спит до 03:00',now:'Облачный агент: сам запускает тесты и сверяет каждое «сделано»',step:'—',time:'',norm:'',
-  steps:[['Ждёт строителя','todo']],facts:['29.12 05:14 последний аудит: находок нет'],left:['Пока ничего']}
+const COLS=[['Очередь',27],['Строится',2],['Проверка',1],['Возвращено',1],['Влито сегодня',20]];
+const JOBS=[
+ {id:'j1',c:0,t:'Отказ при пустом уставе',m:'ночь · ждёт 3 дня'},
+ {id:'j2',c:0,t:'Код возврата у проверки очереди',m:'ночь · ждёт 3 дня'},
+ {id:'j3',c:0,t:'Сообщение при битой строке журнала',m:'ночь · ждёт 2 дня'},
+ {id:'j4',c:1,t:'Счёт битых строк в журнале оград',m:'Долги цеха · 31 мин',st:'run',git:['рабочая копия','—','3 файла, +64 −11','идут тесты','ещё не было']},
+ {id:'j5',c:1,t:'Справка у счётчика цены',m:'Пачка 7 · 6 мин',st:'run'},
+ {id:'j6',c:2,t:'Проба устава на посте',m:'Цех для фабрик · перезапущена',st:'haz'},
+ {id:'j7',c:3,t:'Тест карты работ ходит по кругу',m:'Карта работ · $1,90',st:'stop'},
+ {id:'j8',c:4,t:'Справка у команды замеров',m:'ночь 82 · $0,80',git:['night/2026-12-29-82','74eb6ae','2 файла, +41 −3','4 из 4','находок нет']},
+ {id:'j9',c:4,t:'Разбор аргументов вынесен в функцию',m:'ночь 81 · конфликт решён вручную',st:'haz',git:['night/2026-12-29-81','e6d422d','2 файла, конфликт решён вручную','4 из 4','решение конфликта без аудита']},
+ {id:'j10',c:4,t:'Код возврата при чтении без номера',m:'ночь 80 · $0,91',git:['night/2026-12-29-80','4f3c831','2 файла, +22 −4','4 из 4','находок нет']}
 ];
-const COLS=['Очередь','Строится','Проверка','Возвращено','Влито сегодня'];
-const TASKS=[
- {id:'t1',col:0,title:'Отказ при пустом уставе',who:'ночь',meta:'в очереди 3 дня'},
- {id:'t2',col:0,title:'Код возврата у проверки очереди',who:'ночь',meta:'в очереди 3 дня'},
- {id:'t3',col:1,title:'Счёт битых строк в журнале оград',who:'Долги цеха',meta:'31 мин',branch:'рабочая копия',files:'3 файла, +64 −11',checks:'идут тесты',audit:'ещё не было'},
- {id:'t4',col:1,title:'Справка у счётчика цены',who:'Пачка 7',meta:'6 мин',branch:'рабочая копия',files:'пока нет',checks:'—',audit:'—'},
- {id:'t5',col:2,title:'Проба устава на посте',who:'Цех для фабрик',meta:'перезапущена',k:'warn'},
- {id:'t6',col:3,title:'Тест карты работ ходит по кругу',who:'Карта работ',meta:'$1,90, вне вилки',k:'bad'},
- {id:'t7',col:4,title:'Справка у команды замеров',who:'ночь 82',meta:'$0,80',branch:'night/2026-12-29-82',commit:'74eb6ae',files:'2 файла, +41 −3',checks:'4 из 4',audit:'находок нет',k:'ok'},
- {id:'t8',col:4,title:'Разбор аргументов вынесен в функцию',who:'ночь 81',meta:'$0,74',branch:'night/2026-12-29-81',commit:'e6d422d',files:'2 файла, конфликт решён вручную',checks:'4 из 4',audit:'решение конфликта без аудита',k:'warn'},
- {id:'t9',col:4,title:'Код возврата при чтении без номера',who:'ночь 80',meta:'$0,91',branch:'night/2026-12-29-80',commit:'4f3c831',files:'2 файла, +22 −4',checks:'4 из 4',audit:'находок нет',k:'ok'}
-];
-const TASK_COUNT=[27,2,1,1,20];
-const NIGHTS=['24.12','25.12','26.12','27.12','28.12','29.12'];
-const ROLES=[
- {name:'Строитель',sub:'агент: пишет код и тесты задачи в своей ветке',c:['6','6','6','5','5','6']},
- {name:'Приёмщик',sub:'другой агент: проверяет по сценариям, скрытым от строителя',c:['6','5↩1','6','4↩1','5','6']},
- {name:'Аудитор',sub:'третий агент: сам запускает тесты, сверяет «сделано»',c:['6','5','5','4','5','6']},
- {name:'Сторож',sub:'программа: останавливает ночь, если тронуты тесты или ограды',c:['·','■1','■1','■1','·','·']},
- {name:'Слияние',sub:'сейчас по вашему слову; цель — ночь сливает сама',c:['вы','вы','вы','вы','вы','вы']}
-];
-const NIGHT_INFO={'25.12':'Шесть задач. Пять приняты, одна остановлена сторожем: задача требовала переписать существующую проверку. Сделана потом сессией вне ночи.','26.12':'Шесть задач. Пять приняты, одна остановлена сторожем: правка файла оград, который задача не называла. Ограда не ослаблена.','27.12':'Пять задач. Четыре приняты, одна остановлена сторожем: ранний отказ в приёмке затронул файл оград.'};
 const DEBTS=[
- {id:'b1',kind:'Принято без аудита',title:'Три решения конфликтов при слиянии 29.12',state:'новый',k:'warn',age:'сегодня',from:'Слияние веток 78, 79, 81: решал диспетчер, тесты прошли, аудитор не смотрел'},
- {id:'b2',kind:'Ветки с сигналом',title:'Ночь 67: ранний отказ в приёмке',state:'давний',k:'',age:'2 дня',from:'Остановлена сторожем; разбор готов, ревью безопасности не было'},
- {id:'b3',kind:'Ветки с сигналом',title:'Ночь 62: примета правила краткости',state:'давний',k:'',age:'3 дня',from:'Остановлена сторожем; аудита не было'},
- {id:'b4',kind:'Открытый долг',title:'Сторож останавливает задачи ложно',state:'растёт',k:'bad',age:'5 дней',from:'Три ложные остановки из 28 задач; каждую разбирает человек'},
- {id:'b5',kind:'Открытый долг',title:'Полный счёт мутантов ночного скрипта',state:'давний',k:'',age:'5 дней',from:'Нужно около восьми часов машинного времени'},
- {id:'b6',kind:'Файлы вне git',title:'Две чужие папки и страница в корне',state:'давний',k:'',age:'6 дней',from:'Из другого проекта; в публичный репозиторий не кладём'}
+ ['Растёт',[['b1','Сторож останавливает задачи ложно','растёт','haz','5 дней','Три ложные остановки из 28 задач. Каждую разбирает человек.']]],
+ ['Принято без полной проверки',[['b2','Три решения конфликтов при слиянии 29.12','новый','','сегодня','Решал диспетчер, тесты прошли, аудитор не смотрел.']]],
+ ['Ветки с сигналом',[['b3','Ночь 67: ранний отказ в приёмке','давний','','2 дня','Остановлена сторожем. Разбор готов, ревью безопасности не было.'],['b4','Ночь 62: примета правила краткости','давний','','3 дня','Остановлена сторожем. Аудита не было.']]],
+ ['Отложено',[['b5','Полный счёт мутантов ночного скрипта','давний','','5 дней','Нужно около восьми часов машинного времени.'],['b6','Две чужие папки и страница в корне','давний','','6 дней','Из другого проекта. В публичный репозиторий не кладём.']]]
 ];
-const ICON={ok:'●',warn:'▲',bad:'■',idle:'○','':'○'};
-const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const e=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const $=id=>document.getElementById(id);
-let cur='questions',sel=null,tab=0;
+let view='floor',sel=null;
 
-function nav(){
-  const side=$('side');
-  side.querySelectorAll('.nav,.foot').forEach(e=>e.remove());
-  SECTIONS.forEach(s=>{
-    const b=document.createElement('button');b.className='nav';b.type='button';
-    if(s.id===cur)b.setAttribute('aria-current','page');
-    b.innerHTML=esc(s.name)+(s.cnt?'<span class="cnt'+(s.hot?' hot':'')+'">'+esc(s.cnt)+'</span>':'');
-    b.onclick=()=>{location.hash=s.id};
-    side.appendChild(b);
-  });
-  const f=document.createElement('div');f.className='foot';f.textContent='Esc — закрыть детали';side.appendChild(f);
+function tabs(){$('tabs').innerHTML=TABS.map(t=>'<button type="button" data-v="'+t[0]+'"'+(t[0]===view?' aria-current="page"':'')+'>'+t[1]+(t[2]?'<sup>'+t[2]+'</sup>':'')+'</button>').join('');
+  $('tabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{location.hash=b.dataset.v});}
+function actBars(k){return [...ACT[k]].map(c=>c==='h'?'<i class="h" style="height:60%"></i>':c==='s'?'<i class="s" style="height:55%"></i>':c==='0'?'<i class="z"></i>':'<i style="height:'+(+c*11)+'%"></i>').join('')}
+function floor(){
+  const desks=DESKS.map(d=>'<button type="button" class="desk '+d.st+'" data-id="'+d.id+'" aria-pressed="'+(sel===d.id)+'"><div class="dh"><span class="no">'+d.no+'</span><span class="name">'+e(d.name)+'</span><span class="tag '+d.st+'">'+e(d.tag)+'</span></div><div class="now">'+e(d.now)+'</div><div class="segs" aria-label="Шаг '+d.step[0]+' из '+d.step[1]+'">'+Array.from({length:d.step[1]},(_,i)=>'<i class="'+(i<d.step[0]-1?'d':i===d.step[0]-1&&d.st!=='idle'?'n':i<d.step[0]?'d':'')+'"></i>').join('')+'</div><div class="df"><div class="act" aria-hidden="true">'+actBars(d.act)+'</div><div class="dt'+(d.over?' over':'')+'">'+e(d.t)+(d.norm?'<br><em>'+e(d.norm)+'</em>':'')+'</div></div></button>').join('');
+  const belt=BELT.map(s=>'<div class="stn '+(s.cls||'')+'"><div class="who">'+e(s.who)+'</div><div class="role">'+e(s.role)+'</div><p>'+e(s.p)+'</p><div class="fig">'+s.fig+'<small>'+e(s.cap)+'</small></div></div>').join('');
+  const lanes=LANES.map(l=>'<div class="tr"><div class="n">'+e(l[0])+'</div><div class="lane">'+l[1].map(s=>'<i class="'+s[2]+'" style="left:'+s[0]+'%;width:'+(s[1]-s[0])+'%"></i>').join('')+l[2].map(m=>'<b style="left:'+m+'%" title="вмешался диспетчер"></b>').join('')+'</div></div>').join('');
+  return '<div class="zone"><h2>Столы</h2><span>три работают · двум помог диспетчер · один свободен · нажмите на стол</span></div><div class="desks">'+desks+'</div>'+
+   '<div class="zone"><h2>Ночной конвейер</h2><span>стоит до 03:00 · числа за последние пять ночей</span></div><div class="belt">'+belt+'</div>'+
+   '<div class="zone"><h2>Лента смены</h2><span>кто когда работал сегодня</span></div><div class="tl">'+lanes+'<div class="ticks"><span></span><div><span>09:00</span><span>10:00</span><span>11:00</span><span>12:00</span><span>13:00</span><span>14:00</span><span>15:00</span></div></div><div class="key"><span><i style="background:var(--ink2)"></i>работал</span><span><i style="background:repeating-linear-gradient(135deg,var(--haz) 0 4px,var(--bg) 4px 8px)"></i>молчал дольше нормы</span><span><i style="background:var(--stop)"></i>ходил по кругу</span><span><i style="background:var(--haz);width:2px;height:12px"></i>вмешался диспетчер</span></div></div>';
 }
-function st(k,word){return '<span class="st '+(k==='idle'?'':k)+'">'+ICON[k]+' '+esc(word)+'</span>'}
-function pick(id){sel=id;tab=0;render()}
-function closeDetail(){sel=null;render()}
-
-const VIEW={
- questions(){
-  return '<h1>Вопросы к вам</h1><p class="lead">Только то, что диспетчер решить не вправе: кончился план, достигнута цель, непонятно, что дальше.</p><div class="list">'+
-   Q.map(q=>'<button class="row" style="grid-template-columns:130px minmax(0,1fr) auto" data-id="'+q.id+'" aria-selected="'+(sel===q.id)+'"><span class="chip acc">'+esc(q.type)+'</span><span><span class="t">'+esc(q.title)+'</span><br><span class="s">'+esc(q.ifnot)+'</span></span><span class="m">'+esc(q.from)+' · '+esc(q.age)+'</span></button>').join('')+'</div>';
- },
- dispatcher(){
-  return '<h1>Диспетчер</h1><p class="lead">Что он сделал сам, без вас, и по какому признаку. Любое действие можно отменить.</p><div class="list">'+
-   LOG.map(l=>'<div class="row" style="grid-template-columns:48px 150px minmax(0,1fr) auto"><span class="m">'+l.t+'</span><span class="t">'+esc(l.desk)+'</span><span>'+esc(l.act)+'<br><span class="s">Почему: '+esc(l.why)+'</span></span>'+(l.desk==='—'?'<span class="m">'+esc(l.res)+'</span>':'<button class="btn" type="button">Отменить</button>')+'</div>').join('')+'</div>';
- },
- office(){
-  let h='<h1>Офис</h1><p class="lead">Стол на каждую сессию и ночную роль. Нажмите на стол — увидите шаги, последние действия и сможете спросить.</p>';
-  [...new Set(DESKS.map(d=>d.g))].forEach(g=>{
-   h+='<h2>'+esc(g)+'</h2><div class="list">'+DESKS.filter(d=>d.g===g).map(d=>'<button class="row" style="grid-template-columns:150px 130px minmax(0,1fr) 64px 150px" data-id="'+d.id+'" aria-selected="'+(sel===d.id)+'"><span class="t">'+esc(d.name)+'</span>'+st(d.k,d.state)+'<span class="s">'+esc(d.now)+'</span><span class="m">'+esc(d.step)+'</span><span class="m">'+esc(d.time)+(d.norm?' · '+esc(d.norm):'')+'</span></button>').join('')+'</div>';
-  });
-  return h;
- },
- tasks(){
-  return '<h1>Задачи</h1><p class="lead">Карточка — задача цеха, а не сессия. Нажмите на влитую — откроются ветка, коммит и проверки.</p><div class="board">'+
-   COLS.map((c,i)=>'<div><div class="colh"><span>'+c+'</span><span>'+TASK_COUNT[i]+'</span></div>'+TASKS.filter(t=>t.col===i).map(t=>'<button class="card" type="button" data-id="'+t.id+'" aria-selected="'+(sel===t.id)+'"><div class="t">'+esc(t.title)+'</div><div class="s">'+esc(t.who)+'</div><div class="m" style="margin-top:4px">'+(t.k&&t.k!=='ok'?'<span class="st '+t.k+'">'+ICON[t.k]+'</span> ':'')+esc(t.meta)+'</div></button>').join('')+(TASK_COUNT[i]>TASKS.filter(t=>t.col===i).length?'<div class="m" style="padding:2px">ещё '+(TASK_COUNT[i]-TASKS.filter(t=>t.col===i).length)+'</div>':'')+'</div>').join('')+'</div>';
- },
- nights(){
-  return '<h1>Ночи</h1><p class="lead">Кто что делает в ночном конвейере и чем кончилась каждая ночь. Нажмите на клетку — увидите разбор.</p><div class="nums"><div><b>51 из 59</b><span>серия без брака</span></div><div><b>3 из 6</b><span>ночей без остановки сторожем</span></div><div><b>$0,74</b><span>средняя цена задачи</span></div></div><div class="grid"><table><thead><tr><th class="role">Роль</th>'+NIGHTS.map(n=>'<th>'+n+'</th>').join('')+'</tr></thead><tbody>'+
-   ROLES.map(r=>'<tr><th class="role">'+esc(r.name)+'<small>'+esc(r.sub)+'</small></th>'+r.c.map((c,i)=>{const cls=c.includes('■')?'g-stop':c.includes('↩')?'g-ret':c==='·'||c==='вы'?'g-no':'g-ok';return '<td><button type="button" class="'+cls+'" data-id="n'+NIGHTS[i]+'" aria-selected="'+(sel==='n'+NIGHTS[i])+'">'+esc(c)+'</button></td>'}).join('')+'</tr>').join('')+'</tbody></table></div><p class="note">Число — сколько задач прошло роль · ↩ вернул на доработку · ■ остановил ночь · «вы» — слияние ждало вашего слова</p>';
- },
- debts(){
-  let h='<h1>Что оставляем за собой</h1><p class="lead">Всё, что сделано не до конца или принято без полной проверки. Наверху то, что растёт.</p>';
-  [...new Set(DEBTS.map(d=>d.kind))].forEach(g=>{
-   h+='<h2>'+esc(g)+'</h2><div class="list">'+DEBTS.filter(d=>d.kind===g).map(d=>'<button class="row" style="grid-template-columns:minmax(0,1fr) 90px 70px" data-id="'+d.id+'" aria-selected="'+(sel===d.id)+'"><span class="t">'+esc(d.title)+'</span>'+st(d.k||'idle',d.state)+'<span class="m">'+esc(d.age)+'</span></button>').join('')+'</div>';
-  });
-  return h+'<p style="margin-top:14px"><button class="btn" type="button">Поручить аудит всего списка</button></p>';
- }
-};
-const ul=a=>'<ul>'+a.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>';
-function detail(){
-  if(!sel)return null;
-  const q=Q.find(x=>x.id===sel);
-  if(q)return {title:q.title,sub:'<span class="chip acc">'+esc(q.type)+'</span> <span class="m">'+esc(q.from)+' · '+esc(q.age)+'</span>',tabs:[['Что внутри',ul(q.facts)+'<p class="s">'+esc(q.ifnot)+'</p>'],['Что пробовал диспетчер',ul(q.tried)]],
-    foot:q.opts.map((o,i)=>'<button class="btn'+(i===0?' pri':'')+'" type="button"><kbd>'+(i+1)+'</kbd>'+esc(o)+'</button>').join('')+'<button class="btn" type="button"><kbd>H</kbd>Отложить</button>'};
+function tasks(){
+  return '<div class="zone"><h2>Задачи</h2><span>карточка — задача цеха, а не сессия · у влитых внутри ветка, коммит и проверки</span></div><div class="board">'+COLS.map((c,i)=>{const js=JOBS.filter(j=>j.c===i);return '<section class="col"><header><b>'+c[0]+'</b><span>'+c[1]+'</span></header>'+js.map(j=>'<button type="button" class="job '+(j.st||'')+'" data-id="'+j.id+'" aria-pressed="'+(sel===j.id)+'"><div class="jt">'+e(j.t)+'</div><div class="jm">'+e(j.m)+'</div></button>').join('')+(c[1]>js.length?'<div class="more">ещё '+(c[1]-js.length)+'</div>':'')+'</section>'}).join('')+'</div>';
+}
+function debts(){
+  return '<div class="zone"><h2>Что оставляем за собой</h2><span>сделано не до конца или принято без полной проверки · растущее сверху</span></div><div class="debts">'+DEBTS.map(g=>'<div class="dg">'+g[0]+'</div>'+g[1].map(d=>'<button type="button" class="dr" data-id="'+d[0]+'" aria-pressed="'+(sel===d[0])+'"><span>'+e(d[1])+'</span><span class="s '+d[3]+'">'+d[2]+'</span><span class="a">'+d[4]+'</span></button>').join('')).join('')+'</div><p class="hint">Диспетчер раз в сутки сверяет этот список с журналами и ветками и сам заводит задачи на то, что растёт.</p>';
+}
+function inbox(){
+  return '<div class="ph"><div class="plate">'+Q.length+'</div><div><h2>К вам</h2><p>только то, что диспетчер решить не вправе</p></div></div><div class="qs">'+
+   Q.map(q=>'<article class="q"><div class="ty">'+q.ty+'</div><h3>'+e(q.h)+'</h3><p>'+e(q.p)+'</p><div class="ans">'+q.opts.map((o,i)=>'<button type="button" class="b'+(i?'':' p')+'"><kbd>'+(i+1)+'</kbd>'+e(o)+'</button>').join('')+'</div><div class="if">'+e(q.iff)+'</div></article>').join('')+'</div>'+
+   '<div class="sub">Диспетчер сам <span>за последний час</span></div><ul class="log">'+LOG.map(l=>'<li><time>'+l[0]+'</time><div>'+e(l[1])+(l[2]?'<em>'+e(l[2])+'</em>':'')+(l[3]?'<button type="button" class="undo">отменить</button>':'')+'</div></li>').join('')+'</ul>';
+}
+function back(){return '<button type="button" class="back" id="back">← к вопросам</button>'}
+function card(){
   const d=DESKS.find(x=>x.id===sel);
-  if(d)return {title:d.name,sub:st(d.k,d.state)+' <span class="m">'+esc(d.time)+(d.norm?' · '+esc(d.norm):'')+'</span>',tabs:[
-     ['Сейчас','<p>'+esc(d.now)+'</p>'+d.steps.map(s=>'<div class="step '+s[1]+'"><span>'+(s[1]==='done'?'✓':s[1]==='now'?'▸':'○')+'</span><span>'+esc(s[0])+'</span></div>').join('')],
-     ['Действия','<p class="s">Факты из журнала вызовов, а не слова агента о себе.</p>'+ul(d.facts)],
-     ['Оставляет за собой',ul(d.left)]],
-    foot:'<input class="ask" id="ask-desk" type="text" placeholder="Спросить эту сессию…" aria-label="Вопрос сессии"><button class="btn pri" type="button">Спросить</button><button class="btn" type="button">Открыть разговор</button>'};
-  const t=TASKS.find(x=>x.id===sel);
-  if(t)return {title:t.title,sub:'<span class="m">'+esc(t.who)+' · '+esc(COLS[t.col])+'</span>',tabs:[
-     ['Git',t.branch?'<ul><li>Ветка: <code>'+esc(t.branch)+'</code></li>'+(t.commit?'<li>Коммит слияния: <code>'+esc(t.commit)+'</code></li>':'')+'<li>Изменено: '+esc(t.files)+'</li><li>Проверки: '+esc(t.checks)+'</li><li>Аудит: '+esc(t.audit)+'</li></ul>':'<p class="s">Ветки ещё нет: задача не начата или остановлена до коммита.</p>'],
-     ['Суть','<p>'+esc(t.title)+'.</p><p class="s">Исполнитель: '+esc(t.who)+'. '+esc(t.meta)+'.</p>']],
-    foot:t.commit?'<button class="btn pri" type="button">Разница</button><button class="btn" type="button">На GitHub</button><button class="btn" type="button">Откатить слияние</button>':'<button class="btn" type="button">Открыть стол исполнителя</button>'};
-  const b=DEBTS.find(x=>x.id===sel);
-  if(b)return {title:b.title,sub:st(b.k||'idle',b.state)+' <span class="m">'+esc(b.kind)+' · '+esc(b.age)+'</span>',tabs:[['Откуда взялся','<p>'+esc(b.from)+'.</p>']],
-    foot:'<button class="btn pri" type="button">Завести задачу</button><button class="btn" type="button">Отложить, пока не вырастет</button>'};
-  if(sel[0]==='n'){const n=sel.slice(1);return {title:'Ночь '+n,sub:'<span class="m">три запуска: 03:00, 04:00, 05:00</span>',tabs:[['Итог','<p>'+esc(NIGHT_INFO[n]||'Все задачи ночи приняты, аудит без находок, сторож не срабатывал. Слияние ждало вашего слова.')+'</p>']],
-    foot:'<button class="btn pri" type="button">Ветки этой ночи</button><button class="btn" type="button">Журнал прогона</button>'};}
+  if(d)return '<div class="card">'+back()+'<h2>'+e(d.name)+'</h2><div class="meta"><span class="tag '+d.st+'">'+e(d.tag)+'</span><span>'+e(d.t)+(d.norm?' · '+e(d.norm):'')+'</span></div><p class="lead">'+e(d.now)+'</p><h4>Шаги</h4><ol class="steps">'+d.steps.map(s=>'<li class="'+s[1]+'"><span>'+(s[1]==='d'?'✓':s[1]==='n'?'▸':'·')+'</span><span>'+e(s[0])+'</span></li>').join('')+'</ol><h4>Что делала<span>из журнала вызовов, не со слов агента</span></h4><ul class="facts">'+d.facts.map(f=>'<li><b>'+f[0]+'</b>'+e(f[1])+'</li>').join('')+'</ul><h4>Оставляет за собой</h4><ul class="facts">'+d.left.map(f=>'<li>'+e(f)+'</li>').join('')+'</ul></div><div class="ask"><input id="ask-desk" type="text" placeholder="Спросить «'+e(d.name)+'»…" aria-label="Вопрос сессии"><button type="button" class="b p">Спросить</button></div>';
+  const j=JOBS.find(x=>x.id===sel);
+  if(j)return '<div class="card">'+back()+'<h2>'+e(j.t)+'</h2><div class="meta"><span>'+e(COLS[j.c][0])+'</span><span>'+e(j.m)+'</span></div>'+(j.git?'<h4>Git</h4><ul class="facts"><li><b>ветка</b>'+e(j.git[0])+'</li><li><b>коммит</b>'+e(j.git[1])+'</li><li><b>изменено</b>'+e(j.git[2])+'</li><li><b>проверки</b>'+e(j.git[3])+'</li><li><b>аудит</b>'+e(j.git[4])+'</li></ul><div class="ans" style="margin-top:16px"><button type="button" class="b p">Разница</button><button type="button" class="b">GitHub</button><button type="button" class="b">Откатить</button></div>':'<p class="lead">Ветки ещё нет: задача не начата или остановлена до коммита.</p>')+'</div>';
+  for(const g of DEBTS)for(const b of g[1])if(b[0]===sel)return '<div class="card">'+back()+'<h2>'+e(b[1])+'</h2><div class="meta"><span>'+e(g[0])+'</span><span>'+b[2]+' · '+b[4]+'</span></div><p class="lead">'+e(b[5])+'</p><div class="ans"><button type="button" class="b p">Завести задачу</button><button type="button" class="b">Отложить, пока не вырастет</button></div></div>';
   return null;
 }
 function render(){
-  nav();
-  $('main').innerHTML=VIEW[cur]();
-  $('main').querySelectorAll('[data-id]').forEach(e=>e.onclick=()=>pick(e.dataset.id));
-  const d=detail(),app=$('app'),as=$('aside');
-  app.classList.toggle('open',!!d);
-  if(!d){as.innerHTML='';return}
-  if(tab>=d.tabs.length)tab=0;
-  as.innerHTML='<div class="ah"><button class="x" type="button" aria-label="Закрыть детали">×</button><h3>'+esc(d.title)+'</h3><div>'+d.sub+'</div></div>'+
-    (d.tabs.length>1?'<div class="tabs" role="tablist">'+d.tabs.map((t,i)=>'<button class="tab" role="tab" type="button" aria-selected="'+(i===tab)+'" data-tab="'+i+'">'+esc(t[0])+'</button>').join('')+'</div>':'')+
-    '<div class="ab">'+d.tabs[tab][1]+'<p class="note">В наброске кнопки ничего не отправляют.</p></div><div class="af">'+d.foot+'</div>';
-  as.querySelector('.x').onclick=closeDetail;
-  as.querySelectorAll('[data-tab]').forEach(e=>e.onclick=()=>{tab=+e.dataset.tab;render()});
+  tabs();
+  $('floor').innerHTML=view==='tasks'?tasks():view==='debts'?debts():floor();
+  $('floor').querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>{sel=sel===b.dataset.id?null:b.dataset.id;render()});
+  $('post').innerHTML=card()||inbox();
+  const bk=$('back');if(bk)bk.onclick=()=>{sel=null;render()};
 }
-function route(){const h=location.hash.slice(1);cur=VIEW[h]?h:'questions';sel=null;render()}
+function route(){const h=location.hash.slice(1);view=['floor','tasks','debts'].includes(h)?h:'floor';sel=null;render()}
 addEventListener('hashchange',route);
-addEventListener('keydown',e=>{if(e.key==='Escape'&&sel)closeDetail()});
+addEventListener('keydown',ev=>{if(ev.key==='Escape'&&sel){sel=null;render()}});
 route();
 </script>
 </body>
