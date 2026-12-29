@@ -364,7 +364,12 @@ if __name__ == "__main__":
     if mode == "report":
         sys.exit(report())
     if mode == "read":
-        sys.exit(read(int(sys.argv[2])))
+        try:
+            number = int(sys.argv[2])
+        except (IndexError, ValueError):
+            print(__doc__)
+            sys.exit(1)
+        sys.exit(read(number))
     if mode == "clean":
         sys.exit(clean())
     print(__doc__)
