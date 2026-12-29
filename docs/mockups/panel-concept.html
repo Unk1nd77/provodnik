@@ -41,16 +41,16 @@ button{font:inherit;color:inherit;cursor:pointer;background:none;border:0;paddin
 @keyframes pulse{50%{opacity:.25}}
 
 .wrap{display:grid;grid-template-columns:minmax(0,1fr) 392px;height:calc(100% - 56px)}
-.floor{overflow:auto;padding:22px 24px 48px}
+.floor{overflow:auto;padding:28px 28px 56px}
 .post{border-left:1px solid var(--line);background:var(--floor);overflow:auto;display:flex;flex-direction:column}
 
 .zone{display:flex;align-items:baseline;gap:14px;margin:0 0 12px}
 .zone h2{margin:0;font-family:var(--disp);font-weight:800;font-size:26px;letter-spacing:.05em;text-transform:uppercase;line-height:1}
 .zone span{color:var(--ink3);font-size:13px}
-.zone+*{margin-bottom:34px}
+.zone+*{margin-bottom:44px}
 
-.desks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
-.desk{display:flex;flex-direction:column;gap:10px;background:var(--floor);border:1px solid var(--line);padding:14px 16px 12px 22px;position:relative;min-height:168px;width:100%}
+.desks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.desk{display:flex;flex-direction:column;gap:10px;background:var(--floor);border:1px solid var(--line);padding:14px 16px 12px 22px;position:relative;min-height:128px;width:100%}
 .desk::before{content:"";position:absolute;left:0;top:0;bottom:0;width:6px;background:var(--line2)}
 .desk.run::before{background:var(--ink)}
 .desk.haz::before{background:repeating-linear-gradient(135deg,var(--haz) 0 6px,var(--bg) 6px 12px)}
@@ -63,7 +63,7 @@ button{font:inherit;color:inherit;cursor:pointer;background:none;border:0;paddin
 .dh .name{font-family:var(--disp);font-weight:700;font-size:24px;letter-spacing:.04em;text-transform:uppercase;line-height:1}
 .tag{margin-left:auto;font-family:var(--mono);font-size:11px;padding:2px 7px;border:1px solid var(--line2);color:var(--ink2);white-space:nowrap}
 .tag.haz{border-color:var(--haz);color:var(--haz)} .tag.stop{border-color:var(--stop);color:var(--stop)} .tag.run{border-color:var(--ink);color:var(--ink)}
-.now{color:var(--ink);min-height:2.9em}
+.now{color:var(--ink);font-size:15px}
 .idle .now{color:var(--ink2)}
 .segs{display:flex;gap:3px}
 .segs i{flex:1;height:4px;background:var(--line)}
@@ -72,18 +72,19 @@ button{font:inherit;color:inherit;cursor:pointer;background:none;border:0;paddin
 .act{display:flex;align-items:flex-end;gap:2px;height:22px;flex:1}
 .act i{flex:1;background:var(--ink3);min-height:2px}
 .act i.h{background:var(--haz)} .act i.s{background:var(--stop)} .act i.z{background:var(--line)}
-.dt{font-family:var(--mono);font-size:12px;color:var(--ink2);white-space:nowrap;text-align:right}
+.dt{font-family:var(--mono);font-size:12px;color:var(--ink2);white-space:nowrap}
 .dt em{font-style:normal;color:var(--ink3)}
 .dt.over{color:var(--haz)}
 
 .belt{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border:1px solid var(--line);background:var(--floor);position:relative}
-.stn{padding:14px 16px 16px;border-left:1px solid var(--line);position:relative}
+.stn{display:block;width:100%;padding:16px 16px 18px;border-left:1px solid var(--line);position:relative}
 .stn:first-child{border-left:0}
 .stn:not(:first-child)::before{content:"›";position:absolute;left:-7px;top:13px;width:13px;text-align:center;background:var(--floor);color:var(--ink3);font-family:var(--mono)}
 .stn .who{font-family:var(--mono);font-size:11px;color:var(--ink3)}
-.stn .role{font-family:var(--disp);font-weight:700;font-size:22px;letter-spacing:.04em;text-transform:uppercase;line-height:1.1;margin:2px 0 8px}
+.stn .role{font-family:var(--disp);font-weight:700;font-size:22px;letter-spacing:.04em;text-transform:uppercase;line-height:1.1;margin:0 0 2px}
+.stn:hover,.stn[aria-pressed="true"]{background:var(--raise)}
 .stn p{margin:0 0 12px;color:var(--ink2);font-size:13px;min-height:5.6em}
-.stn .fig{font-family:var(--mono);font-size:20px}
+.stn .fig{font-family:var(--mono);font-size:22px;margin-top:14px}
 .stn .fig small{display:block;font-family:var(--text);font-size:12px;color:var(--ink3);margin-top:2px}
 .stn.warn .role,.stn.warn .fig{color:var(--haz)}
 .stn.you{background:repeating-linear-gradient(135deg,transparent 0 10px,rgba(255,255,255,.022) 10px 20px)}
@@ -105,10 +106,13 @@ button{font:inherit;color:inherit;cursor:pointer;background:none;border:0;paddin
 .ph h2{margin:0;font-family:var(--disp);font-weight:800;font-size:26px;letter-spacing:.05em;text-transform:uppercase;line-height:1}
 .ph p{margin:2px 0 0;color:var(--ink3);font-size:12px}
 .qs{padding:0 20px}
-.q{border-top:1px solid var(--line);padding:14px 0 16px}
+.q{border-top:1px solid var(--line);padding:18px 0 20px}
 .q .ty{font-family:var(--mono);font-size:11px;color:var(--haz)}
-.q h3{margin:4px 0 6px;font-size:15px;font-weight:600;line-height:1.35;text-wrap:balance}
-.q p{margin:0 0 10px;color:var(--ink2);font-size:13px}
+.q h3{margin:0 0 4px;font-size:15px;font-weight:600;line-height:1.35;text-wrap:balance}
+.q p{margin:6px 0 0;color:var(--ink2);font-size:13px}
+.q details{margin:0 0 12px}
+.q summary{color:var(--ink3);font-size:12px;cursor:pointer;list-style:none}
+.q summary:hover{color:var(--ink)}
 .q .if{color:var(--ink3);font-size:12px;margin-top:10px}
 .ans{display:flex;gap:6px;flex-wrap:wrap}
 .b{border:1px solid var(--line2);padding:6px 12px;font-size:13px;white-space:nowrap}
@@ -177,12 +181,11 @@ button{font:inherit;color:inherit;cursor:pointer;background:none;border:0;paddin
 </head>
 <body>
 <header class="bar">
-  <div class="mark">ЦЕХ<small>Проводник · 29.12 · набросок, данные примерные</small></div>
+  <div class="mark">ЦЕХ<small>набросок</small></div>
   <nav class="tabs" id="tabs" aria-label="Разделы"></nav>
   <div class="vitals">
-    <span class="live">Диспетчер на связи · <b>обход 9 мин назад</b></span>
-    <span>Ночной запуск <b class="num">через 11:40</b></span>
-    <span>За сутки <b class="num">$4,71</b></span>
+    <span class="live">Диспетчер на связи</span>
+    <span>Ночь <b class="num">через 11:40</b></span>
   </div>
 </header>
 <div class="wrap">
@@ -192,22 +195,22 @@ button{font:inherit;color:inherit;cursor:pointer;background:none;border:0;paddin
 <script>
 const TABS=[['floor','Цех',''],['tasks','Задачи','51'],['debts','Долги','6']];
 const DESKS=[
- {id:'d1',no:'01',name:'Диспетчер',st:'run',tag:'работает',now:'Сводит исследование в концепт панели; помощник читает документацию Grafana',step:[3,5],t:'12 мин',norm:'норма 15',act:'r',
+ {id:'d1',short:'Собирает концепт панели',no:'01',name:'Диспетчер',st:'run',tag:'работает',now:'Сводит исследование в концепт панели; помощник читает документацию Grafana',step:[3,5],t:'12 мин',norm:'норма 15',act:'r',
   steps:[['Снять состояние','d'],['Запустить исследование','d'],['Свести с целями','n'],['Нарисовать концепт',''],['Записать в реестр','']],
   facts:[['15:18','запустил помощника, 41 источник'],['15:16','прочитал реестр, 1085 строк'],['15:11','проверил git и CI']],left:['Файл исследования не закоммичен']},
- {id:'d2',no:'02',name:'Долги цеха',st:'run',tag:'работает',now:'Правит счёт битых строк в журнале оград. Идут тесты: 912 из 1368',step:[4,6],t:'31 мин',norm:'норма 25',over:true,act:'r',
+ {id:'d2',short:'Гонит тесты: 912 из 1368',no:'02',name:'Долги цеха',st:'run',tag:'работает',now:'Правит счёт битых строк в журнале оград. Идут тесты: 912 из 1368',step:[4,6],t:'31 мин',norm:'норма 25',over:true,act:'r',
   steps:[['Прочитать код','d'],['Написать правку','d'],['Написать тесты','d'],['Прогон тестов','n'],['Аудит',''],['Коммит','']],
   facts:[['15:19','тесты: 912 из 1368'],['15:02','изменил 3 файла, +64 −11'],['14:51','прочитал журнал оград']],left:['Три изменённых файла без коммита','Повторного аудита после правок не было']},
- {id:'d3',no:'03',name:'Пачка 7',st:'run',tag:'работает',now:'Пишет справку для счётчика цены. Задачу дал диспетчер',step:[2,3],t:'6 мин',norm:'норма 8',act:'n',
+ {id:'d3',short:'Пишет справку к счётчику цены',no:'03',name:'Пачка 7',st:'run',tag:'работает',now:'Пишет справку для счётчика цены. Задачу дал диспетчер',step:[2,3],t:'6 мин',norm:'норма 8',act:'n',
   steps:[['Прочитать скрипт','d'],['Написать справку','n'],['Тест','']],
   facts:[['15:15','прочитала скрипт цены'],['15:14','получила задачу от диспетчера']],left:['Пока ничего']},
- {id:'d4',no:'04',name:'Цех для фабрик',st:'haz',tag:'перезапущена',now:'Запрос в сеть не вернулся за 48 минут. Диспетчер перезапустил шаг',step:[2,3],t:'6 мин',norm:'норма 6',act:'h',
+ {id:'d4',short:'Шаг перезапущен диспетчером',no:'04',name:'Цех для фабрик',st:'haz',tag:'перезапущена',now:'Запрос в сеть не вернулся за 48 минут. Диспетчер перезапустил шаг',step:[2,3],t:'6 мин',norm:'норма 6',act:'h',
   steps:[['Собрать устав','d'],['Проба на посте','n'],['Отчёт','']],
   facts:[['15:14','диспетчер перезапустил шаг'],['14:26','запрос в сеть, ответа нет'],['14:25','начат шаг «проба на посте»']],left:['Пробный пост не дописан']},
- {id:'d5',no:'05',name:'Карта работ',st:'stop',tag:'остановлена',now:'Один тест запущен 11 раз за 40 минут, файлы не менялись. Диспетчер остановил',step:[1,2],t:'$1,90',norm:'вилка до $0,90',over:true,act:'s',
+ {id:'d5',short:'Ходила по кругу — остановлена',no:'05',name:'Карта работ',st:'stop',tag:'остановлена',now:'Один тест запущен 11 раз за 40 минут, файлы не менялись. Диспетчер остановил',step:[1,2],t:'$1,90',norm:'вилка до $0,90',over:true,act:'s',
   steps:[['Найти причину','n'],['Исправить','']],
   facts:[['15:05','диспетчер остановил, задачу вернул в очередь'],['14:25','начала гонять один тест, ×11'],['','расход $1,90 при вилке до $0,90']],left:['Задача в очереди с пометкой','Расход вне вилки записан в журнал цены']},
- {id:'d6',no:'06',name:'План Ц5',st:'idle',tag:'свободна 2 дня',now:'Задач по её вехе нет. Пилот сдан, ждёт вашего вывода по цели',step:[1,1],t:'',norm:'',act:'z',
+ {id:'d6',short:'Нет задач, ждёт вашего вывода',no:'06',name:'План Ц5',st:'idle',tag:'свободна 2 дня',now:'Задач по её вехе нет. Пилот сдан, ждёт вашего вывода по цели',step:[1,1],t:'',norm:'',act:'z',
   steps:[['Пилот из шести постов','d']],
   facts:[['27.12','сдала отчёт пилота: 4 поста из 6 приняты']],left:['Вывод по цели Ц5 не дан']}
 ];
@@ -228,14 +231,14 @@ const LANES=[
  ['План Ц5',[],[]]
 ];
 const Q=[
- {ty:'кончается план',h:'Очередь ночей кончится через четыре ночи. Что брать дальше?',p:'Диспетчер собрал пачку 8: двенадцать задач из долга и восемь по панели. Выбрать между ними он не вправе.',opts:['Принять пачку 8','Только долг','Другое'],iff:'Без ответа до 02.01 цех возьмёт пачку 8 сам.'},
- {ty:'цель достигнута',h:'Серия без брака дошла до 59. Переводить класс на выборочный контроль?',p:'Дальше человек читает одну задачу из десяти. Любая находка возвращает полный контроль.',opts:['Переводить','Подождать','Показать 59'],iff:'Без ответа контроль остаётся полным.'}
+ {ty:'кончается план',h:'Очередь кончается через четыре ночи. Что дальше?',p:'Диспетчер собрал пачку 8: двенадцать задач из долга и восемь по панели. Выбрать между ними он не вправе.',opts:['Принять пачку 8','Только долг','Другое'],iff:'Без ответа до 02.01 цех возьмёт пачку 8 сам.'},
+ {ty:'цель достигнута',h:'Серия без брака — 59. Перейти на выборочный контроль?',p:'Дальше человек читает одну задачу из десяти. Любая находка возвращает полный контроль.',opts:['Переводить','Подождать','Показать 59'],iff:'Без ответа контроль остаётся полным.'}
 ];
 const LOG=[
- ['15:14','Перезапустил шаг у «Цеха для фабрик»','молчала 48 мин, обычно шаг идёт 6',1],
- ['15:14','Дал «Пачке 7» строку из долга','была свободна 3 ч',1],
+ ['15:14','Перезапустил «Цех для фабрик»','молчала 48 мин, обычно шаг идёт 6',1],
+ ['15:14','Дал задачу «Пачке 7»','была свободна 3 ч',1],
  ['15:05','Остановил «Карту работ»','один тест ×11, расход вне вилки',1],
- ['14:41','Обход, действий не понадобилось','',0]
+ ['14:41','Обход без действий','',0]
 ];
 const COLS=[['Очередь',27],['Строится',2],['Проверка',1],['Возвращено',1],['Влито сегодня',20]];
 const JOBS=[
@@ -264,23 +267,23 @@ function tabs(){$('tabs').innerHTML=TABS.map(t=>'<button type="button" data-v="'
   $('tabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{location.hash=b.dataset.v});}
 function actBars(k){return [...ACT[k]].map(c=>c==='h'?'<i class="h" style="height:60%"></i>':c==='s'?'<i class="s" style="height:55%"></i>':c==='0'?'<i class="z"></i>':'<i style="height:'+(+c*11)+'%"></i>').join('')}
 function floor(){
-  const desks=DESKS.map(d=>'<button type="button" class="desk '+d.st+'" data-id="'+d.id+'" aria-pressed="'+(sel===d.id)+'"><div class="dh"><span class="no">'+d.no+'</span><span class="name">'+e(d.name)+'</span><span class="tag '+d.st+'">'+e(d.tag)+'</span></div><div class="now">'+e(d.now)+'</div><div class="segs" aria-label="Шаг '+d.step[0]+' из '+d.step[1]+'">'+Array.from({length:d.step[1]},(_,i)=>'<i class="'+(i<d.step[0]-1?'d':i===d.step[0]-1&&d.st!=='idle'?'n':i<d.step[0]?'d':'')+'"></i>').join('')+'</div><div class="df"><div class="act" aria-hidden="true">'+actBars(d.act)+'</div><div class="dt'+(d.over?' over':'')+'">'+e(d.t)+(d.norm?'<br><em>'+e(d.norm)+'</em>':'')+'</div></div></button>').join('');
-  const belt=BELT.map(s=>'<div class="stn '+(s.cls||'')+'"><div class="who">'+e(s.who)+'</div><div class="role">'+e(s.role)+'</div><p>'+e(s.p)+'</p><div class="fig">'+s.fig+'<small>'+e(s.cap)+'</small></div></div>').join('');
+  const desks=DESKS.map(d=>'<button type="button" class="desk '+d.st+'" data-id="'+d.id+'" aria-pressed="'+(sel===d.id)+'"><div class="dh"><span class="no">'+d.no+'</span><span class="name">'+e(d.name)+'</span><span class="tag '+d.st+'">'+e(d.tag)+'</span></div><div class="now">'+e(d.short)+'</div><div class="segs" aria-label="Шаг '+d.step[0]+' из '+d.step[1]+'">'+Array.from({length:d.step[1]},(_,i)=>'<i class="'+(i<d.step[0]-1?'d':i===d.step[0]-1&&d.st!=='idle'?'n':i<d.step[0]?'d':'')+'"></i>').join('')+'</div><div class="df"><div class="dt'+(d.over?' over':'')+'">'+e(d.t)+(d.norm?' <em>· '+e(d.norm)+'</em>':'')+'</div></div></button>').join('');
+  const belt=BELT.map(s=>'<button type="button" class="stn '+(s.cls||'')+'" data-id="s'+e(s.role)+'" aria-pressed="'+(sel===('s'+s.role))+'"><div class="role">'+e(s.role)+'</div><div class="who">'+e(s.who)+'</div><div class="fig">'+s.fig+'</div></button>').join('');
   const lanes=LANES.map(l=>'<div class="tr"><div class="n">'+e(l[0])+'</div><div class="lane">'+l[1].map(s=>'<i class="'+s[2]+'" style="left:'+s[0]+'%;width:'+(s[1]-s[0])+'%"></i>').join('')+l[2].map(m=>'<b style="left:'+m+'%" title="вмешался диспетчер"></b>').join('')+'</div></div>').join('');
-  return '<div class="zone"><h2>Столы</h2><span>три работают · двум помог диспетчер · один свободен · нажмите на стол</span></div><div class="desks">'+desks+'</div>'+
-   '<div class="zone"><h2>Ночной конвейер</h2><span>стоит до 03:00 · числа за последние пять ночей</span></div><div class="belt">'+belt+'</div>'+
-   '<div class="zone"><h2>Лента смены</h2><span>кто когда работал сегодня</span></div><div class="tl">'+lanes+'<div class="ticks"><span></span><div><span>09:00</span><span>10:00</span><span>11:00</span><span>12:00</span><span>13:00</span><span>14:00</span><span>15:00</span></div></div><div class="key"><span><i style="background:var(--ink2)"></i>работал</span><span><i style="background:repeating-linear-gradient(135deg,var(--haz) 0 4px,var(--bg) 4px 8px)"></i>молчал дольше нормы</span><span><i style="background:var(--stop)"></i>ходил по кругу</span><span><i style="background:var(--haz);width:2px;height:12px"></i>вмешался диспетчер</span></div></div>';
+  return '<div class="zone"><h2>Столы</h2></div><div class="desks">'+desks+'</div>'+
+   '<div class="zone"><h2>Ночной конвейер</h2><span>стоит до 03:00</span></div><div class="belt">'+belt+'</div>'+
+   '<div class="zone"><h2>Лента смены</h2></div><div class="tl">'+lanes+'<div class="ticks"><span></span><div><span>09:00</span><span>10:00</span><span>11:00</span><span>12:00</span><span>13:00</span><span>14:00</span><span>15:00</span></div></div><div class="key"><span><i style="background:var(--ink2)"></i>работал</span><span><i style="background:repeating-linear-gradient(135deg,var(--haz) 0 4px,var(--bg) 4px 8px)"></i>завис</span><span><i style="background:var(--stop)"></i>по кругу</span><span><i style="background:var(--haz);width:2px;height:12px"></i>диспетчер</span></div></div>';
 }
 function tasks(){
-  return '<div class="zone"><h2>Задачи</h2><span>карточка — задача цеха, а не сессия · у влитых внутри ветка, коммит и проверки</span></div><div class="board">'+COLS.map((c,i)=>{const js=JOBS.filter(j=>j.c===i);return '<section class="col"><header><b>'+c[0]+'</b><span>'+c[1]+'</span></header>'+js.map(j=>'<button type="button" class="job '+(j.st||'')+'" data-id="'+j.id+'" aria-pressed="'+(sel===j.id)+'"><div class="jt">'+e(j.t)+'</div><div class="jm">'+e(j.m)+'</div></button>').join('')+(c[1]>js.length?'<div class="more">ещё '+(c[1]-js.length)+'</div>':'')+'</section>'}).join('')+'</div>';
+  return '<div class="zone"><h2>Задачи</h2></div><div class="board">'+COLS.map((c,i)=>{const js=JOBS.filter(j=>j.c===i);return '<section class="col"><header><b>'+c[0]+'</b><span>'+c[1]+'</span></header>'+js.map(j=>'<button type="button" class="job '+(j.st||'')+'" data-id="'+j.id+'" aria-pressed="'+(sel===j.id)+'"><div class="jt">'+e(j.t)+'</div><div class="jm">'+e(j.m)+'</div></button>').join('')+(c[1]>js.length?'<div class="more">ещё '+(c[1]-js.length)+'</div>':'')+'</section>'}).join('')+'</div>';
 }
 function debts(){
-  return '<div class="zone"><h2>Что оставляем за собой</h2><span>сделано не до конца или принято без полной проверки · растущее сверху</span></div><div class="debts">'+DEBTS.map(g=>'<div class="dg">'+g[0]+'</div>'+g[1].map(d=>'<button type="button" class="dr" data-id="'+d[0]+'" aria-pressed="'+(sel===d[0])+'"><span>'+e(d[1])+'</span><span class="s '+d[3]+'">'+d[2]+'</span><span class="a">'+d[4]+'</span></button>').join('')).join('')+'</div><p class="hint">Диспетчер раз в сутки сверяет этот список с журналами и ветками и сам заводит задачи на то, что растёт.</p>';
+  return '<div class="zone"><h2>Что оставляем за собой</h2></div><div class="debts">'+DEBTS.map(g=>'<div class="dg">'+g[0]+'</div>'+g[1].map(d=>'<button type="button" class="dr" data-id="'+d[0]+'" aria-pressed="'+(sel===d[0])+'"><span>'+e(d[1])+'</span><span class="s '+d[3]+'">'+d[2]+'</span><span class="a">'+d[4]+'</span></button>').join('')).join('')+'</div>';
 }
 function inbox(){
-  return '<div class="ph"><div class="plate">'+Q.length+'</div><div><h2>К вам</h2><p>только то, что диспетчер решить не вправе</p></div></div><div class="qs">'+
-   Q.map(q=>'<article class="q"><div class="ty">'+q.ty+'</div><h3>'+e(q.h)+'</h3><p>'+e(q.p)+'</p><div class="ans">'+q.opts.map((o,i)=>'<button type="button" class="b'+(i?'':' p')+'"><kbd>'+(i+1)+'</kbd>'+e(o)+'</button>').join('')+'</div><div class="if">'+e(q.iff)+'</div></article>').join('')+'</div>'+
-   '<div class="sub">Диспетчер сам <span>за последний час</span></div><ul class="log">'+LOG.map(l=>'<li><time>'+l[0]+'</time><div>'+e(l[1])+(l[2]?'<em>'+e(l[2])+'</em>':'')+(l[3]?'<button type="button" class="undo">отменить</button>':'')+'</div></li>').join('')+'</ul>';
+  return '<div class="ph"><div class="plate">'+Q.length+'</div><div><h2>К вам</h2></div></div><div class="qs">'+
+   Q.map(q=>'<article class="q"><h3>'+e(q.h)+'</h3><details><summary>подробнее</summary><p>'+e(q.p)+' '+e(q.iff)+'</p></details><div class="ans">'+q.opts.map((o,i)=>'<button type="button" class="b'+(i?'':' p')+'"><kbd>'+(i+1)+'</kbd>'+e(o)+'</button>').join('')+'</div></article>').join('')+'</div>'+
+   '<div class="sub">Диспетчер сам</div><ul class="log">'+LOG.map(l=>'<li title="'+e(l[2])+'"><time>'+l[0]+'</time><div>'+e(l[1])+'</div></li>').join('')+'</ul>';
 }
 function back(){return '<button type="button" class="back" id="back">← к вопросам</button>'}
 function card(){
@@ -288,6 +291,8 @@ function card(){
   if(d)return '<div class="card">'+back()+'<h2>'+e(d.name)+'</h2><div class="meta"><span class="tag '+d.st+'">'+e(d.tag)+'</span><span>'+e(d.t)+(d.norm?' · '+e(d.norm):'')+'</span></div><p class="lead">'+e(d.now)+'</p><h4>Шаги</h4><ol class="steps">'+d.steps.map(s=>'<li class="'+s[1]+'"><span>'+(s[1]==='d'?'✓':s[1]==='n'?'▸':'·')+'</span><span>'+e(s[0])+'</span></li>').join('')+'</ol><h4>Что делала<span>из журнала вызовов, не со слов агента</span></h4><ul class="facts">'+d.facts.map(f=>'<li><b>'+f[0]+'</b>'+e(f[1])+'</li>').join('')+'</ul><h4>Оставляет за собой</h4><ul class="facts">'+d.left.map(f=>'<li>'+e(f)+'</li>').join('')+'</ul></div><div class="ask"><input id="ask-desk" type="text" placeholder="Спросить «'+e(d.name)+'»…" aria-label="Вопрос сессии"><button type="button" class="b p">Спросить</button></div>';
   const j=JOBS.find(x=>x.id===sel);
   if(j)return '<div class="card">'+back()+'<h2>'+e(j.t)+'</h2><div class="meta"><span>'+e(COLS[j.c][0])+'</span><span>'+e(j.m)+'</span></div>'+(j.git?'<h4>Git</h4><ul class="facts"><li><b>ветка</b>'+e(j.git[0])+'</li><li><b>коммит</b>'+e(j.git[1])+'</li><li><b>изменено</b>'+e(j.git[2])+'</li><li><b>проверки</b>'+e(j.git[3])+'</li><li><b>аудит</b>'+e(j.git[4])+'</li></ul><div class="ans" style="margin-top:16px"><button type="button" class="b p">Разница</button><button type="button" class="b">GitHub</button><button type="button" class="b">Откатить</button></div>':'<p class="lead">Ветки ещё нет: задача не начата или остановлена до коммита.</p>')+'</div>';
+  const sn=BELT.find(x=>'s'+x.role===sel);
+  if(sn)return '<div class="card">'+back()+'<h2>'+e(sn.role)+'</h2><div class="meta"><span>'+e(sn.who)+'</span></div><p class="lead">'+e(sn.p)+'</p><h4>За пять ночей</h4><ul class="facts"><li><b>'+sn.fig+'</b>'+e(sn.cap)+'</li></ul></div>';
   for(const g of DEBTS)for(const b of g[1])if(b[0]===sel)return '<div class="card">'+back()+'<h2>'+e(b[1])+'</h2><div class="meta"><span>'+e(g[0])+'</span><span>'+b[2]+' · '+b[4]+'</span></div><p class="lead">'+e(b[5])+'</p><div class="ans"><button type="button" class="b p">Завести задачу</button><button type="button" class="b">Отложить, пока не вырастет</button></div></div>';
   return null;
 }
