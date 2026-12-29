@@ -391,6 +391,8 @@ def main():
         if args[:1] == ["list"]:
             return cmd_list()
         if args[:1] == ["lint"]:
+            if len(args) > 1 and not os.path.isdir(args[1]):
+                raise ValueError(f"папки нет: {args[1]}")
             return cmd_lint(args[1] if len(args) > 1 else None)
         if len(args) == 2 and args[0] == "show":
             entries = book()
@@ -400,6 +402,8 @@ def main():
             return 0
         if len(args) >= 2 and args[0] in ("match", "take", "check"):
             project = os.path.realpath(os.path.expanduser(args[1]))
+            if not os.path.isdir(project):
+                raise ValueError(f"папки нет: {args[1]}")
             if rules.route_info(project) is None:
                 raise ValueError(f"в {project} нет ROUTE.md")
             if args[0] == "match":
