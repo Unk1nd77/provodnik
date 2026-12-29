@@ -1,6 +1,18 @@
 {
-  "debt:night/2026-12-14-9": {"to": "agent", "who": "Цех для фабрик"},
-  "debt:night/2026-12-13-issue-16": {"to": "agent", "who": "Пачка 7"},
-  "debt:unaudited": {"to": "agent", "who": "Пачка 7"},
-  "debt:thin": {"to": "agent", "who": "Пачка 7"}
+  "debt:night/2026-12-14-9": {
+    "to": "decision",
+    "who": ""
+  },
+  "debt:night/2026-12-13-issue-16": {
+    "to": "decision",
+    "who": ""
+  },
+  "debt:unaudited": {
+    "to": "decision",
+    "who": ""
+  },
+  "debt:thin": {
+    "to": "decision",
+    "who": ""
+  }
 }
