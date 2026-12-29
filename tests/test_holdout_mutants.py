@@ -66,6 +66,18 @@ class MismatchTest(unittest.TestCase):
         self.assertEqual(self.why("Пройдено: 2 из 4\nНе проверено: 2"), "")
 
 
+    def test_test_is_asked_by_word_not_by_part_of_another(self):
+        """«Аттестация» — не просьба о тесте; «тест», его формы и «протестировать» — просьба."""
+        public = "Пройдено: 4 из 4"
+        for words in ("Аттестация сотрудников: список в CSV", "Замесить тесто", "Протестантские праздники"):
+            with self.subTest(words=words):
+                self.assertEqual(holdout.mismatch(public, 4, words), "")
+        for words in ("добавь тест", "Тесты на вход", "без теста не принимать", "покрой тестом",
+                      "протестировать вход", "Протестируй вход", "нужен юнит-тест"):
+            with self.subTest(words=words):
+                self.assertIn("задача просит тест", holdout.mismatch(public, 4, words))
+
+
 class FolderAndCountTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
