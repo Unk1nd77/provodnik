@@ -247,6 +247,8 @@ def mismatch(public, total, words="", spoil=False):
         return f"посчитано {of} сценариев, а их {total}"
     if done + skipped < of:
         return f"пройдено {done} из {of}, не проверено {skipped} — остальные провалены"
+    if done + skipped > of:  # сюда же попадает N > M: счёт обязан сходиться точно
+        return f"пройдено {done} и не проверено {skipped} не дают {of}"
     if skipped * 2 > of:
         return f"не проверено {skipped} из {of} — больше половины"
     if TEST_TASK.search(words or ""):
