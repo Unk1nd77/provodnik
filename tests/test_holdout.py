@@ -335,6 +335,19 @@ class AcceptTests(Stand):
         self.assertEqual(out.returncode, 0, out.stdout)
         self.assertEqual([r["result"] for r in self.gates()["3"]["приёмка"]], ["return", "pass"])
 
+    def test_verdict_line_must_say_exactly_accept(self):
+        """«Принять нельзя» и «принять частично» читались как «принять»."""
+        self.scenarios(SECRET)
+        cases = {"принять": 0, "принять.": 0, "Принять. ": 0,
+                 "принять нельзя": 1, "принять нельзя — вернуть": 1, "принять частично": 1,
+                 "принять, но позже": 1, "принять | вернуть": 1}
+        for verdict, code in cases.items():
+            with self.subTest(verdict=verdict):
+                self.reply(acceptor_reply(f"Вердикт: {verdict}\nПройдено: 1 из 1\n"))
+                out = self.holdout("accept", self.p)
+                self.assertEqual(out.returncode, code, out.stdout)
+                self.assertIn("Приёмка: вернуть" if code else "Приёмка: принять", out.stdout)
+
     def test_verdict_in_hidden_part_does_not_count(self):
         self.scenarios(SECRET)
         self.reply(acceptor_reply("Вердикт: вернуть\nПройдено: 0 из 1\n", full="Вердикт: принять\n"))
