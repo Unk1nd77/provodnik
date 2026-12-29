@@ -64,6 +64,17 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;paddin
 .fl b{font-variant-numeric:tabular-nums;font-weight:600;margin-right:8px}
 .dot{width:8px;height:8px;border-radius:50%;background:#fff;animation:breathe 1.8s ease-in-out infinite;will-change:opacity}
 @keyframes breathe{0%,100%{opacity:1}50%{opacity:.25}}
+.shop{display:block;width:100%;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:12px 14px;margin-bottom:10px}
+.shop:hover{border-color:#6b7280}
+.sh1{display:flex;align-items:center;gap:10px}
+.ladder{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin:12px 0}
+.ladder span{background:#22262d;border-radius:4px;padding:6px 10px;font-size:13px;font-weight:500;color:var(--ink2)}
+.ladder .here{background:var(--ask);color:#fff;font-weight:600}
+.ladder .past{background:var(--ok);color:#fff}
+.sgoal{display:grid;grid-template-columns:minmax(0,1fr) 180px auto;gap:12px;align-items:center}
+.sgoal b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.slast{margin-top:10px;font-size:13px}
+@media (max-width:760px){.sgoal{grid-template-columns:minmax(0,1fr)}.ladder{grid-template-columns:minmax(0,1fr)}}
 .goal{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:14px 16px;margin-bottom:10px}
 .gt{font-size:16px;margin-bottom:10px} .gt b{font-size:26px;font-weight:700;margin-right:6px}
 .gs{margin-top:10px;font-size:14px}
@@ -193,6 +204,11 @@ const NIGHTLIST=[
  ['25.12','Сделано 5 из 6: охрана остановила ночь','bad','остановка','Задача требовала переписать существующую проверку. Сделана позже обычной сессией.'],
  ['24.12','Сделано 6 задач, брака нет','ok','всё чисто','Все шесть задач приняты, брака нет.']
 ];
+const SHOPS=[
+ {id:'s1',n:'Ночные правки кода',st:'ok',word:'идёт к цели',level:0,goal:'59 задач подряд без брака — тогда проверка станет выборочной',done:51,of:59,last:'Последняя ночь, 29.12: сделано 6 задач, брака нет',nights:true},
+ {id:'s2',n:'Посты для Telegram',st:'ask',word:'ждёт вашего вывода',level:0,goal:'пробная серия из 6 постов',done:6,of:6,last:'Серия пройдена: 4 поста приняты, 2 возвращены, подложенная ошибка поймана'},
+ {id:'s3',n:'Ролики',st:'idle',word:'не запущен',level:0,goal:'измерить брак на 20 роликах',done:0,of:20,last:'Цех ещё не работает без присмотра: сначала измерение брака'}
+];
 const NIGHTS=['24.12','25.12','26.12','27.12','28.12','29.12'];
 const ROWS=[
  ['Написано задач',[['6','ok'],['6','ok'],['6','ok'],['5','ok'],['5','ok'],['6','ok']]],
@@ -230,9 +246,12 @@ function page(){
     return '<div class="col"><header><i style="background:'+c[1]+'"></i>'+c[0]+'<span>'+c[2]+'</span></header>'+cs.map(card).join('')+
      (moreOpen[i]?(i===4?EXTRA_DONE.map(t=>card({id:'',t:t,tags:[['who','ночь'],['ok','проверено']]})):EXTRA.map(t=>card({id:'',t:t,tags:[['who','ночь']]}))).join(''):'')+
      (rest>0?'<button type="button" class="more" data-more="'+i+'">'+(moreOpen[i]?'Свернуть':'Показать ещё '+rest)+'</button>':'')+'</div>'}).join('')+'</div></section>';
-  const nights='<section class="panel c8"><h2>Ночная смена: можно ли ей доверять без проверки</h2>'+
-   '<div class="goal"><div class="gt"><b>51 из 59</b> задач подряд сделаны без брака</div><div class="track big"><div class="fill ok" style="width:'+Math.round(51/59*100)+'%"></div></div><div class="gs">Ещё 8 — и цех сможет проверять выборочно, а не каждую задачу</div></div>'+
-   NIGHTLIST.map(n=>'<button type="button" class="nrow" data-night="'+n[0]+'"><span class="nd">'+n[0]+'</span><span class="ns">'+e(n[1])+'</span><span class="pill '+n[2]+'">'+n[3]+'</span><span class="go">›</span></button>').join('')+'</section>';
+  const LADDER=['Проверяется каждая задача','Проверяется одна из десяти','Работает без проверки'];
+  const nights='<section class="panel c8"><h2>Цеха без присмотра: кому сколько доверяем</h2>'+
+   SHOPS.map(sh=>'<button type="button" class="shop" data-shop="'+sh.id+'"><div class="sh1"><span class="an">'+e(sh.n)+'</span><span class="pill '+sh.st+'">'+e(sh.word)+'</span><span class="go" style="margin-left:auto">›</span></div>'+
+    '<div class="ladder">'+LADDER.map((l,i)=>'<span class="'+(i<sh.level?'past':i===sh.level?'here':'')+'">'+(i===sh.level?'● ':'')+l+'</span>').join('')+'</div>'+
+    '<div class="sgoal"><span class="gl">Цель: '+e(sh.goal)+'</span><div class="track big"><div class="fill '+(sh.st==='idle'?'':'ok')+'" style="width:'+Math.round(sh.done/sh.of*100)+'%"></div></div><b>'+sh.done+' из '+sh.of+'</b></div>'+
+    '<div class="slast">'+e(sh.last)+'</div></button>').join('')+'</section>';
   const debts='<section class="panel c4"><h2>Хвосты: что осталось недоделанным</h2>'+DEBTS.map(d=>'<button type="button" class="debt" data-debt="'+d[0]+'"><span>'+e(d[1])+'</span><span class="pill '+d[2]+'">'+d[3]+'</span><span class="go">›</span></button>').join('')+'</section>';
   return stats+agents+asks+board+nights+debts;
 }
@@ -249,6 +268,7 @@ function live(){tick++;for(const id in LIVE){LIVE[id].el++;if(!feeds[id])feeds[i
     if(tick%3===(id.charCodeAt(1)%3)){const L=LIVE[id];L.i=((L.i||0)+1)%L.ev.length;feeds[id].unshift([hhmm(),L.ev[L.i]]);feeds[id]=feeds[id].slice(0,3)}}
   paintLive()}
 function showNight(d){const n=NIGHTLIST.find(x=>x[0]===d);drawer('<h2>Ночь '+n[0]+'</h2><span class="pill '+n[2]+'">'+n[3]+'</span><p class="now">'+e(n[4])+'</p><div class="btns"><button type="button" class="btn pri">Задачи этой ночи</button><button type="button" class="btn">Журнал ночи</button></div>')}
+function showShop(id){const sh=SHOPS.find(x=>x.id===id);drawer('<h2>'+e(sh.n)+'</h2><span class="pill '+sh.st+'">'+e(sh.word)+'</span><p class="now">Цель: '+e(sh.goal)+'. Сейчас '+sh.done+' из '+sh.of+'.</p>'+(sh.nights?'<h4>Последние ночи</h4><ul>'+NIGHTLIST.map(n=>'<li><b>'+n[0]+'</b><span style="flex:1">'+e(n[1])+'</span><span class="pill '+n[2]+'">'+n[3]+'</span></li>').join('')+'</ul>':'<p class="now">'+e(sh.last)+'.</p>')+'<div class="btns" style="margin-top:18px"><button type="button" class="btn pri">Все прогоны цеха</button><button type="button" class="btn">Сменить цель</button></div>')}
 function card(c){return '<button type="button" class="card"'+(c.id?' data-card="'+c.id+'"':'')+'><div class="t">'+e(c.t)+'</div><div class="tags">'+c.tags.map(t=>'<span class="tag '+t[0]+'">'+e(t[1])+'</span>').join('')+'</div></button>'}
 function drawer(html){$('drawer').innerHTML='<button type="button" class="x" id="x" aria-label="Закрыть">×</button>'+html;$('root').classList.add('open');$('x').onclick=close;$('x').focus()}
 function close(){$('root').classList.remove('open')}
@@ -264,7 +284,7 @@ function render(){
   p.querySelectorAll('[data-agent]').forEach(b=>b.onclick=()=>showAgent(b.dataset.agent));
   p.querySelectorAll('[data-card]').forEach(b=>b.onclick=()=>showCard(b.dataset.card));
   p.querySelectorAll('[data-debt]').forEach(b=>b.onclick=()=>showDebt(b.dataset.debt));
-  p.querySelectorAll('[data-night]').forEach(b=>b.onclick=()=>showNight(b.dataset.night));
+  p.querySelectorAll('[data-shop]').forEach(b=>b.onclick=()=>showShop(b.dataset.shop));
   paintLive();
   p.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>showQ(+b.dataset.q));
   p.querySelectorAll('[data-more]').forEach(b=>b.onclick=()=>{moreOpen[b.dataset.more]=!moreOpen[b.dataset.more];render()});
