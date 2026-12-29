@@ -243,6 +243,17 @@ class SignedReportTests(Stand):
         self.assertEqual(self.steps_py(*args, "--show", "route/show/shot.png").returncode, 0)
         self.assertEqual(self.history("3", "аудит")[-1]["show"], "route/show/shot.png")
 
+    def test_audit_show_must_lie_in_route_show(self):
+        self.sign(self.rel, role="auditor")
+        self.put("route/show/run.txt", "вывод\n")
+        args = ("pass", self.p, "3", "аудит", "--by", "auditor", "--report", self.rel)
+        out = self.steps_py(*args, "--show", "ROUTE.md")
+        self.assertEqual(out.returncode, 1, "показ не из route/show/ принят: " + out.stdout)
+        self.assertIn("показ — файл в route/show/", out.stdout)
+        self.assertTrue(self.no_gates())
+        out = self.steps_py(*args, "--show", "route/show/run.txt")
+        self.assertEqual(out.returncode, 0, out.stdout)
+
     def test_audit_return_needs_no_show(self):
         self.sign(self.rel, verdict="return", role="auditor")
         out = self.steps_py("return", self.p, "3", "аудит", "--by", "auditor", "--report", self.rel)
