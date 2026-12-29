@@ -4,309 +4,214 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Панель цеха — набросок</title>
-<meta name="claude:search" content="Набросок пульта цеха ИИ-агентов на примерных данных. План цеха: столы сессий с тем, что каждая делает, ночной конвейер по ролям и лента смены по часам. Справа вопросы владельцу и журнал диспетчера; нажатие на стол открывает его карточку. Тёмный пульт в заводской графике: узкий гротеск, сигнальный жёлтый.">
+<meta name="claude:search" content="Набросок дашборда цеха ИИ-агентов на примерных данных. Цветные плитки с числами, полосы состояний агентов по часам, вопросы владельцу с кнопками, доска задач с колонками и сетка ночных прогонов. Нажатие на агента или задачу открывает панель с подробностями. Похоже на дашборд мониторинга и канбан-доску.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Sofia+Sans+Extra+Condensed:wght@500;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-/* Пульт цеха. Одна тема: графит и кость. Единственный сигнал — жёлтая лента «нужен взгляд»; красный только у остановленного.
-   Раскладка: слева план цеха (столы → конвейер → лента смены), справа узкий пост «к вам» / карточка стола. */
+/* Дашборд из панелей, как в Grafana: состояние — насыщенный цвет со словом внутри, текст везде белый, серого пояснительного текста нет.
+   Сверху плитки-числа, затем агенты полосами состояний и вопросы владельцу, ниже доска задач и сетка ночей. */
 :root{
-  --bg:#131211; --floor:#191817; --raise:#211f1d; --line:#33302c; --line2:#48443e;
-  --ink:#ece7db; --ink2:#a9a295; --ink3:#6e695f;
-  --haz:#f2b705; --stop:#e4574c;
-  --disp:"Sofia Sans Extra Condensed","Arial Narrow",sans-serif;
-  --text:"Golos Text",system-ui,-apple-system,sans-serif;
-  --mono:"JetBrains Mono",ui-monospace,Menlo,monospace;
+  --bg:#0f1115; --panel:#181b20; --line:#2c3038; --ink:#f2f3f5; --ink2:#c3c7cf;
+  --ok:#2f8a3a; --stuck:#e07b12; --bad:#c9243a; --ask:#2463c9; --idle:#3b414c;
+  --font:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;
   color-scheme:dark;
 }
 *{box-sizing:border-box}
-html,body{height:100%;margin:0}
-body{background:var(--bg);color:var(--ink);font:14px/1.45 var(--text);-webkit-font-smoothing:antialiased}
-button{font:inherit;color:inherit;cursor:pointer;background:none;border:0;padding:0;text-align:left}
-:focus-visible{outline:2px solid var(--haz);outline-offset:2px}
-.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
-.cap{font-family:var(--disp);font-weight:700;text-transform:uppercase;letter-spacing:.06em}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:14px/1.4 var(--font)}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;padding:0;text-align:left}
+:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.top{display:flex;align-items:center;gap:16px;padding:14px 20px}
+.top h1{margin:0;font-size:20px;font-weight:700}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:12px;font-size:13px;font-weight:600;color:#fff;white-space:nowrap}
+.pill.ok{background:var(--ok)} .pill.stuck{background:var(--stuck)} .pill.bad{background:var(--bad)} .pill.ask{background:var(--ask)} .pill.idle{background:var(--idle)}
+.top .r{margin-left:auto;display:flex;gap:10px;align-items:center;font-size:13px}
+.page{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:10px;padding:0 20px 40px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:14px 16px;min-width:0}
+.panel>h2{margin:0 0 12px;font-size:15px;font-weight:600}
+.c3{grid-column:span 3} .c4{grid-column:span 4} .c8{grid-column:span 8} .c12{grid-column:span 12}
 
-.bar{display:flex;align-items:center;gap:28px;padding:0 24px;height:56px;border-bottom:1px solid var(--line);background:var(--bg)}
-.mark{font-family:var(--disp);font-weight:800;font-size:34px;letter-spacing:.04em;line-height:1}
-.mark small{font-family:var(--text);font-weight:400;font-size:12px;letter-spacing:0;color:var(--ink3);margin-left:10px}
-.tabs{display:flex;gap:4px;align-self:stretch}
-.tabs button{padding:0 14px;color:var(--ink2);border-bottom:2px solid transparent;font-family:var(--disp);font-weight:700;font-size:19px;letter-spacing:.06em;text-transform:uppercase}
-.tabs button:hover{color:var(--ink)}
-.tabs button[aria-current="page"]{color:var(--ink);border-bottom-color:var(--ink)}
-.tabs sup{font-family:var(--mono);font-size:11px;color:var(--ink3);margin-left:5px;letter-spacing:0}
-.vitals{margin-left:auto;display:flex;gap:26px;color:var(--ink2);font-size:13px;flex-wrap:wrap}
-.vitals b{color:var(--ink);font-weight:500}
-.vitals .live::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--ink);margin-right:8px;vertical-align:1px;animation:pulse 2.4s infinite}
-@keyframes pulse{50%{opacity:.25}}
+.stat{border-radius:6px;padding:14px 18px;color:#fff;display:block;width:100%}
+.stat b{display:block;font-size:52px;font-weight:700;line-height:1;margin-top:6px;font-variant-numeric:tabular-nums}
+.stat span{font-size:15px;font-weight:600}
+.stat:hover{filter:brightness(1.12)}
 
-.wrap{display:grid;grid-template-columns:minmax(0,1fr) 392px;height:calc(100% - 56px)}
-.floor{overflow:auto;padding:28px 28px 56px}
-.post{border-left:1px solid var(--line);background:var(--floor);overflow:auto;display:flex;flex-direction:column}
+.ag{display:grid;grid-template-columns:150px minmax(0,1fr) 250px 18px;gap:12px;align-items:center;width:100%;padding:5px 6px;border-radius:5px}
+.ag:hover{background:#22262d}
+.ag .n{font-weight:600}
+.ag .do{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ag .go{font-size:18px;color:var(--ink2)}
+.lane{position:relative;height:30px;background:var(--bg);border-radius:3px;overflow:hidden}
+.lane i{position:absolute;top:0;bottom:0;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:12px;font-weight:600;color:#fff;overflow:hidden;white-space:nowrap;border-right:2px solid var(--panel)}
+.lane .ok{background:var(--ok)} .lane .stuck{background:var(--stuck)} .lane .bad{background:var(--bad)} .lane .idle{background:var(--idle)}
+.axis{display:grid;grid-template-columns:150px minmax(0,1fr) 250px 18px;gap:12px;padding:6px 6px 0;font-size:12px;color:var(--ink2)}
+.axis div{display:flex;justify-content:space-between}
 
-.zone{display:flex;align-items:baseline;gap:14px;margin:0 0 12px}
-.zone h2{margin:0;font-family:var(--disp);font-weight:800;font-size:26px;letter-spacing:.05em;text-transform:uppercase;line-height:1}
-.zone span{color:var(--ink3);font-size:13px}
-.zone+*{margin-bottom:44px}
+.q{border:1px solid var(--line);border-left:5px solid var(--ask);border-radius:5px;padding:12px 14px;margin-bottom:10px}
+.q h3{margin:0 0 10px;font-size:15px;font-weight:600;line-height:1.35}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+.btn{border:1px solid #4a505c;border-radius:5px;padding:7px 14px;font-weight:600;font-size:13px;background:#22262d}
+.btn:hover{background:#2c3139;border-color:#6b7280}
+.btn.pri{background:var(--ask);border-color:var(--ask)}
+.btn.pri:hover{filter:brightness(1.15)}
+.did{display:flex;gap:10px;align-items:center;padding:7px 0;border-top:1px solid var(--line);font-size:13px}
+.did time{font-variant-numeric:tabular-nums;font-weight:600;min-width:40px}
 
-.desks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
-.desk{display:flex;flex-direction:column;gap:10px;background:var(--floor);border:1px solid var(--line);padding:14px 16px 12px 22px;position:relative;min-height:128px;width:100%}
-.desk::before{content:"";position:absolute;left:0;top:0;bottom:0;width:6px;background:var(--line2)}
-.desk.run::before{background:var(--ink)}
-.desk.haz::before{background:repeating-linear-gradient(135deg,var(--haz) 0 6px,var(--bg) 6px 12px)}
-.desk.stop::before{background:var(--stop)}
-.desk.idle{border-style:dashed;background:none}
-.desk:hover{border-color:var(--line2)}
-.desk[aria-pressed="true"]{border-color:var(--ink);background:var(--raise)}
-.dh{display:flex;align-items:baseline;gap:10px}
-.dh .no{font-family:var(--mono);font-size:11px;color:var(--ink3)}
-.dh .name{font-family:var(--disp);font-weight:700;font-size:24px;letter-spacing:.04em;text-transform:uppercase;line-height:1}
-.tag{margin-left:auto;font-family:var(--mono);font-size:11px;padding:2px 7px;border:1px solid var(--line2);color:var(--ink2);white-space:nowrap}
-.tag.haz{border-color:var(--haz);color:var(--haz)} .tag.stop{border-color:var(--stop);color:var(--stop)} .tag.run{border-color:var(--ink);color:var(--ink)}
-.now{color:var(--ink);font-size:15px}
-.idle .now{color:var(--ink2)}
-.segs{display:flex;gap:3px}
-.segs i{flex:1;height:4px;background:var(--line)}
-.segs i.d{background:var(--ink2)} .segs i.n{background:var(--ink)}
-.df{display:flex;align-items:flex-end;gap:12px;margin-top:auto}
-.act{display:flex;align-items:flex-end;gap:2px;height:22px;flex:1}
-.act i{flex:1;background:var(--ink3);min-height:2px}
-.act i.h{background:var(--haz)} .act i.s{background:var(--stop)} .act i.z{background:var(--line)}
-.dt{font-family:var(--mono);font-size:12px;color:var(--ink2);white-space:nowrap}
-.dt em{font-style:normal;color:var(--ink3)}
-.dt.over{color:var(--haz)}
+.board{display:grid;grid-template-columns:repeat(5,minmax(190px,1fr));gap:10px;overflow-x:auto}
+.col{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px}
+.col>header{display:flex;align-items:center;gap:8px;margin-bottom:10px;font-weight:600}
+.col>header i{width:12px;height:12px;border-radius:50%;display:inline-block}
+.col>header span{margin-left:auto;background:#2c3038;border-radius:10px;padding:1px 9px;font-size:12px}
+.card{display:block;width:100%;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:10px 12px;margin-bottom:8px}
+.card:hover{border-color:#6b7280}
+.card .t{font-weight:500;margin-bottom:8px;line-height:1.35}
+.tags{display:flex;gap:6px;flex-wrap:wrap}
+.tag{border:1px solid;border-radius:10px;padding:0 8px;font-size:12px;font-weight:600}
+.tag.who{color:#8ab4ff;border-color:#34558f} .tag.ok{color:#7ad68a;border-color:#2f6b3a} .tag.stuck{color:#ffb35c;border-color:#8a5416} .tag.bad{color:#ff8a98;border-color:#8a2433} .tag.usd{color:#d6d9df;border-color:#4a505c}
+.more{display:block;width:100%;text-align:center;border:1px dashed #4a505c;border-radius:6px;padding:8px;font-weight:600;font-size:13px}
+.more:hover{background:#22262d}
 
-.belt{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border:1px solid var(--line);background:var(--floor);position:relative}
-.stn{display:block;width:100%;padding:16px 16px 18px;border-left:1px solid var(--line);position:relative}
-.stn:first-child{border-left:0}
-.stn:not(:first-child)::before{content:"›";position:absolute;left:-7px;top:13px;width:13px;text-align:center;background:var(--floor);color:var(--ink3);font-family:var(--mono)}
-.stn .who{font-family:var(--mono);font-size:11px;color:var(--ink3)}
-.stn .role{font-family:var(--disp);font-weight:700;font-size:22px;letter-spacing:.04em;text-transform:uppercase;line-height:1.1;margin:0 0 2px}
-.stn:hover,.stn[aria-pressed="true"]{background:var(--raise)}
-.stn p{margin:0 0 12px;color:var(--ink2);font-size:13px;min-height:5.6em}
-.stn .fig{font-family:var(--mono);font-size:22px;margin-top:14px}
-.stn .fig small{display:block;font-family:var(--text);font-size:12px;color:var(--ink3);margin-top:2px}
-.stn.warn .role,.stn.warn .fig{color:var(--haz)}
-.stn.you{background:repeating-linear-gradient(135deg,transparent 0 10px,rgba(255,255,255,.022) 10px 20px)}
+.grid{display:grid;gap:4px;align-items:stretch}
+.grid .h{font-size:12px;color:var(--ink2);text-align:center;padding-bottom:2px}
+.grid .l{font-weight:600;display:flex;align-items:center;padding-right:10px}
+.cell{border-radius:4px;height:38px;display:flex;align-items:center;justify-content:center;font-weight:700;color:#fff;font-variant-numeric:tabular-nums}
+.cell.ok{background:var(--ok)} .cell.stuck{background:var(--stuck)} .cell.bad{background:var(--bad)} .cell.ask{background:var(--ask)}
+.legend{display:flex;gap:16px;flex-wrap:wrap;margin-top:12px;font-size:13px}
+.legend i{display:inline-block;width:14px;height:14px;border-radius:3px;margin-right:6px;vertical-align:-2px}
 
-.tl{border:1px solid var(--line);background:var(--floor);padding:14px 16px 10px}
-.tr{display:grid;grid-template-columns:150px minmax(0,1fr);align-items:center;gap:12px;height:24px}
-.tr .n{color:var(--ink2);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.lane{position:relative;height:10px;background:var(--bg)}
-.lane i{position:absolute;top:0;bottom:0}
-.lane .r{background:var(--ink2)} .lane .h{background:repeating-linear-gradient(135deg,var(--haz) 0 4px,var(--bg) 4px 8px)} .lane .s{background:var(--stop)}
-.lane b{position:absolute;top:-5px;width:2px;height:20px;background:var(--haz)}
-.ticks{display:grid;grid-template-columns:150px minmax(0,1fr);gap:12px;margin-top:6px}
-.ticks div{display:flex;justify-content:space-between;font-family:var(--mono);font-size:11px;color:var(--ink3)}
-.key{display:flex;gap:18px;flex-wrap:wrap;margin-top:10px;color:var(--ink3);font-size:12px}
-.key i{display:inline-block;width:18px;height:8px;margin-right:6px;vertical-align:0}
+.debt{display:grid;grid-template-columns:minmax(0,1fr) auto 18px;gap:10px;align-items:center;width:100%;padding:9px 6px;border-top:1px solid var(--line);border-radius:5px}
+.debt:first-of-type{border-top:0}
+.debt:hover{background:#22262d}
 
-.ph{padding:18px 20px 12px;display:flex;align-items:center;gap:14px}
-.plate{font-family:var(--disp);font-weight:800;font-size:44px;line-height:.9;background:var(--haz);color:#131211;padding:4px 12px 2px;min-width:52px;text-align:center}
-.ph h2{margin:0;font-family:var(--disp);font-weight:800;font-size:26px;letter-spacing:.05em;text-transform:uppercase;line-height:1}
-.ph p{margin:2px 0 0;color:var(--ink3);font-size:12px}
-.qs{padding:0 20px}
-.q{border-top:1px solid var(--line);padding:18px 0 20px}
-.q .ty{font-family:var(--mono);font-size:11px;color:var(--haz)}
-.q h3{margin:0 0 4px;font-size:15px;font-weight:600;line-height:1.35;text-wrap:balance}
-.q p{margin:6px 0 0;color:var(--ink2);font-size:13px}
-.q details{margin:0 0 12px}
-.q summary{color:var(--ink3);font-size:12px;cursor:pointer;list-style:none}
-.q summary:hover{color:var(--ink)}
-.q .if{color:var(--ink3);font-size:12px;margin-top:10px}
-.ans{display:flex;gap:6px;flex-wrap:wrap}
-.b{border:1px solid var(--line2);padding:6px 12px;font-size:13px;white-space:nowrap}
-.b:hover{border-color:var(--ink)}
-.b.p{background:var(--ink);color:#131211;border-color:var(--ink);font-weight:500}
-.b kbd{font-family:var(--mono);font-size:11px;opacity:.55;margin-right:7px}
-.sub{padding:16px 20px 6px;margin-top:8px;border-top:1px solid var(--line);font-family:var(--disp);font-weight:700;font-size:19px;letter-spacing:.06em;text-transform:uppercase;display:flex;justify-content:space-between;align-items:baseline}
-.sub span{font-family:var(--text);font-weight:400;font-size:12px;letter-spacing:0;text-transform:none;color:var(--ink3)}
-.log{padding:0 20px 20px;margin:0;list-style:none}
-.log li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:10px;padding:9px 0;border-top:1px solid var(--line);font-size:13px}
-.log li:first-child{border-top:0}
-.log time{font-family:var(--mono);font-size:12px;color:var(--ink3)}
-.log em{font-style:normal;color:var(--ink2);display:block;margin-top:2px}
-.log .undo{color:var(--ink3);text-decoration:underline;text-underline-offset:3px;font-size:12px;margin-top:4px;display:inline-block}
-.log .undo:hover{color:var(--ink)}
+.shade{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;z-index:5}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(460px,100%);background:var(--panel);border-left:1px solid var(--line);padding:20px 22px;overflow:auto;display:none;z-index:6}
+.open .shade,.open .drawer{display:block}
+.drawer .x{float:right;font-size:22px;line-height:1;padding:2px 8px;border-radius:5px}
+.drawer .x:hover{background:#2c3139}
+.drawer h2{margin:0 0 10px;font-size:22px;font-weight:700}
+.drawer .now{font-size:16px;margin:12px 0 18px}
+.drawer h4{margin:18px 0 8px;font-size:14px;font-weight:600}
+.drawer ul{margin:0;padding:0;list-style:none}
+.drawer li{padding:7px 0;border-top:1px solid var(--line);display:flex;gap:10px}
+.drawer li:first-child{border-top:0}
+.drawer li b{min-width:44px;font-variant-numeric:tabular-nums}
+.drawer li.done{color:var(--ink2)} .drawer li.cur{font-weight:600}
+.askrow{display:flex;gap:8px;margin-top:20px}
+.askrow input{flex:1;min-width:0;background:var(--bg);border:1px solid #4a505c;border-radius:5px;color:var(--ink);padding:8px 10px;font:inherit}
 
-.card{padding:18px 20px;flex:1}
-.back{color:var(--ink3);font-size:12px;margin-bottom:14px;display:inline-block}
-.back:hover{color:var(--ink)}
-.card h2{margin:0;font-family:var(--disp);font-weight:800;font-size:40px;letter-spacing:.04em;text-transform:uppercase;line-height:.95}
-.card .meta{display:flex;gap:10px;align-items:center;margin:10px 0 14px;font-family:var(--mono);font-size:12px;color:var(--ink2)}
-.card .lead{font-size:15px;margin:0 0 18px}
-.card h4{margin:18px 0 6px;font-family:var(--disp);font-weight:700;font-size:17px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink2)}
-.card h4 span{font-family:var(--text);font-weight:400;font-size:12px;text-transform:none;letter-spacing:0;color:var(--ink3);margin-left:8px}
-.steps{margin:0;padding:0;list-style:none}
-.steps li{display:grid;grid-template-columns:18px minmax(0,1fr);gap:8px;padding:3px 0;color:var(--ink3)}
-.steps li.d{color:var(--ink2)} .steps li.n{color:var(--ink);font-weight:500}
-.facts{margin:0;padding:0;list-style:none}
-.facts li{padding:6px 0;border-top:1px solid var(--line);font-size:13px;color:var(--ink2)}
-.facts li:first-child{border-top:0}
-.facts li b{font-family:var(--mono);font-weight:400;font-size:12px;color:var(--ink3);margin-right:8px}
-.ask{position:sticky;bottom:0;background:var(--floor);border-top:1px solid var(--line);padding:12px 20px;display:flex;gap:8px}
-.ask input{flex:1;min-width:0;background:var(--bg);border:1px solid var(--line2);color:var(--ink);padding:7px 10px;font:inherit}
-.ask input::placeholder{color:var(--ink3)}
-
-.board{display:grid;grid-template-columns:repeat(5,minmax(170px,1fr));border:1px solid var(--line);background:var(--floor);overflow-x:auto}
-.col{border-left:1px solid var(--line);padding:14px 14px 18px;min-height:420px}
-.col:first-child{border-left:0}
-.col header{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:12px}
-.col header b{font-family:var(--disp);font-weight:700;font-size:20px;letter-spacing:.05em;text-transform:uppercase}
-.col header span{font-family:var(--mono);font-size:13px;color:var(--ink3)}
-.job{display:block;width:100%;border-top:1px solid var(--line);padding:10px 0 10px 12px;position:relative}
-.job::before{content:"";position:absolute;left:0;top:12px;bottom:12px;width:3px;background:var(--line2)}
-.job.haz::before{background:var(--haz)} .job.stop::before{background:var(--stop)} .job.run::before{background:var(--ink)}
-.job:hover .jt{text-decoration:underline;text-underline-offset:3px}
-.job[aria-pressed="true"]{background:var(--raise)}
-.jt{font-weight:500;line-height:1.35}
-.jm{font-size:12px;color:var(--ink3);margin-top:3px}
-.more{font-family:var(--mono);font-size:12px;color:var(--ink3);padding-top:10px;border-top:1px solid var(--line)}
-
-.debts{border:1px solid var(--line);background:var(--floor)}
-.dg{padding:10px 16px 6px;font-family:var(--disp);font-weight:700;font-size:18px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink2);border-top:1px solid var(--line)}
-.dg:first-child{border-top:0}
-.dr{display:grid;grid-template-columns:minmax(0,1fr) 110px 80px;gap:14px;width:100%;padding:10px 16px;border-top:1px solid var(--line);align-items:baseline}
-.dr:hover{background:var(--raise)}
-.dr[aria-pressed="true"]{background:var(--raise)}
-.dr .s{font-family:var(--mono);font-size:12px;color:var(--ink3)}
-.dr .s.haz{color:var(--haz)} .dr .s.stop{color:var(--stop)}
-.dr .a{font-family:var(--mono);font-size:12px;color:var(--ink3);text-align:right}
-.hint{color:var(--ink3);font-size:12px;margin-top:12px}
-
-@media (max-width:1180px){.desks{grid-template-columns:repeat(2,minmax(0,1fr))} .belt{grid-template-columns:repeat(2,minmax(0,1fr))} .stn{border-top:1px solid var(--line)} .stn::before{display:none}}
-@media (max-width:900px){html,body{height:auto} .wrap{grid-template-columns:minmax(0,1fr);height:auto} .post{border-left:0;border-top:1px solid var(--line)} .bar{height:auto;flex-wrap:wrap;padding:10px 16px;gap:12px} .vitals{margin-left:0;gap:14px} .floor{padding:18px 16px 30px} .desks,.belt{grid-template-columns:minmax(0,1fr)} .tr,.ticks{grid-template-columns:96px minmax(0,1fr)}}
-@media (prefers-reduced-motion:reduce){.vitals .live::before{animation:none}}
+@media (max-width:1100px){.c3{grid-column:span 6} .c4,.c8{grid-column:span 12} .ag,.axis{grid-template-columns:120px minmax(0,1fr) 18px} .ag .do,.axis .sp{display:none}}
+@media (max-width:640px){.c3{grid-column:span 12} .page{padding:0 12px 30px} .top{padding:12px}}
 </style>
 </head>
 <body>
-<header class="bar">
-  <div class="mark">ЦЕХ<small>набросок</small></div>
-  <nav class="tabs" id="tabs" aria-label="Разделы"></nav>
-  <div class="vitals">
-    <span class="live">Диспетчер на связи</span>
-    <span>Ночь <b class="num">через 11:40</b></span>
-  </div>
+<div id="root">
+<header class="top">
+  <h1>Цех</h1>
+  <span class="pill ok">● Диспетчер на связи</span>
+  <div class="r"><span>Набросок, данные примерные</span><span class="pill idle">Ночной запуск через 11 ч 40 мин</span></div>
 </header>
-<div class="wrap">
-  <main class="floor" id="floor"></main>
-  <aside class="post" id="post" aria-label="Пост владельца"></aside>
+<main class="page" id="page"></main>
+<div class="shade" id="shade"></div>
+<aside class="drawer" id="drawer" aria-label="Подробности"></aside>
 </div>
 <script>
-const TABS=[['floor','Цех',''],['tasks','Задачи','51'],['debts','Долги','6']];
-const DESKS=[
- {id:'d1',short:'Собирает концепт панели',no:'01',name:'Диспетчер',st:'run',tag:'работает',now:'Сводит исследование в концепт панели; помощник читает документацию Grafana',step:[3,5],t:'12 мин',norm:'норма 15',act:'r',
-  steps:[['Снять состояние','d'],['Запустить исследование','d'],['Свести с целями','n'],['Нарисовать концепт',''],['Записать в реестр','']],
-  facts:[['15:18','запустил помощника, 41 источник'],['15:16','прочитал реестр, 1085 строк'],['15:11','проверил git и CI']],left:['Файл исследования не закоммичен']},
- {id:'d2',short:'Гонит тесты: 912 из 1368',no:'02',name:'Долги цеха',st:'run',tag:'работает',now:'Правит счёт битых строк в журнале оград. Идут тесты: 912 из 1368',step:[4,6],t:'31 мин',norm:'норма 25',over:true,act:'r',
-  steps:[['Прочитать код','d'],['Написать правку','d'],['Написать тесты','d'],['Прогон тестов','n'],['Аудит',''],['Коммит','']],
-  facts:[['15:19','тесты: 912 из 1368'],['15:02','изменил 3 файла, +64 −11'],['14:51','прочитал журнал оград']],left:['Три изменённых файла без коммита','Повторного аудита после правок не было']},
- {id:'d3',short:'Пишет справку к счётчику цены',no:'03',name:'Пачка 7',st:'run',tag:'работает',now:'Пишет справку для счётчика цены. Задачу дал диспетчер',step:[2,3],t:'6 мин',norm:'норма 8',act:'n',
-  steps:[['Прочитать скрипт','d'],['Написать справку','n'],['Тест','']],
-  facts:[['15:15','прочитала скрипт цены'],['15:14','получила задачу от диспетчера']],left:['Пока ничего']},
- {id:'d4',short:'Шаг перезапущен диспетчером',no:'04',name:'Цех для фабрик',st:'haz',tag:'перезапущена',now:'Запрос в сеть не вернулся за 48 минут. Диспетчер перезапустил шаг',step:[2,3],t:'6 мин',norm:'норма 6',act:'h',
-  steps:[['Собрать устав','d'],['Проба на посте','n'],['Отчёт','']],
-  facts:[['15:14','диспетчер перезапустил шаг'],['14:26','запрос в сеть, ответа нет'],['14:25','начат шаг «проба на посте»']],left:['Пробный пост не дописан']},
- {id:'d5',short:'Ходила по кругу — остановлена',no:'05',name:'Карта работ',st:'stop',tag:'остановлена',now:'Один тест запущен 11 раз за 40 минут, файлы не менялись. Диспетчер остановил',step:[1,2],t:'$1,90',norm:'вилка до $0,90',over:true,act:'s',
-  steps:[['Найти причину','n'],['Исправить','']],
-  facts:[['15:05','диспетчер остановил, задачу вернул в очередь'],['14:25','начала гонять один тест, ×11'],['','расход $1,90 при вилке до $0,90']],left:['Задача в очереди с пометкой','Расход вне вилки записан в журнал цены']},
- {id:'d6',short:'Нет задач, ждёт вашего вывода',no:'06',name:'План Ц5',st:'idle',tag:'свободна 2 дня',now:'Задач по её вехе нет. Пилот сдан, ждёт вашего вывода по цели',step:[1,1],t:'',norm:'',act:'z',
-  steps:[['Пилот из шести постов','d']],
-  facts:[['27.12','сдала отчёт пилота: 4 поста из 6 приняты']],left:['Вывод по цели Ц5 не дан']}
+const WORD={ok:'работает',stuck:'завис',bad:'по кругу',idle:'свободен'};
+const AGENTS=[
+ {id:'a1',n:'Диспетчер',st:'ok',doing:'Собирает концепт панели',lane:[[0,6,'ok'],[6,14,'idle'],[14,20,'ok'],[20,30,'idle'],[30,36,'ok'],[36,45,'idle'],[45,52,'ok'],[52,60,'idle'],[60,66,'ok'],[66,75,'idle'],[75,100,'ok']],
+  steps:[['Снять состояние',1],['Запустить исследование',1],['Свести с целями',2],['Нарисовать концепт',0],['Записать в реестр',0]],facts:[['15:18','Запустил помощника: читает документацию'],['15:16','Прочитал реестр'],['15:11','Проверил git и CI']],left:['Файл исследования не сохранён в git']},
+ {id:'a2',n:'Долги цеха',st:'ok',doing:'Гонит тесты: 912 из 1368',lane:[[0,8,'idle'],[8,30,'ok'],[30,52,'idle'],[52,70,'ok'],[70,78,'idle'],[78,100,'ok']],
+  steps:[['Прочитать код',1],['Написать правку',1],['Написать тесты',1],['Прогнать тесты',2],['Аудит',0],['Сохранить в git',0]],facts:[['15:19','Тесты: 912 из 1368'],['15:02','Изменил 3 файла'],['14:51','Прочитал журнал']],left:['Три изменённых файла не сохранены в git','После правок не было повторной проверки']},
+ {id:'a3',n:'Пачка 7',st:'ok',doing:'Пишет справку к счётчику цены',lane:[[0,22,'ok'],[22,96,'idle'],[96,100,'ok']],
+  steps:[['Прочитать скрипт',1],['Написать справку',2],['Тест',0]],facts:[['15:15','Прочитала скрипт цены'],['15:14','Получила задачу от диспетчера']],left:['Пока ничего']},
+ {id:'a4',n:'Цех для фабрик',st:'ok',doing:'Перезапущена диспетчером, работает',lane:[[0,40,'idle'],[40,84,'ok'],[84,96,'stuck'],[96,100,'ok']],
+  steps:[['Собрать устав',1],['Проба на посте',2],['Отчёт',0]],facts:[['15:14','Диспетчер перезапустил шаг'],['14:26','Запрос в сеть — ответа не было 48 минут'],['14:25','Начала пробу на посте']],left:['Пробный пост не дописан']},
+ {id:'a5',n:'Карта работ',st:'bad',doing:'Остановлена: гоняла один тест 11 раз',lane:[[0,60,'idle'],[60,86,'ok'],[86,94,'bad'],[94,100,'idle']],
+  steps:[['Найти причину',2],['Исправить',0]],facts:[['15:05','Диспетчер остановил, задачу вернул в очередь'],['14:25','Начала гонять один тест по кругу'],['','Потрачено $1,90 при норме до $0,90']],left:['Задача снова в очереди','Перерасход записан']},
+ {id:'a6',n:'План Ц5',st:'idle',doing:'Свободна: нет задач',lane:[[0,100,'idle']],
+  steps:[['Пилот из шести постов',1]],facts:[['27.12','Сдала отчёт: 4 поста из 6 приняты']],left:['Ждёт вашего вывода по цели']}
 ];
-const ACT={r:'3565768754667865456786754658',n:'0000000000000000000000035676',h:'5676540000000000000000h h567'.replace(/ /g,'h'),s:'4565ssssssssssssssss00000000',z:'0000000000000000000000000000'};
-const BELT=[
- {who:'файл',role:'Очередь',p:'Список задач. Одна строка — одна правка скрипта вместе с проверкой.',fig:'27',cap:'строк, на четыре ночи'},
- {who:'агент в облаке',role:'Строитель',p:'Берёт строку, пишет код и тесты в своей ветке. Скрытых сценариев не видит.',fig:'28',cap:'задач за пять ночей, $0,41 каждая'},
- {who:'другой агент',role:'Приёмщик',p:'Проверяет по сценариям, спрятанным от строителя. Ломает код и смотрит, упал ли тест.',fig:'2',cap:'вернул на доработку'},
- {who:'программа',role:'Сторож',p:'Останавливает ночь, если тронуты тесты или ограды, которых задача не называла.',fig:'3',cap:'остановки, все три ложные',cls:'warn'},
- {who:'вы',role:'Слияние',p:'Сейчас ждёт вашего слова. Цель — ночь сливает сама, вам приходит отчёт.',fig:'20',cap:'веток влиты вручную',cls:'you'}
+const QS=[
+ {h:'Задач на ночь осталось на 4 ночи. Что брать дальше?',more:'Диспетчер собрал новую пачку: 12 задач из долгов и 8 по панели. Выбрать между ними он не вправе. Без ответа до 02.01 возьмёт пачку целиком.',o:['Взять всю пачку','Только долги','Другое']},
+ {h:'59 задач подряд без брака. Проверять теперь выборочно?',more:'Сейчас проверяется каждая задача. После перехода человек читает одну из десяти; любой найденный брак возвращает полную проверку.',o:['Да, выборочно','Пока нет']}
 ];
-const LANES=[
- ['Диспетчер',[[0,6,'r'],[14,20,'r'],[30,36,'r'],[45,52,'r'],[60,66,'r'],[75,82,'r'],[88,100,'r']],[]],
- ['Долги цеха',[[8,30,'r'],[52,70,'r'],[78,100,'r']],[]],
- ['Пачка 7',[[0,22,'r'],[96,100,'r']],[96]],
- ['Цех для фабрик',[[40,84,'r'],[84,96,'h'],[96,100,'r']],[96]],
- ['Карта работ',[[60,86,'r'],[86,94,'s']],[94]],
- ['План Ц5',[],[]]
+const DID=[['15:14','Перезапустил зависшую «Цех для фабрик»','stuck'],['15:14','Дал задачу свободной «Пачке 7»','ok'],['15:05','Остановил «Карту работ»: ходила по кругу','bad']];
+const COLS=[['В очереди','#8b93a1',27],['Делается','#2f8a3a',2],['Проверяется','#2463c9',1],['Вернули','#c9243a',1],['Готово сегодня','#2f8a3a',20]];
+const CARDS=[
+ {id:'t1',c:0,t:'Отказ при пустом уставе',tags:[['who','ночь']]},
+ {id:'t2',c:0,t:'Код возврата у проверки очереди',tags:[['who','ночь']]},
+ {id:'t3',c:0,t:'Сообщение при битой строке журнала',tags:[['who','ночь']]},
+ {id:'t4',c:1,t:'Счёт битых строк в журнале',tags:[['who','Долги цеха'],['ok','31 мин']],git:['рабочая копия','—','3 файла','идут тесты','ещё не было']},
+ {id:'t5',c:1,t:'Справка у счётчика цены',tags:[['who','Пачка 7'],['ok','6 мин']]},
+ {id:'t6',c:2,t:'Проба устава на посте',tags:[['who','Цех для фабрик'],['stuck','зависала']]},
+ {id:'t7',c:3,t:'Тест карты работ',tags:[['who','Карта работ'],['bad','по кругу'],['usd','$1,90']]},
+ {id:'t8',c:4,t:'Справка у команды замеров',tags:[['who','ночь 82'],['ok','проверено'],['usd','$0,80']],git:['night/2026-12-29-82','74eb6ae','2 файла, +41 −3','4 из 4','брака нет']},
+ {id:'t9',c:4,t:'Разбор аргументов вынесен в функцию',tags:[['who','ночь 81'],['stuck','без аудита'],['usd','$0,74']],git:['night/2026-12-29-81','e6d422d','2 файла, конфликт решён вручную','4 из 4','решение конфликта никто не проверял']},
+ {id:'t10',c:4,t:'Код возврата при чтении без номера',tags:[['who','ночь 80'],['ok','проверено'],['usd','$0,91']],git:['night/2026-12-29-80','4f3c831','2 файла, +22 −4','4 из 4','брака нет']}
 ];
-const Q=[
- {ty:'кончается план',h:'Очередь кончается через четыре ночи. Что дальше?',p:'Диспетчер собрал пачку 8: двенадцать задач из долга и восемь по панели. Выбрать между ними он не вправе.',opts:['Принять пачку 8','Только долг','Другое'],iff:'Без ответа до 02.01 цех возьмёт пачку 8 сам.'},
- {ty:'цель достигнута',h:'Серия без брака — 59. Перейти на выборочный контроль?',p:'Дальше человек читает одну задачу из десяти. Любая находка возвращает полный контроль.',opts:['Переводить','Подождать','Показать 59'],iff:'Без ответа контроль остаётся полным.'}
-];
-const LOG=[
- ['15:14','Перезапустил «Цех для фабрик»','молчала 48 мин, обычно шаг идёт 6',1],
- ['15:14','Дал задачу «Пачке 7»','была свободна 3 ч',1],
- ['15:05','Остановил «Карту работ»','один тест ×11, расход вне вилки',1],
- ['14:41','Обход без действий','',0]
-];
-const COLS=[['Очередь',27],['Строится',2],['Проверка',1],['Возвращено',1],['Влито сегодня',20]];
-const JOBS=[
- {id:'j1',c:0,t:'Отказ при пустом уставе',m:'ночь · ждёт 3 дня'},
- {id:'j2',c:0,t:'Код возврата у проверки очереди',m:'ночь · ждёт 3 дня'},
- {id:'j3',c:0,t:'Сообщение при битой строке журнала',m:'ночь · ждёт 2 дня'},
- {id:'j4',c:1,t:'Счёт битых строк в журнале оград',m:'Долги цеха · 31 мин',st:'run',git:['рабочая копия','—','3 файла, +64 −11','идут тесты','ещё не было']},
- {id:'j5',c:1,t:'Справка у счётчика цены',m:'Пачка 7 · 6 мин',st:'run'},
- {id:'j6',c:2,t:'Проба устава на посте',m:'Цех для фабрик · перезапущена',st:'haz'},
- {id:'j7',c:3,t:'Тест карты работ ходит по кругу',m:'Карта работ · $1,90',st:'stop'},
- {id:'j8',c:4,t:'Справка у команды замеров',m:'ночь 82 · $0,80',git:['night/2026-12-29-82','74eb6ae','2 файла, +41 −3','4 из 4','находок нет']},
- {id:'j9',c:4,t:'Разбор аргументов вынесен в функцию',m:'ночь 81 · конфликт решён вручную',st:'haz',git:['night/2026-12-29-81','e6d422d','2 файла, конфликт решён вручную','4 из 4','решение конфликта без аудита']},
- {id:'j10',c:4,t:'Код возврата при чтении без номера',m:'ночь 80 · $0,91',git:['night/2026-12-29-80','4f3c831','2 файла, +22 −4','4 из 4','находок нет']}
+const EXTRA=['Проверка пустой очереди','Справка у журнала оград','Отказ при неизвестной роли','Код возврата у сверки цены','Сообщение при чужой ветке','Проверка даты в журнале ночей'];
+const NIGHTS=['24.12','25.12','26.12','27.12','28.12','29.12'];
+const ROWS=[
+ ['Написано задач',[['6','ok'],['6','ok'],['6','ok'],['5','ok'],['5','ok'],['6','ok']]],
+ ['Вернули на доработку',[['0','ok'],['1','stuck'],['0','ok'],['1','stuck'],['0','ok'],['0','ok']]],
+ ['Найдено брака',[['0','ok'],['0','ok'],['0','ok'],['0','ok'],['0','ok'],['0','ok']]],
+ ['Ночь остановлена',[['нет','ok'],['да','bad'],['да','bad'],['да','bad'],['нет','ok'],['нет','ok']]],
+ ['В основную ветку',[['вы','ask'],['вы','ask'],['вы','ask'],['вы','ask'],['вы','ask'],['вы','ask']]]
 ];
 const DEBTS=[
- ['Растёт',[['b1','Сторож останавливает задачи ложно','растёт','haz','5 дней','Три ложные остановки из 28 задач. Каждую разбирает человек.']]],
- ['Принято без полной проверки',[['b2','Три решения конфликтов при слиянии 29.12','новый','','сегодня','Решал диспетчер, тесты прошли, аудитор не смотрел.']]],
- ['Ветки с сигналом',[['b3','Ночь 67: ранний отказ в приёмке','давний','','2 дня','Остановлена сторожем. Разбор готов, ревью безопасности не было.'],['b4','Ночь 62: примета правила краткости','давний','','3 дня','Остановлена сторожем. Аудита не было.']]],
- ['Отложено',[['b5','Полный счёт мутантов ночного скрипта','давний','','5 дней','Нужно около восьми часов машинного времени.'],['b6','Две чужие папки и страница в корне','давний','','6 дней','Из другого проекта. В публичный репозиторий не кладём.']]]
+ ['d1','Охрана трижды остановила ночь зря','bad','растёт','Три остановки из 28 задач оказались ложными. Каждую разбирает человек.'],
+ ['d2','Три слияния никто не перепроверил','stuck','новый','Конфликты решал диспетчер, тесты прошли, аудитор не смотрел.'],
+ ['d3','Две ночные ветки ждут разбора','idle','давний','Ночи 62 и 67 остановлены охраной. Разбор готов, проверки безопасности не было.'],
+ ['d4','Три чужих файла лежат в папке проекта','idle','давний','Из другого проекта. В публичный репозиторий не кладём.']
 ];
 const e=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const $=id=>document.getElementById(id);
-let view='floor',sel=null;
+let moreOpen={};
+const EXTRA_DONE=['Справка у счётчика серии','Отказ при нечитаемом файле','Проверка числа у ключа нормы','Подсчёт пропущенных строк','Вердикт только отдельной строкой','Номер карточки из трёх цифр'];
+const count=s=>AGENTS.filter(a=>a.st===s).length;
 
-function tabs(){$('tabs').innerHTML=TABS.map(t=>'<button type="button" data-v="'+t[0]+'"'+(t[0]===view?' aria-current="page"':'')+'>'+t[1]+(t[2]?'<sup>'+t[2]+'</sup>':'')+'</button>').join('');
-  $('tabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{location.hash=b.dataset.v});}
-function actBars(k){return [...ACT[k]].map(c=>c==='h'?'<i class="h" style="height:60%"></i>':c==='s'?'<i class="s" style="height:55%"></i>':c==='0'?'<i class="z"></i>':'<i style="height:'+(+c*11)+'%"></i>').join('')}
-function floor(){
-  const desks=DESKS.map(d=>'<button type="button" class="desk '+d.st+'" data-id="'+d.id+'" aria-pressed="'+(sel===d.id)+'"><div class="dh"><span class="no">'+d.no+'</span><span class="name">'+e(d.name)+'</span><span class="tag '+d.st+'">'+e(d.tag)+'</span></div><div class="now">'+e(d.short)+'</div><div class="segs" aria-label="Шаг '+d.step[0]+' из '+d.step[1]+'">'+Array.from({length:d.step[1]},(_,i)=>'<i class="'+(i<d.step[0]-1?'d':i===d.step[0]-1&&d.st!=='idle'?'n':i<d.step[0]?'d':'')+'"></i>').join('')+'</div><div class="df"><div class="dt'+(d.over?' over':'')+'">'+e(d.t)+(d.norm?' <em>· '+e(d.norm)+'</em>':'')+'</div></div></button>').join('');
-  const belt=BELT.map(s=>'<button type="button" class="stn '+(s.cls||'')+'" data-id="s'+e(s.role)+'" aria-pressed="'+(sel===('s'+s.role))+'"><div class="role">'+e(s.role)+'</div><div class="who">'+e(s.who)+'</div><div class="fig">'+s.fig+'</div></button>').join('');
-  const lanes=LANES.map(l=>'<div class="tr"><div class="n">'+e(l[0])+'</div><div class="lane">'+l[1].map(s=>'<i class="'+s[2]+'" style="left:'+s[0]+'%;width:'+(s[1]-s[0])+'%"></i>').join('')+l[2].map(m=>'<b style="left:'+m+'%" title="вмешался диспетчер"></b>').join('')+'</div></div>').join('');
-  return '<div class="zone"><h2>Столы</h2></div><div class="desks">'+desks+'</div>'+
-   '<div class="zone"><h2>Ночной конвейер</h2><span>стоит до 03:00</span></div><div class="belt">'+belt+'</div>'+
-   '<div class="zone"><h2>Лента смены</h2></div><div class="tl">'+lanes+'<div class="ticks"><span></span><div><span>09:00</span><span>10:00</span><span>11:00</span><span>12:00</span><span>13:00</span><span>14:00</span><span>15:00</span></div></div><div class="key"><span><i style="background:var(--ink2)"></i>работал</span><span><i style="background:repeating-linear-gradient(135deg,var(--haz) 0 4px,var(--bg) 4px 8px)"></i>завис</span><span><i style="background:var(--stop)"></i>по кругу</span><span><i style="background:var(--haz);width:2px;height:12px"></i>диспетчер</span></div></div>';
+function page(){
+  const stats=[['ok','Работают',count('ok')],['stuck','Зависли',count('stuck')],['bad','Остановлены',count('bad')],['ask','Ждут вашего ответа',QS.length]]
+   .map(s=>'<button type="button" class="stat c3" style="background:var(--'+(s[2]===0&&s[0]!=='ok'?'idle':s[0])+')" data-jump="'+(s[0]==='ask'?'asks':'agents')+'"><span>'+s[1]+'</span><b>'+s[2]+'</b></button>').join('');
+  const agents='<section class="panel c8" id="agents"><h2>Агенты: кто чем занят и что было сегодня</h2>'+
+   AGENTS.map(a=>'<button type="button" class="ag" data-agent="'+a.id+'"><span class="n">'+e(a.n)+'</span><span class="lane">'+a.lane.map(s=>'<i class="'+s[2]+'" style="left:'+s[0]+'%;width:'+(s[1]-s[0])+'%">'+(s[1]-s[0]>=14?WORD[s[2]]:'')+'</i>').join('')+'</span><span class="do">'+e(a.doing)+'</span><span class="go">›</span></button>').join('')+
+   '<div class="axis"><span></span><div><span>09:00</span><span>10:00</span><span>11:00</span><span>12:00</span><span>13:00</span><span>14:00</span><span>сейчас</span></div><span class="sp"></span><span></span></div>'+
+   '<div class="legend"><span><i style="background:var(--ok)"></i>работает</span><span><i style="background:var(--stuck)"></i>завис</span><span><i style="background:var(--bad)"></i>ходит по кругу</span><span><i style="background:var(--idle)"></i>свободен</span></div></section>';
+  const asks='<section class="panel c4" id="asks"><h2>Нужен ваш ответ</h2>'+
+   QS.map((q,i)=>'<div class="q"><h3>'+e(q.h)+'</h3><div class="btns">'+q.o.map((o,j)=>'<button type="button" class="btn'+(j?'':' pri')+'">'+e(o)+'</button>').join('')+'<button type="button" class="btn" data-q="'+i+'">Подробнее</button></div></div>').join('')+
+   '<h2 style="margin-top:18px">Диспетчер сделал сам</h2>'+DID.map(d=>'<div class="did"><time>'+d[0]+'</time><span>'+e(d[1])+'</span></div>').join('')+'</section>';
+  const board='<section class="panel c12"><h2>Задачи</h2><div class="board">'+COLS.map((c,i)=>{const cs=CARDS.filter(x=>x.c===i);const rest=c[2]-cs.length;
+    return '<div class="col"><header><i style="background:'+c[1]+'"></i>'+c[0]+'<span>'+c[2]+'</span></header>'+cs.map(card).join('')+
+     (moreOpen[i]?(i===4?EXTRA_DONE.map(t=>card({id:'',t:t,tags:[['who','ночь'],['ok','проверено']]})):EXTRA.map(t=>card({id:'',t:t,tags:[['who','ночь']]}))).join(''):'')+
+     (rest>0?'<button type="button" class="more" data-more="'+i+'">'+(moreOpen[i]?'Свернуть':'Показать ещё '+rest)+'</button>':'')+'</div>'}).join('')+'</div></section>';
+  const cols='190px repeat('+NIGHTS.length+',minmax(0,1fr))';
+  const nights='<section class="panel c8"><h2>Ночная работа за шесть ночей</h2><div class="grid" style="grid-template-columns:'+cols+'"><span></span>'+NIGHTS.map(n=>'<span class="h">'+n+'</span>').join('')+
+   ROWS.map(r=>'<span class="l">'+r[0]+'</span>'+r[1].map(c=>'<span class="cell '+c[1]+'">'+c[0]+'</span>').join('')).join('')+'</div>'+
+   '<div class="legend"><span><i style="background:var(--ok)"></i>в порядке</span><span><i style="background:var(--stuck)"></i>была доработка</span><span><i style="background:var(--bad)"></i>ночь остановлена</span><span><i style="background:var(--ask)"></i>ждало вас</span></div></section>';
+  const debts='<section class="panel c4"><h2>Хвосты: что осталось недоделанным</h2>'+DEBTS.map(d=>'<button type="button" class="debt" data-debt="'+d[0]+'"><span>'+e(d[1])+'</span><span class="pill '+d[2]+'">'+d[3]+'</span><span class="go">›</span></button>').join('')+'</section>';
+  return stats+agents+asks+board+nights+debts;
 }
-function tasks(){
-  return '<div class="zone"><h2>Задачи</h2></div><div class="board">'+COLS.map((c,i)=>{const js=JOBS.filter(j=>j.c===i);return '<section class="col"><header><b>'+c[0]+'</b><span>'+c[1]+'</span></header>'+js.map(j=>'<button type="button" class="job '+(j.st||'')+'" data-id="'+j.id+'" aria-pressed="'+(sel===j.id)+'"><div class="jt">'+e(j.t)+'</div><div class="jm">'+e(j.m)+'</div></button>').join('')+(c[1]>js.length?'<div class="more">ещё '+(c[1]-js.length)+'</div>':'')+'</section>'}).join('')+'</div>';
-}
-function debts(){
-  return '<div class="zone"><h2>Что оставляем за собой</h2></div><div class="debts">'+DEBTS.map(g=>'<div class="dg">'+g[0]+'</div>'+g[1].map(d=>'<button type="button" class="dr" data-id="'+d[0]+'" aria-pressed="'+(sel===d[0])+'"><span>'+e(d[1])+'</span><span class="s '+d[3]+'">'+d[2]+'</span><span class="a">'+d[4]+'</span></button>').join('')).join('')+'</div>';
-}
-function inbox(){
-  return '<div class="ph"><div class="plate">'+Q.length+'</div><div><h2>К вам</h2></div></div><div class="qs">'+
-   Q.map(q=>'<article class="q"><h3>'+e(q.h)+'</h3><details><summary>подробнее</summary><p>'+e(q.p)+' '+e(q.iff)+'</p></details><div class="ans">'+q.opts.map((o,i)=>'<button type="button" class="b'+(i?'':' p')+'"><kbd>'+(i+1)+'</kbd>'+e(o)+'</button>').join('')+'</div></article>').join('')+'</div>'+
-   '<div class="sub">Диспетчер сам</div><ul class="log">'+LOG.map(l=>'<li title="'+e(l[2])+'"><time>'+l[0]+'</time><div>'+e(l[1])+'</div></li>').join('')+'</ul>';
-}
-function back(){return '<button type="button" class="back" id="back">← к вопросам</button>'}
-function card(){
-  const d=DESKS.find(x=>x.id===sel);
-  if(d)return '<div class="card">'+back()+'<h2>'+e(d.name)+'</h2><div class="meta"><span class="tag '+d.st+'">'+e(d.tag)+'</span><span>'+e(d.t)+(d.norm?' · '+e(d.norm):'')+'</span></div><p class="lead">'+e(d.now)+'</p><h4>Шаги</h4><ol class="steps">'+d.steps.map(s=>'<li class="'+s[1]+'"><span>'+(s[1]==='d'?'✓':s[1]==='n'?'▸':'·')+'</span><span>'+e(s[0])+'</span></li>').join('')+'</ol><h4>Что делала<span>из журнала вызовов, не со слов агента</span></h4><ul class="facts">'+d.facts.map(f=>'<li><b>'+f[0]+'</b>'+e(f[1])+'</li>').join('')+'</ul><h4>Оставляет за собой</h4><ul class="facts">'+d.left.map(f=>'<li>'+e(f)+'</li>').join('')+'</ul></div><div class="ask"><input id="ask-desk" type="text" placeholder="Спросить «'+e(d.name)+'»…" aria-label="Вопрос сессии"><button type="button" class="b p">Спросить</button></div>';
-  const j=JOBS.find(x=>x.id===sel);
-  if(j)return '<div class="card">'+back()+'<h2>'+e(j.t)+'</h2><div class="meta"><span>'+e(COLS[j.c][0])+'</span><span>'+e(j.m)+'</span></div>'+(j.git?'<h4>Git</h4><ul class="facts"><li><b>ветка</b>'+e(j.git[0])+'</li><li><b>коммит</b>'+e(j.git[1])+'</li><li><b>изменено</b>'+e(j.git[2])+'</li><li><b>проверки</b>'+e(j.git[3])+'</li><li><b>аудит</b>'+e(j.git[4])+'</li></ul><div class="ans" style="margin-top:16px"><button type="button" class="b p">Разница</button><button type="button" class="b">GitHub</button><button type="button" class="b">Откатить</button></div>':'<p class="lead">Ветки ещё нет: задача не начата или остановлена до коммита.</p>')+'</div>';
-  const sn=BELT.find(x=>'s'+x.role===sel);
-  if(sn)return '<div class="card">'+back()+'<h2>'+e(sn.role)+'</h2><div class="meta"><span>'+e(sn.who)+'</span></div><p class="lead">'+e(sn.p)+'</p><h4>За пять ночей</h4><ul class="facts"><li><b>'+sn.fig+'</b>'+e(sn.cap)+'</li></ul></div>';
-  for(const g of DEBTS)for(const b of g[1])if(b[0]===sel)return '<div class="card">'+back()+'<h2>'+e(b[1])+'</h2><div class="meta"><span>'+e(g[0])+'</span><span>'+b[2]+' · '+b[4]+'</span></div><p class="lead">'+e(b[5])+'</p><div class="ans"><button type="button" class="b p">Завести задачу</button><button type="button" class="b">Отложить, пока не вырастет</button></div></div>';
-  return null;
-}
+function card(c){return '<button type="button" class="card"'+(c.id?' data-card="'+c.id+'"':'')+'><div class="t">'+e(c.t)+'</div><div class="tags">'+c.tags.map(t=>'<span class="tag '+t[0]+'">'+e(t[1])+'</span>').join('')+'</div></button>'}
+function drawer(html){$('drawer').innerHTML='<button type="button" class="x" id="x" aria-label="Закрыть">×</button>'+html;$('root').classList.add('open');$('x').onclick=close;$('x').focus()}
+function close(){$('root').classList.remove('open')}
+function showAgent(id){const a=AGENTS.find(x=>x.id===id);
+  drawer('<h2>'+e(a.n)+'</h2><span class="pill '+a.st+'">'+WORD[a.st]+'</span><p class="now">'+e(a.doing)+'</p><h4>План работы</h4><ul>'+a.steps.map(s=>'<li class="'+(s[1]===1?'done':s[1]===2?'cur':'')+'"><b>'+(s[1]===1?'✓':s[1]===2?'▶':'')+'</b>'+e(s[0])+'</li>').join('')+'</ul><h4>Что делал — по журналу, а не со слов агента</h4><ul>'+a.facts.map(f=>'<li><b>'+f[0]+'</b>'+e(f[1])+'</li>').join('')+'</ul><h4>Что оставит после себя</h4><ul>'+a.left.map(f=>'<li>'+e(f)+'</li>').join('')+'</ul><div class="askrow"><input id="ask-agent" type="text" placeholder="Спросить этого агента…" aria-label="Вопрос агенту"><button type="button" class="btn pri">Спросить</button></div><div class="btns" style="margin-top:10px"><button type="button" class="btn">Открыть разговор</button></div>')}
+function showCard(id){const c=CARDS.find(x=>x.id===id);
+  drawer('<h2>'+e(c.t)+'</h2><div class="tags">'+c.tags.map(t=>'<span class="tag '+t[0]+'">'+e(t[1])+'</span>').join('')+'</div>'+(c.git?'<h4>Где это в git</h4><ul><li><b>Ветка</b>'+e(c.git[0])+'</li><li><b>Коммит</b>'+e(c.git[1])+'</li><li><b>Файлы</b>'+e(c.git[2])+'</li><li><b>Тесты</b>'+e(c.git[3])+'</li><li><b>Аудит</b>'+e(c.git[4])+'</li></ul><div class="btns" style="margin-top:18px"><button type="button" class="btn pri">Посмотреть изменения</button><button type="button" class="btn">Открыть на GitHub</button><button type="button" class="btn">Откатить</button></div>':'<p class="now">Работа над задачей ещё не начата — ветки нет.</p>'))}
+function showDebt(id){const d=DEBTS.find(x=>x[0]===id);
+  drawer('<h2>'+e(d[1])+'</h2><span class="pill '+d[2]+'">'+d[3]+'</span><p class="now">'+e(d[4])+'</p><div class="btns"><button type="button" class="btn pri">Завести задачу</button><button type="button" class="btn">Отложить</button></div>')}
+function showQ(i){const q=QS[i];drawer('<h2>'+e(q.h)+'</h2><p class="now">'+e(q.more)+'</p><div class="btns">'+q.o.map((o,j)=>'<button type="button" class="btn'+(j?'':' pri')+'">'+e(o)+'</button>').join('')+'</div>')}
 function render(){
-  tabs();
-  $('floor').innerHTML=view==='tasks'?tasks():view==='debts'?debts():floor();
-  $('floor').querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>{sel=sel===b.dataset.id?null:b.dataset.id;render()});
-  $('post').innerHTML=card()||inbox();
-  const bk=$('back');if(bk)bk.onclick=()=>{sel=null;render()};
+  const p=$('page');p.innerHTML=page();
+  p.querySelectorAll('[data-agent]').forEach(b=>b.onclick=()=>showAgent(b.dataset.agent));
+  p.querySelectorAll('[data-card]').forEach(b=>b.onclick=()=>showCard(b.dataset.card));
+  p.querySelectorAll('[data-debt]').forEach(b=>b.onclick=()=>showDebt(b.dataset.debt));
+  p.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>showQ(+b.dataset.q));
+  p.querySelectorAll('[data-more]').forEach(b=>b.onclick=()=>{moreOpen[b.dataset.more]=!moreOpen[b.dataset.more];render()});
+  p.querySelectorAll('[data-jump]').forEach(b=>b.onclick=()=>$(b.dataset.jump).scrollIntoView({behavior:'smooth',block:'start'}));
 }
-function route(){const h=location.hash.slice(1);view=['floor','tasks','debts'].includes(h)?h:'floor';sel=null;render()}
-addEventListener('hashchange',route);
-addEventListener('keydown',ev=>{if(ev.key==='Escape'&&sel){sel=null;render()}});
-route();
+$('shade').onclick=close;
+addEventListener('keydown',ev=>{if(ev.key==='Escape')close()});
+render();
 </script>
 </body>
 </html>
