@@ -145,6 +145,30 @@ class ThirdFactoryTest(unittest.TestCase):
             self.assertEqual(out.returncode, 1)
             self.assertIn("runner нет.py — файла нет", out.stdout)
 
+    def test_unknown_acceptance_words_are_reported(self):
+        with tempfile.TemporaryDirectory() as base:
+            charter = make_charter(base)
+            path = os.path.join(base, "factory.json")
+
+            def check(green, red):
+                charter["night"]["acceptance"] = {"enforced_by": "run.py", "rule": "тест ловит поломку",
+                                                  "test_green_on": green, "test_red_on": red}
+                with open(path, "w") as handle:
+                    json.dump(charter, handle, ensure_ascii=False)
+                return factory.check(charter, base)
+
+            self.assertEqual(check(["ready"], ["base", "mutants"]), [])
+            self.assertEqual(check(["ready"], ["mutant"]), ["night.acceptance: test_red_on — неизвестное mutant"])
+            out = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "factory.py"), "check", path],
+                                 capture_output=True, text=True)
+            self.assertEqual(out.returncode, 1)
+            self.assertIn("night.acceptance: test_red_on — неизвестное mutant", out.stdout)
+            self.assertEqual(check(["redy"], []), ["night.acceptance: test_green_on — неизвестное redy",
+                                                   "night.acceptance: test_red_on — неизвестное []"])
+            self.assertEqual(check("ready", ["base"]), ["night.acceptance: test_green_on — неизвестное ready"])
+        with open(os.path.join(factory.ROOT, "factory.json")) as handle:
+            self.assertEqual(factory.check(json.load(handle), factory.ROOT), [])
+
     def test_unreadable_charter_exit_two(self):
         out = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "factory.py"), "check", "/нет/factory.json"],
                              capture_output=True, text=True)

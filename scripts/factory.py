@@ -121,6 +121,9 @@ def check_night(night, base, known_people, agents=()):
     return found
 
 
+ACCEPTANCE_WORDS = {"test_green_on": ("ready",), "test_red_on": ("base", "mutants")}  # что узнаёт holdout.breakage
+
+
 def check_acceptance(acceptance, base):
     """night.acceptance: действующее правило — с кодом, который его держит; предложенное — помечено и не включено."""
     if acceptance is None:
@@ -133,6 +136,12 @@ def check_acceptance(acceptance, base):
             found.append(f"night.acceptance: нет поля {key}")
     if "spoil" in acceptance and not isinstance(acceptance["spoil"], bool):
         found.append("night.acceptance: spoil — true или false")
+    for key, known in ACCEPTANCE_WORDS.items():
+        if key not in acceptance:
+            continue
+        words = acceptance[key]
+        unknown = [w for w in words if w not in known] if isinstance(words, list) and words else [words]
+        found += [f"night.acceptance: {key} — неизвестное {word}" for word in unknown]
     by = acceptance.get("enforced_by")
     if by and not os.path.exists(os.path.join(base, by)):
         found.append(f"night.acceptance: enforced_by {by} — файла нет")
