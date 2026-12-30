@@ -6,8 +6,10 @@
 не запускает другие программы, кроме `git` на чтение через rules.py.
 Любая ошибка — тихий выход: сессия не должна зависеть от хука.
 """
+import datetime
 import json
 import os
+import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -22,6 +24,23 @@ def looks_like_project(folder):
         return False
     marks = {".git", "package.json", "pyproject.toml", "requirements.txt", "Cargo.toml", "go.mod"}
     return bool(names & marks)
+
+
+def send_log_line(path):
+    """Строка о последней отправке трасс: часть записей не дошла или журнал не прочитан. Иначе пустая."""
+    try:
+        with open(path, encoding="utf-8") as handle:
+            text = handle.read()
+            sent = os.fstat(handle.fileno()).st_mtime  # журнал переписывается при каждой отправке
+    except FileNotFoundError:
+        return ""  # отправок ещё не было
+    except (OSError, UnicodeDecodeError) as error:
+        return f"журнал отправки не прочитан: {error}"
+    lost = sum(int(n) for n in re.findall(r"(\d+) записей не дошло до Langfuse", text))
+    if not lost:
+        return ""
+    when = datetime.datetime.fromtimestamp(sent).strftime("%d.%m.%Y %H:%M")
+    return f"трассы не доходят до Langfuse: {lost} записей, последняя отправка {when}"
 
 
 def main():
@@ -93,6 +112,10 @@ def main():
                           "Скажи об этом пользователю одной строкой, если работаешь по маршруту."]
     except Exception:  # noqa: BLE001
         pass
+
+    trouble = send_log_line(os.path.expanduser("~/.claude/provodnik/trace-send.log"))
+    if trouble:
+        lines += ["", trouble]
 
     print(json.dumps({"hookSpecificOutput": {
         "hookEventName": "SessionStart",
