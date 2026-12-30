@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """В6 «наблюдатель»: по оценкам ночных прогонов и журналу оград — предложения к уставу (factory.json) и очереди.
 
-  observe.py [--rows <ночи.jsonl>] [--fences <журнал.jsonl>] [--date ГГГГ-ММ-ДД] [--tag <метка>] [--print]
+  observe.py [--rows <ночи.jsonl>] [--fences <журнал.jsonl>] [--date ГГГГ-ММ-ДД] [--tag <метка>] [--fetch] [--print]
 
 Строки ночей (как пишет tools/night.py): verdict, rounds (круги), usd против forecast (вилка),
 alarms (сигналы), audit («чисто»/«брак»), stop, window. Без --rows — последние строки веток night/*
-(своих и origin) и docs/runs/night.jsonl, по одной на id. Пробы (id …-test, planted) не считаются.
+(своих и origin) и docs/runs/night.jsonl, по одной на id.
+С --fetch ветки night/* сначала берутся из origin; не вышло — строка «ветки не обновлены: …» в отчёте, разбор
+идёт по тому, что есть. С --rows ветки не читаются и не обновляются. Пробы (id …-test, planted) не считаются.
 Журнал оград — ~/.claude/provodnik/fences.jsonl (scripts/hooks/fences.py).
 
 Пишет только docs/runs/observer-<дата>[-<метка>].md (с --print — только на экран); метка — буквы, цифры, «-». Устав и очередь не правит:
@@ -46,6 +48,22 @@ def last_per_id(rows):
         if isinstance(row, dict) and row.get("id"):
             out[row["id"]] = row
     return sorted(out.values(), key=lambda r: str(r.get("date") or ""))
+
+
+def fetch_nights(root=ROOT):
+    """Обновить origin/night/*. Возвращает причину сбоя или None. Нет git — исключение, как у остальных вызовов."""
+    try:
+        done = subprocess.run(["git", "fetch", "origin", "+refs/heads/night/*:refs/remotes/origin/night/*"],
+                              cwd=root, capture_output=True, text=True, errors="replace", timeout=60,
+                              env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
+    except subprocess.TimeoutExpired:
+        return "таймаут 60 с"
+    if not done.returncode:
+        return None
+    said = [line.strip() for line in done.stderr.splitlines() if line.strip()]
+    # суть git пишет в первой строке fatal/error, дальше идут общие советы
+    main_line = next((line for line in said if line.startswith(("fatal:", "error:"))), said[0] if said else "")
+    return main_line or f"git fetch вышел с кодом {done.returncode}"
 
 
 def branch_rows(root=ROOT):
@@ -216,13 +234,15 @@ def propose_fences(fence_rows, runs):
     return out
 
 
-def render(found, day, rows, fence_rows):
+def render(found, day, rows, fence_rows, stale=None):
     every = mark_repeats([dict(r) for r in rows if not is_probe(r)])
     runs = [r for r in every if not r.get("repeat")]
     lines = [f"# Наблюдатель {day}: предложения к уставу и очереди", "",
              f"Прогонов ночи: {len(runs)} (проб не считали: {len(rows) - len(every)}, повторов: "
              f"{len(every) - len(runs)}); решений оград: {len(fence_rows)}.",
              "Это предложения: устав (factory.json) и очередь не правились. Принимает человек.", ""]
+    if stale:
+        lines += [f"ветки не обновлены: {stale}", ""]
     if not found:
         lines.append("Предложений нет: данные не дают довода менять устав или очередь.")
     for number, (where, what, why) in enumerate(found, 1):
@@ -236,7 +256,8 @@ def main(argv):
         return 0
     opts = {"--rows": None, "--fences": None, "--date": datetime.date.today().isoformat(), "--tag": ""}
     show = "--print" in argv
-    args = [a for a in argv if a != "--print"]
+    fetch = "--fetch" in argv
+    args = [a for a in argv if a not in ("--print", "--fetch")]
     while args:
         key = args.pop(0)
         if key not in opts or not args:
@@ -251,7 +272,10 @@ def main(argv):
     if opts["--tag"] and not re.fullmatch(r"[\w-]+", opts["--tag"]):
         print(f"Не сделано: --tag — буквы, цифры и «-», а не {opts['--tag']}")
         return 2
+    stale = None
     try:
+        if fetch and not opts["--rows"]:
+            stale = fetch_nights()
         rows = last_per_id(read_jsonl(opts["--rows"])) if opts["--rows"] else branch_rows()
         if opts["--fences"]:
             fence_rows = read_jsonl(opts["--fences"])
@@ -262,7 +286,7 @@ def main(argv):
     except (OSError, ValueError) as error:
         print(f"Не сделано: {error}")
         return 2
-    text = render(propose(rows, fence_rows, charter()), opts["--date"], rows, fence_rows)
+    text = render(propose(rows, fence_rows, charter()), opts["--date"], rows, fence_rows, stale)
     if show:
         print(text, end="")
         return 0
