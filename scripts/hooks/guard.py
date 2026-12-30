@@ -60,12 +60,13 @@ WEAKEN = re.compile(
 # команды, которые удаляют или перезаписывают файл; у копирования и ссылки цель — последний аргумент (см. overwritten)
 ERASE = {"rm", "unlink", "shred", "truncate", "mv", "tee"}
 LAST_IS_TARGET = {"cp", "install", "ln", "rsync"}
-SEGMENTS = re.compile(r"&&|\|\||[;|\n]")
+# `>|` — перезапись, а не труба; в `\>|` знак > — буква, и труба настоящая
+SEGMENTS = re.compile(r"&&|\|\||[;\n]|(?<!(?<!\\)>)\|")
 # удаление и перезапись из Python в строке команды; путь — в кавычках (внутри -c "…" они бывают с \)
 PY_ERASE = re.compile(r"""(?:\bos\.(?:remove|unlink)|\bshutil\.rmtree)\(\s*\\?['"]([^'"\\]+)\\?['"]\s*[,)]"""
                       r"""|\bPath\(\s*\\?['"]([^'"\\]+)\\?['"]\s*\)\s*\.(?:unlink|write_text)\(""")
 # кавычки и \x (их не трогаем) | перенаправление с файлом | фоновый & в конце
-REDIRECT = re.compile(r"""('[^']*'|"(?:\\.|[^"\\])*"|\\.)|(?:(?<!\S)\d+|&)?(>>?|<<?<?)(&?)[ \t]*"""
+REDIRECT = re.compile(r"""('[^']*'|"(?:\\.|[^"\\])*"|\\.)|(?:(?<!\S)\d+|&)?(>>?\|?|<<?<?)(&?)[ \t]*"""
                       r"""((?:'[^']*'|"[^"]*"|[^\s'"<>&;|()])*)|(?<![<>&])&(?=\s*$)""")
 PERMITS = os.path.join("route", "test-changes.md")
 CHECKERS = ("code-reviewer", "security-reviewer", "auditor", "critic", "scout")  # роли sign.py
@@ -302,7 +303,7 @@ def destroyed(command, cwd):
             targets = [a for a in rest[:next((i for i, a in enumerate(rest) if a.startswith("-")), len(rest))]]
         elif verb == "dd":
             targets = [a[3:] for a in rest if a.startswith("of=")]
-        targets += re.findall(r"(?<![0-9&<])>>?\s*['\"]?([^\s'\";&|<>]+)", segment)
+        targets += re.findall(r"(?:&>(?!>)|(?<![0-9&<])(?<!&>)>>?)\|?\s*['\"]?([^\s'\";&|<>]+)", segment)
         targets += re.findall(r"open\(\s*['\"]([^'\"]+)['\"]\s*,\s*['\"][wax]", segment)
         targets += [a or b for a, b in PY_ERASE.findall(segment)]
         for target in targets:

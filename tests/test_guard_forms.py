@@ -173,6 +173,18 @@ class DestroyedTests(unittest.TestCase):
         self.assertEqual(self.hits("python3 -c \"open('tests/test_a.py', 'w')\""), [self.test])
         self.assertEqual(self.hits("python3 -c \"open('tests/test_a.py', 'r')\""), [])
 
+    def test_both_streams_and_forced_redirections_overwrite(self):
+        for command in ("echo x &> tests/test_a.py", "echo x &>tests/test_a.py", "echo x >| tests/test_a.py",
+                        "echo x >|tests/test_a.py", "echo x>| 'tests/test_a.py'"):
+            with self.subTest(command):
+                self.assertEqual(self.hits(command), [self.test])
+        for command in ("echo x &>> tests/test_a.py", "echo x >&2"):
+            with self.subTest(command):
+                self.assertEqual(self.hits(command), [])
+        self.assertEqual(self.hits("cp /x/test_a.py tests/ >| log"),
+                         [self.test, os.path.join(self.p, "log"), os.path.join(self.p, "log")])
+        self.assertEqual(self.hits("echo \\>| tee tests/test_a.py"), [self.test], "\\> — буква, дальше труба")
+
     def test_python_erasing_calls(self):
         for code in ("import os; os.remove('tests/test_a.py')", "import os; os.unlink('tests/test_a.py')",
                      "import shutil; shutil.rmtree('tests/test_a.py')",
