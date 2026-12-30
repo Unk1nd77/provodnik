@@ -121,6 +121,16 @@ def check_night(night, base, known_people, agents=()):
     return found
 
 
+def night_against_process(data):
+    """Процесс «ночь» и раздел night — об одном и том же: runner и queue совпадают (диск тут ни при чём)."""
+    night, rows = data.get("night"), data.get("processes")
+    if not isinstance(night, dict) or not isinstance(rows, list):
+        return []
+    return [f"night и processes:ночь — разные {key}"
+            for row in rows if isinstance(row, dict) and row.get("id") == "ночь"
+            for key in ("runner", "queue") if row.get(key) != night.get(key)]
+
+
 ACCEPTANCE_WORDS = {"test_green_on": ("ready",), "test_red_on": ("base", "mutants")}  # что узнаёт holdout.breakage
 
 
@@ -182,8 +192,10 @@ def check(data, base=ROOT):
         twice = sorted({i for i in ids if ids.count(i) > 1})
         if twice:
             found.append(f"{section}: повторы {', '.join(map(str, twice))}")
+    agree = night_against_process(data)  # не в found: не глушит проверки ниже и видно, когда путей нет на диске
     if found:
-        return found
+        return found + agree
+    found += agree
     agents = {a["id"]: a for a in data["agents"]}
     roles = {r["id"] for r in data["roles"]}
     for agent in data["agents"]:
