@@ -302,7 +302,7 @@ def destroyed(command, cwd):
             targets = [a for a in rest[:next((i for i, a in enumerate(rest) if a.startswith("-")), len(rest))]]
         elif verb == "dd":
             targets = [a[3:] for a in rest if a.startswith("of=")]
-        targets += re.findall(r"(?<![0-9&<])>>?\s*['\"]?([^\s'\";&|<>]+)", segment)
+        targets += re.findall(r"(?<![&<])>>?\s*['\"]?([^\s'\";&|<>]+)", segment)
         targets += re.findall(r"open\(\s*['\"]([^'\"]+)['\"]\s*,\s*['\"][wax]", segment)
         targets += [a or b for a, b in PY_ERASE.findall(segment)]
         for target in targets:

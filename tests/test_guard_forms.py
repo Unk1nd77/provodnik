@@ -169,9 +169,17 @@ class DestroyedTests(unittest.TestCase):
     def test_redirections(self):
         self.assertEqual(self.hits("echo x > tests/test_a.py"), [self.test])
         self.assertEqual(self.hits("echo x >> 'tests/test_a.py'"), [self.test])
-        self.assertEqual(self.hits("make 2> tests/test_a.py"), [])
+        self.assertEqual(self.hits("make 2> tests/test_a.py"), [self.test])
         self.assertEqual(self.hits("python3 -c \"open('tests/test_a.py', 'w')\""), [self.test])
         self.assertEqual(self.hits("python3 -c \"open('tests/test_a.py', 'r')\""), [])
+
+    def test_redirection_with_a_stream_number_overwrites(self):
+        for command in ("echo x 1> tests/test_a.py", "echo x 2> tests/test_a.py"):
+            with self.subTest(command):
+                self.assertIn(self.test, self.hits(command))
+        for command in ("make 2>&1", "echo x >&2", "cmd 1>&2"):
+            with self.subTest(command):
+                self.assertEqual(self.hits(command), [])
 
     def test_python_erasing_calls(self):
         for code in ("import os; os.remove('tests/test_a.py')", "import os; os.unlink('tests/test_a.py')",
