@@ -2,6 +2,7 @@
 заголовок, как склеиваются копии и как агент находит нужное. Сеть не нужна."""
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -218,6 +219,23 @@ class Mark(unittest.TestCase):
             etalon_ids, shelf_ids = library.marks(etalons, os.path.join(tmp, "shelf"))
         self.assertEqual(etalon_ids, {"a/tdd", "b/review", "d/pair"})
         self.assertEqual(shelf_ids, {"c/other"})
+
+class FindKind(unittest.TestCase):
+    def run_find(self, *args):
+        return subprocess.run([sys.executable, os.path.join(REPO, "scripts", "library.py"), "find", *args],
+                              capture_output=True, text=True, encoding="utf-8")
+
+    def test_unknown_kind_is_an_error_not_an_empty_catalog(self):
+        done = self.run_find("x", "--kind", "bogus")
+        self.assertEqual(done.returncode, 2)
+        self.assertIn("вид bogus неизвестен; есть skill, agent, instruction, link", done.stdout)
+        self.assertNotIn("пусто", done.stdout)
+
+    def test_known_kind_filters_as_before(self):
+        done = self.run_find("review", "--kind", "skill", "-n", "3")
+        self.assertEqual(done.returncode, 0)
+        rows = [line.split() for line in done.stdout.splitlines() if not line.startswith("!")]
+        self.assertEqual([row[1] for row in rows], ["skill"] * 3)
 
 
 if __name__ == "__main__":

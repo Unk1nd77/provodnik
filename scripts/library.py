@@ -35,6 +35,7 @@ ETALONS = os.path.join(LIB, "etalon-skills.json")
 SHELF = os.path.join(ROOT, "shelf")
 CACHE = os.path.expanduser(os.environ.get("PROVODNIK_LIBRARY_CACHE", "~/.cache/provodnik/library"))
 HEAD_BYTES = 4096
+CARD_KINDS = ("skill", "agent", "instruction", "link")
 TIER_WEIGHT = {"official": 3, "curated": 2, "raw": 0, "link": 1}
 
 # Этапы — те же, что в реестре (scripts/registry.py STAGES): по ним агент роли ищет своё.
@@ -471,6 +472,9 @@ def main(argv):
             else:
                 words.append(rest[i])
                 i += 1
+        if "kind" in opts and opts["kind"] not in CARD_KINDS:
+            print("вид %s неизвестен; есть %s" % (opts["kind"], ", ".join(CARD_KINDS)))
+            return 2
         found, notes = search(cards, " ".join(words), opts.get("stage"), opts.get("tech"), opts.get("kind"),
                               opts.get("tier"), int(opts.get("n", 20)))
         for c in found:
