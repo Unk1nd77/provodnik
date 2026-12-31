@@ -183,6 +183,12 @@ def main():
         return 0
 
     if command == "list":
+        known = ("--stage", "--kind", "--layer")
+        unknown = [a for a in args[1:] if a.startswith("-") and a not in known]
+        if unknown:
+            print(f"неизвестная опция: {unknown[0]}; есть {', '.join(known)}")
+            return 2
+
         def opt(flag):
             return args[args.index(flag) + 1] if flag in args else None
         stage, kind, layer = opt("--stage"), opt("--kind"), opt("--layer")

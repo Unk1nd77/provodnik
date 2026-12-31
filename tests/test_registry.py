@@ -136,6 +136,19 @@ class RegistryTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("plan-kit", out)
 
+    def test_list_unknown_option_is_refused_without_cards(self):
+        code, out = self.run_main("list", "--bda")
+        self.assertEqual(code, 2)
+        self.assertEqual(out, "неизвестная опция: --bda; есть --stage, --kind, --layer\n")
+        code, out = self.run_main("list")
+        self.assertEqual(code, 0)
+        self.assertEqual(out.count("\n         не нанимать: "), 3)  # все три карточки
+        code, out = self.run_main("list", "--kind", "agent")
+        self.assertEqual(code, 0)
+        self.assertIn("агент critic", out)
+        self.assertIn("агент py-reviewer", out)
+        self.assertNotIn("скилл", out)
+
     def test_duplicate_name(self):
         self.add_card("shelf/skills/qa2/card.json", card("qa", "skill", "shelf", "shelf/skills/qa/SKILL.md"))
         self.assertTrue(any("повторяется" in p for p in registry.problems()))
