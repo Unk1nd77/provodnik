@@ -1,10 +1,13 @@
 """Каталог library.py: какие файлы библиотек считаются скиллами, агентами и инструкциями, как читается
 заголовок, как склеиваются копии и как агент находит нужное. Сеть не нужна."""
+import contextlib
+import io
 import json
 import os
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(REPO, "scripts"))
@@ -182,6 +185,27 @@ class Find(unittest.TestCase):
         cards = [make("a/b", "curated", "s/1/SKILL.md", "8", "manim-video", "Manim explainers"),
                  make("a/c", "curated", "s/2/SKILL.md", "7", "nim-lang", "Nim language")]
         self.assertEqual([c["name"] for c in library.find(cards, "nim")], ["nim-lang"])
+
+
+class FindLimit(unittest.TestCase):
+    def run_find(self, limit):
+        out = io.StringIO()
+        with mock.patch.object(library, "load", return_value=Find.CARDS), contextlib.redirect_stdout(out):
+            code = library.main(["find", "telegram", "-n", limit])
+        return code, out.getvalue()
+
+    def test_zero_and_negative_are_refused_not_reported_as_empty(self):
+        for limit in ("0", "-1"):
+            with self.subTest(limit=limit):
+                code, out = self.run_find(limit)
+                self.assertEqual(code, 2)
+                self.assertIn("-n ждёт число карточек больше нуля", out)
+                self.assertNotIn("пусто", out)
+
+    def test_one_gives_one_card(self):
+        code, out = self.run_find("1")
+        self.assertEqual(code, 0)
+        self.assertEqual(len(out.splitlines()), 1)
 
 
 class Mark(unittest.TestCase):

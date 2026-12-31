@@ -471,8 +471,12 @@ def main(argv):
             else:
                 words.append(rest[i])
                 i += 1
+        limit = int(opts.get("n", 20))
+        if limit <= 0:
+            print("-n ждёт число карточек больше нуля")
+            return 2
         found, notes = search(cards, " ".join(words), opts.get("stage"), opts.get("tech"), opts.get("kind"),
-                              opts.get("tier"), int(opts.get("n", 20)))
+                              opts.get("tier"), limit)
         for c in found:
             print("%-44s %-11s %-8s %s" % (c["id"], c["kind"], c["tier"], c["description"][:110]))
         for note in notes:
