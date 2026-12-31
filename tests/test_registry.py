@@ -5,6 +5,7 @@ import io
 import json
 import os
 import re
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -241,6 +242,16 @@ class RegistryTest(unittest.TestCase):
     def test_broken_brigade_file_reads_as_empty(self):
         write(self.claude("provodnik-brigade.json"), "{сломано")
         self.assertEqual(registry.load_brigade(self.project), [])
+
+    def test_project_without_value_asks_for_folder(self):
+        script = os.path.join(REPO, "scripts", "registry.py")
+        for args in (("hire", "architect", "--project"), ("brigade", "--project")):
+            with self.subTest(args=args):
+                run = subprocess.run([sys.executable, script, *args], cwd=self.project,
+                                     capture_output=True, text=True, encoding="utf-8")
+                self.assertEqual(run.returncode, 1)
+                self.assertNotIn("Traceback", run.stderr)
+                self.assertIn("Нужна папка проекта: --project <папка>", run.stderr)
 
     # ---------- текст роли ----------
 

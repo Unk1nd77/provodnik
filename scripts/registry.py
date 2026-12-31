@@ -114,9 +114,11 @@ def problems():
 
 
 def project_arg():
-    if "--project" not in sys.argv:
+    rest = sys.argv[sys.argv.index("--project") + 1:] if "--project" in sys.argv else []
+    # пустая строка — тоже «нет значения»: realpath("") молча дал бы текущую папку
+    if not rest or not rest[0] or rest[0].startswith("--"):
         sys.exit("Нужна папка проекта: --project <папка>")
-    project = os.path.realpath(os.path.expanduser(sys.argv[sys.argv.index("--project") + 1]))
+    project = os.path.realpath(os.path.expanduser(rest[0]))
     if not os.path.isdir(project):
         sys.exit(f"Нет папки {project}")
     return project
