@@ -471,6 +471,9 @@ def main(argv):
             else:
                 words.append(rest[i])
                 i += 1
+        if not re.fullmatch(r"[1-9]\d*", opts.get("n", "20")):
+            print("-n ждёт число карточек больше нуля, а не «%s»: find <слова> -n 20" % opts["n"])
+            return 2
         found, notes = search(cards, " ".join(words), opts.get("stage"), opts.get("tech"), opts.get("kind"),
                               opts.get("tier"), int(opts.get("n", 20)))
         for c in found:

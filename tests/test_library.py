@@ -2,6 +2,7 @@
 заголовок, как склеиваются копии и как агент находит нужное. Сеть не нужна."""
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -182,6 +183,26 @@ class Find(unittest.TestCase):
         cards = [make("a/b", "curated", "s/1/SKILL.md", "8", "manim-video", "Manim explainers"),
                  make("a/c", "curated", "s/2/SKILL.md", "7", "nim-lang", "Nim language")]
         self.assertEqual([c["name"] for c in library.find(cards, "nim")], ["nim-lang"])
+
+
+class FindLimit(unittest.TestCase):
+    def run_find(self, limit):
+        return subprocess.run([sys.executable, os.path.join(REPO, "scripts", "library.py"), "find", "x", "-n", limit],
+                              capture_output=True, encoding="utf-8", env=dict(os.environ, PYTHONIOENCODING="utf-8"))
+
+    def test_bad_limit_is_a_line_and_code_2(self):
+        for limit in ("abc", "0", "-1"):
+            with self.subTest(limit=limit):
+                done = self.run_find(limit)
+                self.assertEqual(done.returncode, 2, done.stderr)
+                self.assertIn("-n ждёт число карточек больше нуля", done.stdout)
+                self.assertNotIn("Traceback", done.stdout + done.stderr)
+
+    def test_number_limits_the_cards(self):
+        done = self.run_find("5")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        cards = [line for line in done.stdout.splitlines() if not line.startswith("! ")]
+        self.assertTrue(0 < len(cards) <= 5, done.stdout)
 
 
 class Mark(unittest.TestCase):
