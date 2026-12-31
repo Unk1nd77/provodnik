@@ -204,6 +204,12 @@ class FindLimit(unittest.TestCase):
         cards = [line for line in done.stdout.splitlines() if not line.startswith("! ")]
         self.assertTrue(0 < len(cards) <= 5, done.stdout)
 
+    def test_huge_number_is_not_a_traceback(self):
+        done = self.run_find("9" * 5000)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertNotIn("Traceback", done.stdout + done.stderr)
+        self.assertEqual(done.stdout, self.run_find("999999999").stdout)
+
 
 class Mark(unittest.TestCase):
     def cards(self):

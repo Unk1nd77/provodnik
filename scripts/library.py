@@ -474,8 +474,11 @@ def main(argv):
         if not re.fullmatch(r"[1-9]\d*", opts.get("n", "20")):
             print("-n ждёт число карточек больше нуля, а не «%s»: find <слова> -n 20" % opts["n"])
             return 2
+        limit = opts.get("n", "20")
+        # int() не разбирает тысячи цифр (ValueError), а карточек всегда меньше миллиарда
+        limit = int(limit) if len(limit) < 10 else 10 ** 9
         found, notes = search(cards, " ".join(words), opts.get("stage"), opts.get("tech"), opts.get("kind"),
-                              opts.get("tier"), int(opts.get("n", 20)))
+                              opts.get("tier"), limit)
         for c in found:
             print("%-44s %-11s %-8s %s" % (c["id"], c["kind"], c["tier"], c["description"][:110]))
         for note in notes:
