@@ -5,6 +5,7 @@ import io
 import json
 import os
 import re
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -278,6 +279,28 @@ class RealRegistryTest(unittest.TestCase):
         built = [registry.enrich(c) for c in registry.cards()]
         self.assertEqual([i["name"] for i in committed], [i["name"] for i in built])
         self.assertEqual(committed, built, "registry.json отстал от карточек: registry.py build")
+
+    def run_list(self, *args):
+        return subprocess.run([sys.executable, os.path.join(REPO, "scripts", "registry.py"), "list", *args],
+                              capture_output=True, text=True, timeout=60)
+
+    def test_list_option_without_value(self):
+        calls = [(flag, [flag]) for flag in ("--stage", "--kind", "--layer")]
+        calls.append(("--stage", ["--stage", "--kind", "agent"]))  # вместо значения — другая опция
+        for flag, args in calls:
+            with self.subTest(args=args):
+                done = self.run_list(*args)
+                self.assertEqual(done.returncode, 2)
+                self.assertNotIn("Traceback", done.stdout + done.stderr)
+                self.assertIn(f"{flag} ждёт значение", done.stdout)
+
+    def test_list_known_stage_still_filters(self):
+        done = self.run_list("--stage", "код")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        shown = re.findall(r"^\[(?:ядро |склад)\] \S+ (\S+)", done.stdout, re.M)
+        expected = [c["name"] for c in registry.cards() if "код" in c["stages"]]
+        self.assertTrue(expected)
+        self.assertCountEqual(shown, expected)
 
 
 if __name__ == "__main__":

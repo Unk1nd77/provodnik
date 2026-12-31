@@ -184,7 +184,13 @@ def main():
 
     if command == "list":
         def opt(flag):
-            return args[args.index(flag) + 1] if flag in args else None
+            if flag not in args:
+                return None
+            value = args[args.index(flag) + 1:][:1]
+            if not value or value[0].startswith("--"):  # следующая опция — не значение
+                print(f"{flag} ждёт значение")
+                sys.exit(2)
+            return value[0]
         stage, kind, layer = opt("--stage"), opt("--kind"), opt("--layer")
         allowed = (("--stage", stage, STAGES), ("--kind", kind, ("agent", "skill")),
                    ("--layer", layer, ("core", "shelf")))
