@@ -247,6 +247,19 @@ class EtalonTest(unittest.TestCase):
         self.assertIn("НЫНЕШНИЙ СТАНДАРТ", out,
                       "строка с «pypi:mutmut» во фразе now не найдена по pypi:mutmut")
 
+    def test_find_empty_package_name_is_refused(self):
+        # Найдено: `etalon.py find pypi:` выдавал каждую строку с «pypi:» за нынешний стандарт.
+        self.save([row("web", now="pypi:django 6.0", was="pypi:flask"),
+                   row("js", now="npm:vite 8", was="npm:webpack")])
+        for name in ("pypi:", "npm:"):
+            code, out = self.run_main("find", name)
+            self.assertEqual(code, 1, name)
+            self.assertIn("нужен пакет вида eco:имя", out, name)
+            self.assertNotIn("НЫНЕШНИЙ СТАНДАРТ", out, name)
+        code, out = self.run_main("find", "pypi:django")
+        self.assertEqual(code, 0)
+        self.assertIn("НЫНЕШНИЙ СТАНДАРТ", out)
+
     # ---------- put ----------
 
     def test_put_adds_and_updates_by_id(self):

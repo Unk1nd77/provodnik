@@ -255,6 +255,9 @@ def main():
             show(row)
         print(f"\nСтрок: {len(picked)} из {len(rows)}. Нет нужной работы — её ищет разведчик и дописывает.")
     elif mode == "find" and len(args) > 1:
+        if not args[1].split(":")[-1].strip():  # пустое имя совпало бы с каждой строкой, где есть «eco:»
+            print("нужен пакет вида eco:имя")
+            return 1
         hits = [(k, r) for r in rows for k in ("now", "was")
                 if mentions(r.get(k), args[1])]
         for kind, row in hits:
