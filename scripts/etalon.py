@@ -89,7 +89,10 @@ def age_days(row):
 
 def problems(row):
     found = []
-    if not re.fullmatch(r"[a-z0-9-]+", row.get("id", "")):
+    ident = row.get("id", "")
+    if not isinstance(ident, str):
+        found.append("id — строка")
+    elif not re.fullmatch(r"[a-z0-9-]+", ident):
         found.append("id — латиницей через дефис")
     for key in ("job", "why"):
         if not str(row.get(key, "")).strip():

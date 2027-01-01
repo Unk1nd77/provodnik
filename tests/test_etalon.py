@@ -467,6 +467,26 @@ class RealEtalonTest(unittest.TestCase):
             sys.argv = old_argv
         self.assertEqual(etalon.load(), sorted(rows, key=lambda r: r["id"]))
 
+    def test_put_of_non_string_id_is_a_remark_not_a_traceback(self):
+        # Отдельный процесс на копии скрипта и данных: Traceback виден только в stderr.
+        script = os.path.join(self.tmp.name, "scripts", "etalon.py")
+        data = os.path.join(self.tmp.name, "etalon", "stack.json")
+        for source, target in ((etalon.__file__, script), (self.path, data)):
+            os.makedirs(os.path.dirname(target))
+            shutil.copyfile(source, target)
+        with open(data, "rb") as handle:
+            before = handle.read()
+        done = subprocess.run([sys.executable, script, "put"], input='{"id": 5}',
+                              capture_output=True, text=True, timeout=60,
+                              env={**os.environ, "PYTHONIOENCODING": "utf-8"}, encoding="utf-8")
+        out = done.stdout + done.stderr
+        self.assertEqual(done.returncode, 1, out)
+        self.assertNotIn("Traceback", out)
+        self.assertIn("5: id — строка\n", done.stdout)
+        self.assertIn("Ничего не записано.", done.stdout)
+        with open(data, "rb") as handle:
+            self.assertEqual(handle.read(), before)
+
 
 if __name__ == "__main__":
     unittest.main()
