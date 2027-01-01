@@ -293,6 +293,10 @@ def main():
             print(f"Пакеты «сегодня» без карточки в эталоне технологий ({len(loose)}): " + ", ".join(loose[:10]))
         return 1 if bad else 0
     elif mode == "solved":
+        unknown = [a for a in args[1:] if a.startswith("-")]
+        if unknown:  # иначе опечатка в опции читается как «такого не решали»
+            print(f"неизвестная опция: {unknown[0]}")
+            return 2
         solved = load_solutions()
         word = args[1].lower() if len(args) > 1 else ""
         picked = [r for r in solved if word in json.dumps(r, ensure_ascii=False).lower()]

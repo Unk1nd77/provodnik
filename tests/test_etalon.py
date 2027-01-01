@@ -416,6 +416,17 @@ class SolutionsTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("Решений: 1 из 2", out)
 
+    def test_solved_rejects_unknown_option(self):
+        self.save(etalon.SOLUTIONS, [solution()])
+        for args in (("solved", "--bad"), ("solved", "reddit", "--bad")):
+            code, out = self.run_main(*args)
+            self.assertEqual(code, 2)
+            self.assertEqual(out, "неизвестная опция: --bad\n")
+        for args in (("solved",), ("solved", "reddit")):
+            code, out = self.run_main(*args)
+            self.assertEqual(code, 0)
+            self.assertIn("Решений: 1 из 1", out)
+
 
 class RealEtalonTest(unittest.TestCase):
     """Настоящие данные etalon/stack.json — на копии, чтобы put их не тронул."""
