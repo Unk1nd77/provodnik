@@ -82,6 +82,31 @@ class InstallTest(unittest.TestCase):
                              timeout=30, env=env)
         self.assertEqual(out.returncode, 0, out.stderr)
 
+    def test_unknown_option_touches_nothing(self):
+        """Опечатка в --remove не должна ставить хуки."""
+        script = os.path.join(ROOT, "scripts", "install_hooks.py")
+        settings = os.path.join(self.tmp.name, ".claude", "settings.json")
+        env = {**os.environ, "HOME": self.tmp.name}
+
+        def run(*args):
+            return subprocess.run([sys.executable, script, *args], capture_output=True, text=True,
+                                  timeout=30, env=env)
+
+        out = run("--remvoe")
+        self.assertEqual(out.returncode, 2, out.stderr)
+        self.assertEqual(out.stdout, "неизвестная опция: --remvoe; есть --settings, --remove\n")
+        self.assertFalse(os.path.exists(settings))
+        self.assertEqual(run().returncode, 0)
+        with open(settings) as handle:
+            installed = handle.read()
+        self.assertIn("hooks", json.loads(installed))
+        self.assertEqual(run("--remove", "--remvoe").returncode, 2)
+        with open(settings) as handle:
+            self.assertEqual(handle.read(), installed)
+        self.assertEqual(run("--remove").returncode, 0)
+        with open(settings) as handle:
+            self.assertEqual(json.load(handle), {})
+
 
 if __name__ == "__main__":
     unittest.main()

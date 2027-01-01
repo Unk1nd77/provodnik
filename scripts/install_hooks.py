@@ -59,6 +59,13 @@ def install(settings, remove=False):
 
 def main(argv=None):
     args = list(sys.argv[1:] if argv is None else argv)
+    rest = iter(args)
+    for arg in rest:
+        if arg == "--settings":
+            next(rest, None)  # значение опции — не опция
+        elif arg != "--remove":
+            print(f"неизвестная опция: {arg}; есть --settings, --remove")
+            return 2
     settings = os.path.expanduser("~/.claude/settings.json")
     if "--settings" in args:
         settings = args[args.index("--settings") + 1]
