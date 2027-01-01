@@ -11,6 +11,7 @@ import io
 import json
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -649,6 +650,22 @@ class SettingsTest(Base):
         numbers = trace.load_file(None, WITH_SUB, "прогон", etalon_prices(), quiet=True)
         self.assertEqual(numbers["не доставлено"], 0)
         self.assertEqual(numbers["проект"], "")
+
+class TasksFileTest(Base):
+    def test_file_without_tasks_list_is_refused_without_traceback(self):
+        """`{}` и `[1]` падали с Traceback. Отдельный процесс с пустым HOME: ключей нет, сеть не нужна."""
+        for name, text in (("empty.json", "{}"), ("list.json", "[1]")):
+            with self.subTest(text):
+                path = os.path.join(self.base, name)
+                with open(path, "w") as handle:
+                    handle.write(text)
+                done = subprocess.run([sys.executable, os.path.join(SCRIPTS, "trace.py"), "tasks", path],
+                                      env={**os.environ, "HOME": self.home}, capture_output=True,
+                                      encoding="utf-8", timeout=60)
+                out = done.stdout + done.stderr
+                self.assertEqual(done.returncode, 1, out)
+                self.assertNotIn("Traceback", out)
+                self.assertIn(f"Не сделано: {path}: нужен объект со списком tasks", out)
 
 
 if __name__ == "__main__":

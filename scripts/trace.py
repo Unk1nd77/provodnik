@@ -597,6 +597,8 @@ def verdict(cfg, path, answers_path, run):
 def tasks(cfg, path):
     """Учебные задачи -> датасет; сыгранные прогоны привязываются к задачам как запуски. Код 0 — всё записано."""
     data = load_json(path)
+    if not isinstance(data, dict) or not isinstance(data.get("tasks"), list):
+        raise ValueError(f"{path}: нужен объект со списком tasks")
     name = data.get("dataset", "учебные задачи Проводника")
     lost = call(cfg, "POST", "v2/datasets", {"name": name, "description": data.get("description")}) is None
     for task in data["tasks"]:
