@@ -25,6 +25,8 @@ def load(path):
             data = json.load(handle)
     except FileNotFoundError:
         return {}
+    except IsADirectoryError:
+        raise ValueError(f"{path} — папка, нужен файл настроек") from None
     if not isinstance(data, dict):
         raise ValueError(f"{path}: не объект JSON")
     return data

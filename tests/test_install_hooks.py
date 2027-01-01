@@ -72,6 +72,15 @@ class InstallTest(unittest.TestCase):
         with open(self.path) as handle:
             self.assertEqual(handle.read(), "{битый")
 
+    def test_settings_path_is_a_folder(self):
+        with tempfile.TemporaryDirectory() as folder:
+            out = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "install_hooks.py"),
+                                  "--settings", folder], capture_output=True, text=True, timeout=30)
+            self.assertEqual(out.returncode, 1, out.stderr)
+            self.assertNotIn("Traceback", out.stdout + out.stderr)
+            self.assertIn("Не сделано", out.stdout)
+            self.assertEqual(os.listdir(folder), [])
+
     def test_installed_guard_really_runs(self):
         """Правило 20: хук запускается так, как его вызовет Claude Code, — командой из настроек."""
         install_hooks.install(self.path)
