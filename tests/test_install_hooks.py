@@ -72,6 +72,18 @@ class InstallTest(unittest.TestCase):
         with open(self.path) as handle:
             self.assertEqual(handle.read(), "{битый")
 
+    def test_settings_without_path_is_refused(self):
+        script = os.path.join(ROOT, "scripts", "install_hooks.py")
+        env = dict(os.environ, HOME=self.tmp.name)
+        for tail in ([], ["--remove"], [""]):
+            with self.subTest(tail=tail):
+                run = subprocess.run([sys.executable, script, "--settings", *tail], env=env, cwd=self.tmp.name,
+                                     capture_output=True, text=True, timeout=60)
+                self.assertEqual(run.returncode, 2, run.stdout + run.stderr)
+                self.assertIn("--settings ждёт файл", run.stdout)
+                self.assertNotIn("Traceback", run.stdout + run.stderr)
+                self.assertEqual(os.listdir(self.tmp.name), [])
+
     def test_installed_guard_really_runs(self):
         """Правило 20: хук запускается так, как его вызовет Claude Code, — командой из настроек."""
         install_hooks.install(self.path)

@@ -61,7 +61,11 @@ def main(argv=None):
     args = list(sys.argv[1:] if argv is None else argv)
     settings = os.path.expanduser("~/.claude/settings.json")
     if "--settings" in args:
-        settings = args[args.index("--settings") + 1]
+        at = args.index("--settings") + 1
+        if at >= len(args) or not args[at] or args[at].startswith("--"):
+            print("--settings ждёт файл")
+            return 2
+        settings = args[at]
     try:
         count = install(settings, remove="--remove" in args)
     except ValueError as error:
