@@ -265,6 +265,10 @@ def main(argv=None):
     if {"--help", "-h"} & set(argv):  # справка по просьбе — не ошибка
         print(__doc__)
         return 0
+    for a in argv:  # опечатка в опции не должна молча давать отчёт без неё
+        if a.startswith("-") and a not in ("--since", "--json") and not a.startswith("--since="):
+            print(f"неизвестная опция: {a}; есть --since, --json", file=sys.stderr)
+            return 1
     since, broken = None, False
     if "--since" in argv:
         i = argv.index("--since")

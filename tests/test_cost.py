@@ -3,9 +3,11 @@ import contextlib
 import io
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scripts"))
 import cost  # noqa: E402
@@ -159,6 +161,52 @@ class CostTest(unittest.TestCase):
         self.assertTrue(found.search('"~/Downloads/proj"'))
         self.assertFalse(found.search("~/Downloads/proj-tests/x"))
         self.assertFalse(found.search("~/Downloads/proj.old"))
+
+
+class UnknownOptionTest(unittest.TestCase):
+    """`--jsno` молча давал текст вместо JSON с кодом 0. Записи подменены через HOME."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        base = os.path.realpath(self.tmp.name)
+        self.home = os.path.join(base, "home")
+        self.project = os.path.join(base, "proj")
+        os.makedirs(self.project)
+        write(os.path.join(self.home, ".claude", "projects", cost.folder_name(self.project), "s.jsonl"), [
+            prompt("2026-11-30T10:00:00Z"), answer("2026-11-30T10:00:01Z", "a1"),
+            prompt("2026-12-01T10:00:00Z"), answer("2026-12-01T10:00:01Z", "a2")])
+
+    def run_cost(self, *options):
+        env = {k: v for k, v in os.environ.items() if not k.startswith("LANGFUSE_")}
+        env.update(HOME=self.home, PYTHONIOENCODING="utf-8")
+        return subprocess.run([sys.executable, cost.__file__, self.project, *options],
+                              env=env, capture_output=True, encoding="utf-8", timeout=60)
+
+    def test_unknown_option_is_named_and_fails(self):
+        for options, named in ((["--jsno"], "--jsno"), (["--json", "--jsno"], "--jsno"),
+                               (["--since", "2026-12-01", "-j"], "-j")):
+            with self.subTest(options=options):
+                done = self.run_cost(*options)
+                self.assertEqual(done.returncode, 1)
+                self.assertIn(f"неизвестная опция: {named}; есть --since, --json", done.stderr)
+                self.assertEqual(done.stdout, "")
+
+    def test_unknown_option_stops_before_reading_records(self):
+        with mock.patch.object(cost, "collect") as collect, contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(cost.main([self.project, "--jsno"]), 1)
+        collect.assert_not_called()
+
+    def test_known_options_work_as_before(self):
+        for options, answers in ((["--json"], 2), (["--json", "--since", "2026-12-01"], 1),
+                                 (["--since=2026-12-01", "--json"], 1)):
+            with self.subTest(options=options):
+                done = self.run_cost(*options)
+                self.assertEqual(done.returncode, 0, done.stderr)
+                self.assertEqual(json.loads(done.stdout)["total"]["answers"], answers)
+        done = self.run_cost("--since", "2026-12-01")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("2026-12-01T10:00", done.stdout)
 
 
 class ShowEndTimeTest(unittest.TestCase):
