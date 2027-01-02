@@ -398,6 +398,14 @@ class PageTest(unittest.TestCase):
         with redirect_stderr(io.StringIO()):
             self.assertEqual(page.main(args), 2)
 
+    def test_cli_unknown_option_is_refused_before_collecting(self):
+        page.collect = lambda *a, **k: self.fail("страница собирается")  # setUp вернёт настоящую
+        for args, word in ((["--jsno"], "--jsno"), (["--json", "лишнее"], "лишнее")):
+            with self.subTest(args), redirect_stdout(io.StringIO()) as said, redirect_stderr(io.StringIO()) as err:
+                self.assertEqual(page.main(args), 2)
+                self.assertEqual(said.getvalue(), "")
+                self.assertEqual(err.getvalue(), f"неизвестная опция: {word}\n")
+
 
 if __name__ == "__main__":
     unittest.main()
