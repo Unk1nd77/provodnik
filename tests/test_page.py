@@ -398,6 +398,18 @@ class PageTest(unittest.TestCase):
         with redirect_stderr(io.StringIO()):
             self.assertEqual(page.main(args), 2)
 
+    def test_cli_out_that_is_a_folder_is_refused_before_collecting(self):
+        folder = os.path.realpath(self.tmp.name)
+        args = ["--project", self.alpha, "--out", folder]
+        run = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "page.py"), *args],
+                             capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(run.returncode, 2, run.stderr)
+        self.assertIn(f"--out ждёт файл, а {folder} — папка", run.stderr)
+        self.assertNotIn("Traceback", run.stdout + run.stderr)
+        page.collect = lambda *a, **k: self.fail("страница собирается")  # setUp вернёт настоящую
+        with redirect_stderr(io.StringIO()):
+            self.assertEqual(page.main(args), 2)
+
 
 if __name__ == "__main__":
     unittest.main()

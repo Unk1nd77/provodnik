@@ -27,6 +27,7 @@
 Страница — один файл HTML без сети: ничего не загружает (ни скриптов, ни стилей, ни шрифтов, ни картинок);
 ссылки на отчёты ночей — обычные ссылки. Ничего в проектах не меняет.
 Папки для файла --out нет — «папки нет: <папка>», код 2, страница не собирается.
+--out — существующая папка — «--out ждёт файл, а <путь> — папка», код 2, страница не собирается.
 """
 import datetime
 import html
@@ -500,6 +501,9 @@ def main(argv=None):
     folder = os.path.dirname(out or "") or "."
     if not os.path.isdir(folder):  # до сборки: она долгая, а записать страницу будет некуда
         print(f"папки нет: {folder}", file=sys.stderr)
+        return 2
+    if out and os.path.isdir(out):
+        print(f"--out ждёт файл, а {out} — папка", file=sys.stderr)
         return 2
     data = collect(projects or None)
     data["note"] = note
