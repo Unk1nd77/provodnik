@@ -494,6 +494,17 @@ class TextTest(Base):
                 self.assertEqual(trace.main(), code)
             self.assertIn("--max ждёт число" if code else trace.digest(path, 1000), out.getvalue())
 
+    def test_digest_max_wants_more_than_zero(self):
+        full = trace.digest(WITH_SUB, 10 ** 6)
+        cut_300 = full[:150] + f"\n\n… [вырезано {len(full) - 300} знаков из середины] …\n\n" + full[-150:]
+        for given, code, printed in (("0", 2, ""), ("-5", 2, ""), ("300", 0, cut_300 + "\n")):
+            with self.subTest(max=given), mock.patch.object(sys, "argv", ["trace.py", "digest", WITH_SUB, "--max", given]), \
+                    mock.patch("sys.stdout", new_callable=io.StringIO) as out, \
+                    mock.patch("sys.stderr", new_callable=io.StringIO) as err:
+                self.assertEqual(trace.main(), code)
+                self.assertEqual(out.getvalue(), printed)
+                self.assertEqual(err.getvalue(), "--max ждёт число больше нуля\n" if code else "")
+
     def test_digest_includes_subagents(self):
         path = self.session([prompt("2026-12-01T10:00:00Z"), answer("2026-12-01T10:00:01Z", "a", "главный")], "m.jsonl")
         write(path[:-6] + "/subagents/agent-1.jsonl", [prompt("2026-12-01T10:00:02Z", "задание"),

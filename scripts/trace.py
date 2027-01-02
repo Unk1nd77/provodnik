@@ -691,6 +691,9 @@ def work(args, opt):
         except ValueError:
             print("--max ждёт число")
             return 2
+        if limit <= 0:
+            print("--max ждёт число больше нуля", file=sys.stderr)
+            return 2
         print(digest(target, limit))
         return 0
     if mode == "verdict" and len(args) > 2:
